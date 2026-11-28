@@ -35,6 +35,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   (DataPiler as the workbench and the replay harness, reading the game through EldenNet's devkit), decided as
   recommended. DP36 (EldenNet's derivation round offline as a DataPiler job, and EldenNet's in-game numbers compared
   with Smithbox's reading of the files), the owner's request (EldenNet O89).
+- **2026-11-28.** DP37 (the game's key-assignment tables in share files, for research, under the label `key_layout`),
+  decided under DP21 and EldenNet O111, with no new question.
 - **Open.** None.
 
 ## DP1
@@ -726,3 +728,38 @@ a feature to analyse presence of data in smithbox as well to compare."; then "Ye
 (Recommended)".
 
 **Follows from.** EldenNet O48, O73 to O75 and O89; DP4, DP35. EldenNet's roadmap S7.11.h and i.
+
+## DP37
+
+**The game's key-assignment tables in share files, for research** · *2026-11-28 · Decided under DP21 and EldenNet
+O111*
+
+**Why.** EldenNet needs the game's default keyboard, mouse and pad assignments: which keys the game uses in the field
+and in its menus, so that its own hotkeys (the talk key `V`, the skip key `Tab`, the menu key `F5`) keep clear of them
+(EldenNet WHY§706, O152). The wiki's lists are second-hand, and patch 1.12 changed the starting layout, so players
+have either layout; the game's own tables hold the defaults: the key table (`KeyAssignParam` in the published
+paramdefs) and `KeyAssignMenuItemParam`. DP8 lets a share file hold only rows a job picked by an explicit list of ids,
+the named rows, or counts, and these tables' row ids are not known beforehand.
+
+**Decision.** No new question to the owner: DP21's rule, in the owner's wider terms, and EldenNet's O111 cover it.
+Built in DataPiler 0.2.42 (S99):
+- `KeyAssignParam` and `KeyAssignMenuItemParam` join the params DataPiler reads, with their row id alone, and so do
+  `KeyAssignParam_TypeA`, `KeyAssignParam_TypeB` and `KeyAssignParam_TypeC`: a published list of the game's params
+  (Erd-Tools', read as a pointer only) names these three tables of the key table's definition and none called
+  `KeyAssignParam` itself. Every name is a lead until a job reads it on the owner's PC; a job names whichever the
+  owner's Smithbox has. A job reads their other fields only after checking them in the same job (DP24); no field is
+  listed from Smithbox's definitions, which only name what a job checks (EldenNet O48).
+- A share file whose `write_share` carries the new label `key_layout` may hold those tables' rows whole, as
+  `fetch_rows` read them or a filter of them that keeps one row per row read, as DP21's `map_coords` does for the map
+  tables. Each label lets only its own tables' rows through: `key_layout` never a map table's or any other table's,
+  `map_coords` never the key tables'. A count or a distinct of them, and every other table, keep DP8. The guard's
+  checks on what a share file holds (numbers, flags and fixed words only, never text) are unchanged.
+- Such a share file goes to the owner's PC and EldenNet's Engine session only, for research, and is never committed.
+  What EldenNet commits from it is its own conclusions (which keys are free, and its hotkeys' defaults), never the
+  tables.
+
+**Owner's words.** EldenNet O111 (2026-11-23): "nothing is off limit for our research, the only limit is what we ship
+with the mod publicly, and what we upload to repo." DP21 (2026-11-14): "using game data for research and development
+is fine, we are just careful what we ship online."
+
+**Follows from.** DP8, DP21, DP24; EldenNet O48, O111 and O152; EldenNet WHY§706.

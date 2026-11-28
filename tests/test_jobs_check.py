@@ -342,7 +342,7 @@ class RefusalTest(unittest.TestCase):
                                share_names={"roster-counts": "en-0007-roster-counts"}).share_name, "roster-counts")
 
     def test_needs(self):
-        for needs, ok in (("0.1", True), ("0.1.0", True), ("0.2", True), (VERSION, True), ("0.0.9", True), ("0.2.42", False),
+        for needs, ok in (("0.1", True), ("0.1.0", True), ("0.2", True), (VERSION, True), ("0.0.9", True), ("0.2.43", False),
                           ("0.3", False), ("1.0", False)):
             doc = example()
             doc["needs"] = needs
@@ -555,6 +555,107 @@ class MapCoordsTest(unittest.TestCase):
                                                   "MapGridCreateHeightLimitInfo", "WeatherLotTexParam",
                                                   "WeatherLotTexParam_m61", "MimicryEstablishmentTexParam",
                                                   "MimicryEstablishmentTexParam_m61"})   # S89
+
+
+class KeyLayoutTest(unittest.TestCase):
+    """DP37 (S99): the key-assignment tables' rows may be shared whole with the label `key_layout`, their fields read
+    after a check in the same job (DP24); each research label lets only its own params' rows through. The field names
+    are invented."""
+
+    CHECK = {"op": "check_fields", "as": "kc", "param": "KeyAssignParam", "fields": ["padSlot", "keySlot"]}
+    KEYS = {"op": "fetch_rows", "as": "keys", "param": "KeyAssignParam", "fields": ["id", "padSlot", "keySlot"]}
+    MENU_CHECK = {"op": "check_fields", "as": "mc", "param": "KeyAssignMenuItemParam", "fields": ["slotGroup"]}
+    MENU = {"op": "fetch_rows", "as": "menu", "param": "KeyAssignMenuItemParam", "fields": ["id", "slotGroup"]}
+    PTS = MapCoordsTest.PTS
+
+    @staticmethod
+    def share(tables: list, notes: list) -> dict:
+        cols = {"kc": ["field", "present", "type"], "mc": ["field", "present", "type"],
+                "keys": ["id", "padSlot", "keySlot"], "keys2": ["id", "padSlot"], "menu": ["id", "slotGroup"],
+                "pts": ["id", "areaNo"], "npc": ["id", "teamType"]}
+        return {"op": "write_share", "name": "key-layout", "tables": tables,
+                "columns": {t: cols[t] for t in tables}, "notes": notes}
+
+    def test_the_key_params_read_by_row_id_alone(self):
+        self.assertEqual(fields.KEY_PARAMS, ("KeyAssignParam", "KeyAssignParam_TypeA", "KeyAssignParam_TypeB",
+                                             "KeyAssignParam_TypeC", "KeyAssignMenuItemParam"))
+        for p in fields.KEY_PARAMS:
+            with self.subTest(p):
+                self.assertEqual(fields.PARAMS[p], {"id": "int"})       # no field listed from Smithbox's (O48)
+                self.assertEqual(fields.REFERENCES[p], ())
+        self.assertIn("key_layout", jobs.guard.LABELS)
+        self.assertEqual(jobs.RESEARCH_LABELS, {"map_coords": fields.MAP_PARAMS, "key_layout": fields.KEY_PARAMS})
+        self.assertTrue(set(jobs.RESEARCH_LABELS) <= set(jobs.guard.LABELS))
+        self.assertFalse(set(fields.KEY_PARAMS) & set(fields.MAP_PARAMS))
+
+    def test_with_the_label(self):
+        j = check(job([self.CHECK, self.MENU_CHECK, self.KEYS, self.MENU,
+                       self.share(["kc", "mc", "keys", "menu"], ["key_layout", "vanilla_rows"])]))
+        self.assertEqual(j.lineage["keys"].kind, "raw")
+        self.assertEqual(jobs.columns_of(j)["keys"], [("id", "int"), ("padSlot", "number"), ("keySlot", "number")])
+        flt = {"op": "filter", "as": "keys2", "rows": "keys", "where": {"padSlot": {"ge": 0}}}
+        check(job([self.CHECK, self.KEYS, flt, self.share(["keys2"], ["key_layout"])]))
+        for p in ("KeyAssignParam_TypeA", "KeyAssignParam_TypeB", "KeyAssignParam_TypeC"):   # the typed tables too
+            with self.subTest(p):
+                check(job([dict(self.CHECK, param=p), dict(self.KEYS, param=p), self.share(["kc", "keys"],
+                                                                                         ["key_layout"])]))
+
+    def test_without_it_dp8_refuses_them(self):
+        for notes in ([], ["vanilla_rows", "summary"]):
+            with self.subTest(notes=notes):
+                got = refusals(job([self.CHECK, self.MENU_CHECK, self.KEYS, self.MENU,
+                                    self.share(["kc", "mc", "keys", "menu"], notes)]))
+                self.assertEqual([r.where for r in got], ["ops[4].tables[2]", "ops[4].tables[3]"])
+                self.assertEqual(got[0].text, "`keys` comes straight from fetch_rows (ops[2]) - " + jobs.DP8_RULE)
+
+    def test_a_count_or_distinct_of_them_keeps_dp8(self):
+        # by the row id, as the fields' types are known only at run time (a count by "number" columns is refused)
+        cnt = {"op": "count", "as": "per_id", "rows": "keys", "by": ["id"]}
+        dst = {"op": "distinct", "as": "ids", "rows": "keys", "by": ["id"]}
+        for op in (cnt, dst):
+            with self.subTest(op=op["op"]):
+                doc = job([self.CHECK, self.KEYS, op,
+                           {"op": "write_share", "name": "key-layout", "tables": [op["as"]],
+                            "columns": {op["as"]: ["id"]}, "notes": ["key_layout"]}])
+                self.assertEqual([r.where for r in refusals(doc)], ["ops[3].tables[0]"])
+
+    def test_each_label_lets_only_its_own_params_through(self):
+        # key_layout never lets a map table's rows through, nor NpcParam's
+        self.assertEqual([r.where for r in refusals(job([self.PTS, self.share(["pts"], ["key_layout"])]))],
+                         ["ops[1].tables[0]"])
+        npc = {"op": "fetch_rows", "as": "npc", "param": "NpcParam", "fields": ["id", "teamType"]}
+        self.assertEqual([r.where for r in refusals(job([npc, self.share(["npc"], ["key_layout"])]))],
+                         ["ops[1].tables[0]"])
+        # map_coords never lets the key tables' rows through
+        got = refusals(job([self.CHECK, self.MENU_CHECK, self.KEYS, self.MENU,
+                            self.share(["kc", "mc", "keys", "menu"], ["map_coords"])]))
+        self.assertEqual([r.where for r in got], ["ops[4].tables[2]", "ops[4].tables[3]"])
+        # with both labels, each table passes by its own; NpcParam still keeps DP8
+        check(job([self.PTS, self.CHECK, self.KEYS, self.share(["pts", "kc", "keys"], ["map_coords", "key_layout"])]))
+        got = refusals(job([self.PTS, self.CHECK, self.KEYS, npc,
+                            self.share(["pts", "kc", "keys", "npc"], ["key_layout", "map_coords"])]))
+        self.assertEqual([r.where for r in got], ["ops[4].tables[3]"])
+
+    def test_research_params(self):
+        self.assertEqual(jobs.research_params(["key_layout"]), frozenset(fields.KEY_PARAMS))
+        self.assertEqual(jobs.research_params(["map_coords", "vanilla_rows"]), frozenset(fields.MAP_PARAMS))
+        self.assertEqual(jobs.research_params(["map_coords", "key_layout"]),
+                         frozenset(fields.MAP_PARAMS + fields.KEY_PARAMS))
+        for notes in (None, [], ["vanilla_rows", "summary"], "key_layout", [["key_layout"]], [7], {"key_layout": 1}):
+            with self.subTest(notes=notes):
+                self.assertEqual(jobs.research_params(notes), frozenset())
+
+    def test_their_fields_still_need_the_same_job_check(self):
+        self.assertEqual([r.where for r in refusals(job([self.KEYS]))], ["ops[0].fields[1]", "ops[0].fields[2]"])
+        self.assertEqual([r.where for r in refusals(job([self.MENU_CHECK, self.KEYS]))],
+                         ["ops[1].fields[1]", "ops[1].fields[2]"])
+        self.assertTrue(check(job([dict(self.KEYS, fields=["id"])])).uses_link)
+
+    def test_the_fixture(self):
+        j = check(fixture("good-key-layout.json"))              # the schema takes it too (test_schema)
+        self.assertEqual((j.id, j.needs, j.share_name), ("test-0099-key-layout", "0.2.42", "key-layout-test"))
+        self.assertEqual([j.lineage[t].kind for t in ("kc_keys", "kc_menu", "keys", "menu")],
+                         ["aggregate", "aggregate", "raw", "raw"])
 
 
 class SameJobCheckTest(unittest.TestCase):

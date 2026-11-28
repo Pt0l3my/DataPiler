@@ -303,7 +303,11 @@ shared then.
   from Smithbox, a filter or distinct of one, or a count of one by a column of ids (a row id, a name number, a message
   id, a placement's character, dialogue or model id); a count by other columns is a summary. The guard, which checks
   every share file before it is written, then refuses a file whose tables from one game table cover, together, more
-  than half of that table's rows (DP8). Extract's own share files hold counts only.
+  than half of that table's rows (DP8). Two labels of DataPiler's own lift both rules for a few tables, for research
+  only and never to be published: a share file marked `map_coords` may hold the map tables' rows whole (DP21), and
+  one marked `key_layout` the rows of the game's key-assignment tables (`KeyAssignParam`, or its three tables
+  `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37). Each label lets through only its own
+  tables. Extract's own share files hold counts only.
 - **Settings asks you one thing about your game:** whether its expansion is installed. Share files record your answer,
   and wait until you have given it. Detect reads Steam's app manifest and shows the DLC app ids it lists; as a DLC app
   may be an artbook or a soundtrack, it offers Yes and No and you choose. It is saved only when you press Use.

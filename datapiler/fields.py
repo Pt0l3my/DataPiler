@@ -62,6 +62,11 @@ PARAMS: dict[str, dict[str, str]] = {
     "WeatherLotTexParam_m61": {"id": "int"},      # S89: fields read after a same-job check (S72, DP24)
     "MimicryEstablishmentTexParam": {"id": "int"}, # S89: fields read after a same-job check (S72, DP24)
     "MimicryEstablishmentTexParam_m61": {"id": "int"}, # S89: fields read after a same-job check (S72, DP24)
+    "KeyAssignParam": {"id": "int"},              # S99: fields read after a same-job check (S72, DP24)
+    "KeyAssignParam_TypeA": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
+    "KeyAssignParam_TypeB": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
+    "KeyAssignParam_TypeC": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
+    "KeyAssignMenuItemParam": {"id": "int"},      # S99: fields read after a same-job check (S72, DP24)
 }
 
 # The fields that hold ids of other tables' rows (a name number, a message id), each param's apart from its own row id.
@@ -87,6 +92,11 @@ REFERENCES: dict[str, tuple[str, ...]] = {
     "WeatherLotTexParam_m61": (),
     "MimicryEstablishmentTexParam": (),
     "MimicryEstablishmentTexParam_m61": (),
+    "KeyAssignParam": (),
+    "KeyAssignParam_TypeA": (),
+    "KeyAssignParam_TypeB": (),
+    "KeyAssignParam_TypeC": (),
+    "KeyAssignMenuItemParam": (),
 }
 
 # The game's map tables (S69, DP21): their fields above were verified on the owner's PC by check_fields (en-0015,
@@ -97,6 +107,17 @@ MAP_PARAMS = ("BonfireWarpParam", "WorldMapPointParam", "WorldMapPlaceNameParam"
               "WorldMapLegacyConvParam", "MapNameTexParam", "MapNameTexParam_m61", "MapPieceTexParam",
               "MapPieceTexParam_m61", "MapGridCreateHeightLimitInfo", "WeatherLotTexParam", "WeatherLotTexParam_m61",
               "MimicryEstablishmentTexParam", "MimicryEstablishmentTexParam_m61")
+
+# The game's key-assignment tables (S99, DP37): the default keys, pad buttons and mouse buttons the game uses in the
+# field and in its menus, for EldenNet's own hotkeys to keep clear of (EldenNet WHY§706, O152). No field is listed
+# from Smithbox's definitions (EldenNet O48): a job checks the fields it reads in the same job (S72, DP24). By DP37 a
+# job may share their rows whole, for research only, when its write_share carries the label `key_layout`; such a
+# file is never committed. The names are leads until a job reads them on the owner's PC: `KeyAssignParam` is the
+# paramdefs' name for the key table, and a published list of the game's params (Erd-Tools', read as a pointer only)
+# names three tables of that definition, `KeyAssignParam_TypeA`, `_TypeB` and `_TypeC`, and none called
+# `KeyAssignParam` itself; all four are listed, so a job may name whichever the owner's Smithbox has.
+KEY_PARAMS = ("KeyAssignParam", "KeyAssignParam_TypeA", "KeyAssignParam_TypeB", "KeyAssignParam_TypeC",
+              "KeyAssignMenuItemParam")
 
 # S72 (DP24): the column type a field read after a check_fields of the same job gets, from the type the server named.
 # A text type is never read.

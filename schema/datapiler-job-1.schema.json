@@ -263,7 +263,12 @@
             "WeatherLotTexParam",
             "WeatherLotTexParam_m61",
             "MimicryEstablishmentTexParam",
-            "MimicryEstablishmentTexParam_m61"
+            "MimicryEstablishmentTexParam_m61",
+            "KeyAssignParam",
+            "KeyAssignParam_TypeA",
+            "KeyAssignParam_TypeB",
+            "KeyAssignParam_TypeC",
+            "KeyAssignMenuItemParam"
           ]
         },
         "fields": {
@@ -958,6 +963,161 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "KeyAssignParam"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "KeyAssignParam_TypeA"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "KeyAssignParam_TypeB"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "KeyAssignParam_TypeC"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "KeyAssignMenuItemParam"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -997,7 +1157,12 @@
             "WeatherLotTexParam",
             "WeatherLotTexParam_m61",
             "MimicryEstablishmentTexParam",
-            "MimicryEstablishmentTexParam_m61"
+            "MimicryEstablishmentTexParam_m61",
+            "KeyAssignParam",
+            "KeyAssignParam_TypeA",
+            "KeyAssignParam_TypeB",
+            "KeyAssignParam_TypeC",
+            "KeyAssignMenuItemParam"
           ]
         },
         "fields": {
@@ -1359,7 +1524,8 @@
               "vanilla_rows",
               "loaded_maps_only",
               "summary",
-              "map_coords"
+              "map_coords",
+              "key_layout"
             ]
           }
         }

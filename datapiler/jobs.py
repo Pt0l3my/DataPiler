@@ -115,6 +115,12 @@ PICK_COLUMNS = {"fetch_rows": ("id",), "read_placements": ("entityId", "npcParam
 # by one of them stays raw (DP8, S18; build plan §10, P15).
 PLACEMENT_REFERENCES = ("npcParamId", "talkId", "model")
 MAP_COORDS = "map_coords"      # DP21's label: a share file of the map tables' rows, for research (S69)
+KEY_LAYOUT = "key_layout"      # DP37's label: a share file of the key-assignment tables' rows, for research (S99)
+# The research labels (DP21, DP37; S99), each with the params whose rows it lets into a share file whole, as fetch_rows
+# read them or a per-row filter of them, for research only; such a file is never committed. A label lets only its own
+# params' rows through, and every other table keeps DP8. Both checks use this one table: the job's (op_write_share)
+# and the runner's (its _write_share).
+RESEARCH_LABELS: dict[str, tuple[str, ...]] = {MAP_COORDS: fields.MAP_PARAMS, KEY_LAYOUT: fields.KEY_PARAMS}
 DP8_RULE = ("a share file holds ids and numbers only for rows a job picked for a purpose (DP8): keep the named rows "
             "(a filter on named after join_names), pick an explicit list of ids (a filter with ids), or count them by "
             "columns that hold no ids")
@@ -911,12 +917,12 @@ class _Checker:
             elif self.share_at == i:
                 self.share_name = name
         tables = self.table_list(place + ".tables", o["tables"], i, MAX_SHARE_TABLES) if "tables" in o else None
-        map_coords = isinstance(o.get("notes"), list) and MAP_COORDS in o["notes"]
+        research = research_params(o.get("notes"))
         for j, (t, _) in enumerate(tables or []):
             lin = self.lineage.get(t)
             if lin is not None and lin.kind == "raw":
-                if map_coords and _map_rows(lin, self.source_param):
-                    continue                             # DP21: a map table's rows, for research, never committed
+                if research_rows(lin, self.source_param, research):
+                    continue                    # DP21, DP37: its label's table's rows, for research, never committed
                 self.add("%s.tables[%d]" % (place, j), "`%s` %s - %s" % (t, lin.how, DP8_RULE), i)
         if "columns" in o:
             self.columns_map(place + ".columns", o["columns"], tables, i, every=True, share=True)
@@ -964,11 +970,19 @@ def _source_lineage(op: str, i: int, refs: tuple[str, ...]) -> Lineage:
                    "comes straight from %s (ops[%d])" % (op, i), tuple(refs))
 
 
-def _map_rows(lin: Lineage, source_param: Mapping[int, str]) -> bool:
-    """DP21 (S69): rows of one of the game's map tables, as fetch_rows read them, or a filter of them that keeps one
-    row per row read. Such a table may go into a share file that carries the label `map_coords`."""
+def research_params(notes: object) -> frozenset[str]:
+    """The params whose rows a write_share's notes let through whole (DP21, DP37; S99): each research label's own
+    (RESEARCH_LABELS), none for any other note."""
+    if not isinstance(notes, list):
+        return frozenset()
+    return frozenset(p for x in notes if isinstance(x, str) for p in RESEARCH_LABELS.get(x, ()))
+
+
+def research_rows(lin: Lineage, source_param: Mapping[int, str], params: Collection[str]) -> bool:
+    """DP21 and DP37 (S69, S99): rows of one of params, as fetch_rows read them, or a filter of them that keeps one row
+    per row read. Such a table may go into a share file whose research label covers its param (research_params)."""
     return (lin.source_op == "fetch_rows" and lin.per_row and lin.source is not None
-            and source_param.get(lin.source) in fields.MAP_PARAMS)
+            and source_param.get(lin.source) in params)
 
 
 def _from(parent: Lineage) -> str:

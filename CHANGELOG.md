@@ -13,6 +13,22 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.42 - 2026-11-28
+
+- New: `check_fields` and `fetch_rows` read the game's key-assignment tables, where the game keeps the keys, pad
+  buttons and mouse buttons it uses by default in the field and in its menus (S99): **KeyAssignMenuItemParam**, and the
+  key table, as **KeyAssignParam** (the paramdefs' name) or as **KeyAssignParam_TypeA**, **_TypeB** and **_TypeC** (the
+  names a published list of the game's params gives its three tables). The names are leads until your own Smithbox
+  shows them, so all are listed and a job names whichever it has. EldenNet needs these tables to keep its own hotkeys
+  clear of the game's. DataPiler lists only their row ids: a job reads their other fields once it has checked them in
+  the same job (DP24), as for the map's colour keys, so what your own data holds decides what is read.
+- New: a label of DataPiler's own, **`key_layout`** (DP37). A job's share file that carries it may hold those tables'
+  rows whole, for research only; such a file is never committed. As with `map_coords` (DP21), each label lets through
+  only its own tables: `key_layout` no map table and no other table, `map_coords` no key table. Every other table keeps
+  DP8's rule, and the guard's checks on what a share file holds are unchanged.
+- Job en-0045 (`en-0045-key-layout.json`) checks the fields of the three key tables and the menu table, reads every row
+  with them and shares them under `key_layout`.
+
 ## 0.2.41 - 2026-11-16
 
 - New: a job step, **`probe_exe`**, for EldenNet's derivation round R0 (DP36; EldenNet O89; S98). It runs EldenNet's

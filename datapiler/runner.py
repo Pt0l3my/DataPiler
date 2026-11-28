@@ -2642,7 +2642,7 @@ class Runner:
         tables = []
         declared: dict[str, list[str]] = {}
         coverage: dict[str, tuple[str | None, int, str] | None] = {}
-        map_coords = jobs.MAP_COORDS in (o.get("notes") or [])
+        research = jobs.research_params(o.get("notes"))       # DP21, DP37: the params its research labels cover
         for t, cols, rows in chosen:
             if any(typ not in ("int", "number", "bool") for _, typ in cols):
                 raise _Fail("a column of local text cannot go into a share file")
@@ -2650,8 +2650,8 @@ class Runner:
                            "rows": [list(r) for r in rows]})
             declared[t] = [c for c, _ in cols]
             lin = ctx.job.lineage.get(t)
-            if map_coords and lin is not None and lin.kind == "raw" and jobs._map_rows(lin, self._source_params(ctx)):
-                coverage[t] = None                   # DP21 (S69): a map table's rows whole, for research
+            if lin is not None and lin.kind == "raw" and jobs.research_rows(lin, self._source_params(ctx), research):
+                coverage[t] = None                   # DP21, DP37 (S69, S99): its label's table's rows, for research
             else:
                 coverage[t] = self._coverage(ctx, t, declared[t])
         data = self.guard.build(job_id=ctx.job.id, job_sha256=ctx.job.sha256, provenance=prov, tables=tables,

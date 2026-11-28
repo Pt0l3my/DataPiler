@@ -74,6 +74,8 @@ class FakeLink:
             return {9100000 + i: {"disableParam_NT": 0, "worldMapPieceId": i, "textId": -1, "areaNo": 60,
                                   "gridXNo": 40 + i, "gridZNo": 36, "posX": 1.5 * i, "posY": 0.0, "posZ": -2.0}
                     for i in range(4)}
+        if param == "KeyAssignParam":           # invented key slots (S99)
+            return {9300000 + i: {"padSlot": i, "keySlot": 30 + i, "mouseSlot": -1} for i in range(5)}
         return {"NpcParam": self.npc, "TalkParam": self.talk,
                 "EquipParamWeapon": self.weapons}.get(param, {9000000: {}, 9000001: {}})
 
@@ -85,6 +87,8 @@ class FakeLink:
     def field_types(self, param):
         self._check()
         self.calls.append(("FieldTypes", param))
+        if param == "KeyAssignParam":           # S99: invented fields and types
+            return {"padSlot": "s32", "keySlot": "s32", "mouseSlot": "s32"}
         if param != "NpcParam":
             return {}
         return {"nameId": "s32", "teamType": "u8", "npcType": "u8", "hitHeight": "f32", "isGhost": "b32",
@@ -298,6 +302,31 @@ class JobRunTest(RunnerBase):
         self.assertEqual(doc["tables"][0]["rows"][1], [9100001, 60, 41, 36, 1.5, 0.0, -2.0, 1])
         self.assertEqual(doc["notes"], ["map_coords", "vanilla_rows"])
         self.assertEqual(card["state"], "done")
+
+    def test_dp37_the_key_tables_rows_whole_with_their_label(self):
+        ops = [{"op": "check_fields", "as": "kc", "param": "KeyAssignParam",
+                "fields": ["padSlot", "keySlot", "noSuch"]},
+               {"op": "fetch_rows", "as": "keys", "param": "KeyAssignParam", "fields": ["id", "padSlot", "keySlot"]},
+               {"op": "write_share", "name": "key-layout", "tables": ["kc", "keys"],
+                "columns": {"kc": ["field", "present", "type"], "keys": ["id", "padSlot", "keySlot"]},
+                "notes": ["key_layout", "vanilla_rows"]}]
+        raw = json.dumps({"format": "datapiler-job/1", "id": "test-0099-keys", "title": "Keys (invented)",
+                          "ops": ops}).encode()
+        card = self.run_job(raw)
+        self.assertEqual(card["state"], "done")
+        data = (self.p.share / "key-layout.json").read_bytes()
+        doc = json.loads(data)
+        self.assertEqual(doc["notes"], ["key_layout", "vanilla_rows"])
+        self.assertEqual(doc["tables"][0]["rows"], [[0, True, 5], [1, True, 5], [2, False, 0]])
+        keys = doc["tables"][1]
+        self.assertEqual([c["type"] for c in keys["columns"]], ["int", "int", "int"])
+        self.assertEqual(keys["rows"], [[9300000 + i, i, 30 + i] for i in range(5)])   # every row, whole
+        # neither table is measured by check 6 (the check's table holds no row; the key rows by DP37's label)
+        self.assertEqual(guard.counts_for(self.p.share_counts, "key-layout.json", card["result"]["share"]["sha256"]),
+                         {"kc": None, "keys": None})
+        self.assertTrue(all(r.ok for r in self.guard.check(data, declared={"kc": ["field", "present", "type"],
+                                                                           "keys": ["id", "padSlot", "keySlot"]},
+                                                           coverage={"kc": None, "keys": None})))
 
     def test_dp24_a_field_checked_in_the_same_job_is_read_with_the_servers_type(self):
         ops = [{"op": "check_fields", "as": "fc", "param": "NpcParam", "fields": ["hitHeight", "isGhost"]},

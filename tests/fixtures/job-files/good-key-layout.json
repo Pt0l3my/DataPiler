@@ -1,0 +1,83 @@
+{
+  "format": "datapiler-job/1",
+  "id": "test-0099-key-layout",
+  "title": "Key layout (invented fields): the key tables checked, read and shared for research (DP37)",
+  "about": "Invented field names. Checks two fields of each key table, reads every row with them, and shares the rows whole under the key_layout label.",
+  "needs": "0.2.42",
+  "ops": [
+    {
+      "op": "check_fields",
+      "as": "kc_keys",
+      "param": "KeyAssignParam",
+      "fields": [
+        "padSlot",
+        "keySlot"
+      ]
+    },
+    {
+      "op": "check_fields",
+      "as": "kc_menu",
+      "param": "KeyAssignMenuItemParam",
+      "fields": [
+        "slotGroup",
+        "viewSlot"
+      ]
+    },
+    {
+      "op": "fetch_rows",
+      "as": "keys",
+      "param": "KeyAssignParam",
+      "fields": [
+        "id",
+        "padSlot",
+        "keySlot"
+      ]
+    },
+    {
+      "op": "fetch_rows",
+      "as": "menu",
+      "param": "KeyAssignMenuItemParam",
+      "fields": [
+        "id",
+        "slotGroup",
+        "viewSlot"
+      ]
+    },
+    {
+      "op": "write_share",
+      "name": "key-layout-test",
+      "tables": [
+        "kc_keys",
+        "kc_menu",
+        "keys",
+        "menu"
+      ],
+      "columns": {
+        "kc_keys": [
+          "field",
+          "present",
+          "type"
+        ],
+        "kc_menu": [
+          "field",
+          "present",
+          "type"
+        ],
+        "keys": [
+          "id",
+          "padSlot",
+          "keySlot"
+        ],
+        "menu": [
+          "id",
+          "slotGroup",
+          "viewSlot"
+        ]
+      },
+      "notes": [
+        "key_layout",
+        "vanilla_rows"
+      ]
+    }
+  ]
+}

@@ -54,8 +54,8 @@ class _Place(ctypes.Structure):
 
 
 class _PlaceCount(ctypes.Structure):
-    _fields_ = [("version", ctypes.c_uint32), ("parts", ctypes.c_uint32), ("given", ctypes.c_uint32),
-                ("odd", ctypes.c_uint32)]
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "version", "parts", "given", "odd", "through", "models", "characters", "models_amiss", "parts_amiss", "strange")]
 
 
 class _Mask(ctypes.Structure):
@@ -205,8 +205,8 @@ def _places(lib, game, maps: list[int], types: int, out: _Out) -> None:
         if raised:
             raise raised[0]
         if answer != NOT_FOUND:              # most of the numbers asked for are no map's
-            out.step("map", map=number, answer=answer, version=int(count.version), parts=int(count.parts),
-                     given=int(count.given), odd=int(count.odd))
+            out.step("map", map=number, answer=answer,
+                     **{name: int(getattr(count, name)) for name, _ in _PlaceCount._fields_})
         if (i + 1) % LOOKED == 0:
             out.step("looked", maps=i + 1)
 

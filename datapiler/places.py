@@ -6,8 +6,9 @@ found by asking: `candidates` makes the numbers that a map of the game can have,
 most of them are no map's. That takes a minute or so. What was read stays in `workspace/index/places.sqlite` and is
 used until the game's files or the reader change (`Index.fits`); a new reading takes its place only once it is whole.
 
-A map's file may be of a version the reader was never checked against. The reader says which, and hands over what it
-makes of it. Those numbers are kept apart: no job gets them. `Index.groups` tells how well they fit (settled S104).
+A map's file may be of a version the reader was never checked against. The reader takes such a file only when the file
+itself bears its form out (settled S108). Of any other it says the version, and hands over what it makes of it. Those
+numbers are kept apart: no job gets them. `Index.groups` tells how well they fit (S104).
 
 Numbers alone: no name and no text. The file is of the game all the same, so it stays on the PC."""
 
@@ -20,7 +21,7 @@ import sqlite3
 import struct
 import threading
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field, fields
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
@@ -33,7 +34,7 @@ CHARACTER, SET_ASIDE = 2, 10             # the game's own numbers for these kind
 TYPES = 1 << CHARACTER | 1 << SET_ASIDE
 TIMEOUT = 1200.0                         # seconds; a PC with a slow disk reads some 1,400 maps in this
 _RECORD = struct.Struct("<I" + "IiiIii6f")   # a map's number, then the library's en_dk_place
-FORM = 2                                 # of the file: another number is read anew
+FORM = 3                                 # of the file: another number is read anew
 MOST_TOLD = 12                           # areas, or last numbers, that one line of the log names
 UNSUPPORTED = 7                          # eldennet_devkit.h: a form this reader does not know
 
@@ -44,7 +45,8 @@ MORE: tuple[tuple[str, str], ...] = (("aside", "bool"), ("x", "number"), ("y", "
 _SCHEMA = """
 CREATE TABLE about (form INTEGER, fits TEXT, version TEXT, asked INTEGER);
 CREATE TABLE maps (map INTEGER PRIMARY KEY, answer INTEGER, version INTEGER, parts INTEGER, given INTEGER,
-                   odd INTEGER);
+                   odd INTEGER, through INTEGER, models INTEGER, characters INTEGER, models_amiss INTEGER,
+                   parts_amiss INTEGER, strange INTEGER);
 CREATE TABLE places (map INTEGER, type INTEGER, entity INTEGER, npc INTEGER, talk INTEGER, model INTEGER,
                      x REAL, y REAL, z REAL, rx REAL, ry REAL, rz REAL);
 CREATE INDEX places_map ON places (map);
@@ -65,12 +67,22 @@ def candidates() -> list[int]:
 
 @dataclass
 class Map:
+    """A map's number, the reader's answer, and its counts as eldennet_devkit.h explains them (en_dk_place_count)."""
     number: int
     answer: int
     version: int
     parts: int
     given: int
     odd: int
+    through: int                         # 1 when the file was read to its end
+    models: int
+    characters: int                      # of the models; with 0 no character can stand there
+    models_amiss: int                    # models, then parts, whose number isn't the next one of their type
+    parts_amiss: int
+    strange: int                         # characters without a character's model
+
+
+_COUNTS = tuple(f.name for f in fields(Map))[2:]            # of the reader's step "map", and columns of the index
 
 
 @dataclass(frozen=True)
@@ -81,9 +93,7 @@ class Group:
     answer: int
     version: int
     maps: int
-    parts: int
-    given: int
-    odd: int
+    count: dict[str, int]                # the sums of Map's counts
     judged: int
     fit: int
     areas: dict[int, int]                # the map's first number: how many maps
@@ -126,7 +136,7 @@ def _frames(stream, asked: int, progress: Callable[[int], None]) -> Reading:
             out.version = devkit_text.version_of(data)
             out.archives, out.usable = int(data["archives"]), int(data["usable"])
         elif name == "map":
-            m = Map(*(int(data[k]) for k in ("map", "answer", "version", "parts", "given", "odd")))
+            m = Map(*(int(data[k]) for k in ("map", "answer", *_COUNTS)))
             told = m.answer in (OK, UNSUPPORTED)
             if any(r[0] != m.number for r in now) or told and len(now) != m.given:
                 raise _Wrong
@@ -181,10 +191,13 @@ def told(g: Group) -> Own:
         shown = ["%02d: %s" % (k, n(c)) for k, c in sorted(d.items(), key=lambda x: -x[1])[:MOST_TOLD]]
         return ", ".join(shown + (["others: %s" % n(sum(d.values()) - sum(sorted(d.values())[-MOST_TOLD:]))]
                                   if len(d) > MOST_TOLD else []))
+    c = {k: n(v) for k, v in g.count.items()}
     return own("%s maps %s, their files' version %s: %s parts, %s characters taken, %s in a form of their own; %s of %s "
-               "rows begin with their model's number; by area %s; by last number %s" % (
+               "rows begin with their model's number; %s files read to their end, %s models, %s of them characters'; out "
+               "of turn: %s models, %s parts; %s characters without a character's model; by area %s; by last number %s" % (
                    n(g.maps), "read" if g.answer == OK else "not read (%s)" % devkit_text.words(g.answer),
-                   g.version or "not known", n(g.parts), n(g.given), n(g.odd), n(g.fit), n(g.judged), some(g.areas),
+                   g.version or "not known", c["parts"], c["given"], c["odd"], n(g.fit), n(g.judged), c["through"],
+                   c["models"], c["characters"], c["models_amiss"], c["parts_amiss"], c["strange"], some(g.areas),
                    some(g.ends)))
 
 
@@ -215,7 +228,7 @@ class Index:
         return self._ask("SELECT form, fits FROM about") == [(FORM, fingerprint)]
 
     def maps(self) -> list[Map]:
-        return [Map(*r) for r in self._ask("SELECT map, answer, version, parts, given, odd FROM maps ORDER BY map")]
+        return [Map(*r) for r in self._ask("SELECT map, answer, %s FROM maps ORDER BY map" % ", ".join(_COUNTS))]
 
     def rows(self, maps: Iterable[int] | None = None) -> list[tuple]:
         """PLACEMENT_COLUMNS and MORE for the characters with a row of their own, as Smithbox's list has them, in the
@@ -236,7 +249,7 @@ class Index:
         by: dict[tuple[int, int], list[Map]] = {}
         for m in self.maps():
             by.setdefault((m.answer, m.version), []).append(m)
-        return [Group(a, v, len(ms), sum(m.parts for m in ms), sum(m.given for m in ms), sum(m.odd for m in ms),
+        return [Group(a, v, len(ms), {k: sum(getattr(m, k) for m in ms) for k in _COUNTS[1:]},
                       *fits.get((a, v), (0, 0)), dict(sorted(Counter(m.number // 1_000_000 for m in ms).items())),
                       dict(sorted(Counter(m.number % 100 for m in ms).items())))
                 for (a, v), ms in sorted(by.items())]
@@ -252,8 +265,8 @@ class Index:
                 con.executescript(_SCHEMA)
                 con.execute("INSERT INTO about VALUES (?, ?, ?, ?)",
                             (FORM, fingerprint, ".".join(str(x) for x in reading.version or ()), reading.asked))
-                con.executemany("INSERT INTO maps VALUES (?, ?, ?, ?, ?, ?)",
-                                [(m.number, m.answer, m.version, m.parts, m.given, m.odd) for m in reading.maps])
+                con.executemany("INSERT INTO maps VALUES (%s)" % ", ".join("?" * (2 + len(_COUNTS))),
+                                [astuple(m) for m in reading.maps])
                 con.executemany("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", reading.places)
         finally:
             con.close()

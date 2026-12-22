@@ -19,6 +19,8 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
   from Smithbox (DP39, S107). `make_map_overview` with `"from": "game"` lays a level out as one image, and the new step
   `check_game_tiles` measures its tiles: whether each was read, how well neighbours meet, and whether it is the same as
   an exported one where there is an export. The images stay on the PC; only numbers may be shared.
+- Changed: maps whose files are of an older version are read too, when the file itself bears its form out (S108). Of the
+  1,315 maps of game 2.7.2.0, 218 were left out until now. The log tells more of every group of maps after each reading.
 - Changed: the reader's interface has a new number, so this version needs EldenNet's devkit package devkit.7 or newer.
   With an older one, the rows and jobs that read the game itself say so and stop.
 

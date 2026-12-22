@@ -2276,8 +2276,8 @@ class Runner:
         ctx.log.info("op %s index_places: %s: %s maps read, %s not, %s characters in a form of their own", i,
                      own("read now" if new else "read before, and the game is the same"),
                      logbook.n(len(maps) - len(refused)), logbook.n(len(refused)), logbook.n(odd))
-        if refused:
-            ctx.unread = True
+        ctx.unread = ctx.unread or bool(refused)
+        if refused or new:
             for g in index.groups():                       # those that read well too: they are the yardstick
                 ctx.log.info("op %s index_places: %s", i, places.told(g))
         there = [m.number for m in maps if m.answer == devkit_text.OK]

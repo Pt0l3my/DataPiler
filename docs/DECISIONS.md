@@ -35,7 +35,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   (DataPiler as the workbench and the replay harness, reading the game through EldenNet's devkit), decided as
   recommended. DP36 (EldenNet's derivation round offline as a DataPiler job, and EldenNet's in-game numbers compared
   with Smithbox's reading of the files), the owner's request (EldenNet O89).
-- **Open.** DP37 (a job step that asks whether a name holds given words, answered yes or no).
+- **2026-12-22.** DP37 (a job step that asks whether a name holds given words, answered yes or no), decided as
+  recommended.
+- **Open.** None.
 
 ## DP1
 
@@ -729,7 +731,8 @@ a feature to analyse presence of data in smithbox as well to compare."; then "Ye
 
 ## DP37
 
-**A job step that asks whether a name holds given words, answered yes or no** · *2026-12-22 · Open*
+**A job step that asks whether a name holds given words, answered yes or no** · *2026-12-22 · Decided by the owner, as
+recommended*
 
 **Question.** EldenNet's profiles have to be tied to the game's characters by number. DataPiler's jobs already share
 which rows carry which name number; what is not proved is which number is which person. EldenNet has a list of its own:
@@ -753,3 +756,9 @@ read out or copy about a hundred answers by hand.
 - The guard's six checks stand as they are.
 
 **Recommendation.** (a).
+
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow names check".
+
+**Follows from.** DP3, DP8, DP17 and DP18; EldenNet's K340, and its roadmap S7.11.c, whose run the job goes with.

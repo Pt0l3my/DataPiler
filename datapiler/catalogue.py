@@ -3,12 +3,15 @@
 A server row is run as a built-in job in `datapiler-job/1` form, with the id `extract-<row id>`: its full numbers go
 by `write_local` to `workspace/local/extract/<row id>.json`, and at most a counts-only summary (counts, never an id:
 DP8, settled S18) by `write_share` to `share/extract-<row id>.json`, through the guard like any share file. A guided
-row shows its steps and waits for its text containers to arrive in the inbox."""
+row shows its steps and waits for its text containers to arrive in the inbox. A devkit row (S101, DP39) is a built-in
+job too: it reads the game's own files through EldenNet's devkit, so it needs neither Smithbox nor an export."""
 
 from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
+
+from . import devkit_text
 
 
 @dataclass(frozen=True)
@@ -16,7 +19,7 @@ class Row:
     id: str                       # "character_rows"
     name: str                     # "Character rows"
     help: str                     # the "?" text
-    sources: tuple[str, ...]      # ("server",) or ("guided",)
+    sources: tuple[str, ...]      # ("server",), ("guided",) or ("devkit",)
     gives: str                    # "row ids, name numbers"
     goes_to: str                  # "workspace", or "workspace+counts": a counts-only summary goes to share too (DP8)
     steps: tuple[str, ...]        # guided rows: the numbered steps, with <WORKSPACE> as a placeholder
@@ -70,6 +73,10 @@ ROWS: tuple[Row, ...] = (
                                       "file. The same exports as the character names", ("guided",),
         "place names, local only", "workspace",
         _steps(PLACE_NAME_CONTAINERS), PLACE_NAME_CONTAINERS, False),
+    Row("game_text", "Game text",
+        "All the names and texts, read straight from your game through EldenNet's reader, with no export to make. The "
+        "texts stay in the workspace. An import you made from Smithbox is replaced only when every text in it is the "
+        "same", ("devkit",), "names and texts, local only", COUNTS, (), (), False),
 )
 
 BUNDLES: dict[str, tuple[str, ...]] = {
@@ -119,6 +126,11 @@ _OPS: dict[str, list[dict]] = {
         {"op": "write_share", "name": "extract-places", "tables": ["places_total", "warps_total"],
          "columns": {"places_total": ["count"], "warps_total": ["count"]}, "notes": _SUMMARY},
     ],
+    "game_text": [
+        {"op": "read_text", "as": "text_tables"},
+        {"op": "write_share", "name": "extract-game_text", "tables": ["text_tables"],
+         "columns": {"text_tables": [c for c, _ in devkit_text.COLUMNS]}, "notes": ["summary"]},
+    ],
 }
 
 
@@ -132,14 +144,14 @@ def job_id(row_id: str) -> str:
 
 
 def ops_for(row_id: str) -> list[dict]:
-    """A server row's built-in ops in datapiler-job/1 form: its full numbers by write_local to
+    """A server or devkit row's built-in ops in datapiler-job/1 form: a server row's full numbers by write_local to
     workspace/local/extract/<row id>.json, and a counts-only summary (no id, DP8) by write_share to
     share/extract-<row id>.json. KeyError for a guided row."""
     return copy.deepcopy(_OPS[row_id])
 
 
 def share_names() -> dict[str, str]:
-    """{share name: built-in job id} for every server row: these names are Extract's."""
+    """{share name: built-in job id} for every server and devkit row: these names are Extract's."""
     out: dict[str, str] = {}
     for rid, ops in _OPS.items():
         for o in ops:

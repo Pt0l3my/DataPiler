@@ -1,7 +1,8 @@
 """The local text database, `workspace/textdb.sqlite` (design 0001 §2 and §6, build plan §4.9).
 
 It holds the texts of Smithbox's text exports, which may be game text: it stays in the workspace and never leaves the
-PC. Its texts serve two ends only: `join_names` (the names, for workspace files) and the guard's check 3, which keeps
+PC. They come from Smithbox's exports or, since S101, from the game itself through EldenNet's devkit (`SOURCES`). Its
+texts serve two ends only: `join_names` (the names, for workspace files) and the guard's check 3, which keeps
 every one of them out of share files and shared log lines. Nothing here logs or returns a text but `names()`, and
 `take()`, which hands an import's rows to the Deleted bin in the workspace (DP22).
 
@@ -21,7 +22,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable, Mapping
 
 from . import events, logbook
 
@@ -54,14 +55,35 @@ EXPANSION_LAYERS = 2
 # export of 2026-11-08: the item container's unused entries read "[ERROR]". Compared exactly, after strip().
 PLACEHOLDERS = frozenset({"[ERROR]"})
 
+# Where an import came from (S101): Smithbox's text export, or the game's files read through EldenNet's devkit
+SMITHBOX, GAME = SOURCES = ("smithbox", "game")
+
 
 def is_placeholder(text: str) -> bool:
     return text.strip() in PLACEHOLDERS
 
 
+def kept_texts(tables: Mapping[int, Iterable[tuple[int, str | None]]]) -> tuple[dict[int, dict[int, str]], int]:
+    """What the text database keeps of a reading's tables, as import_export keeps an export's: no empty text and no
+    placeholder (S40). ({table: {number: text}}, the placeholders left out)."""
+    out: dict[int, dict[int, str]] = {}
+    skipped = 0
+    for table, numbers in tables.items():
+        kept = out.setdefault(int(table), {})
+        for number, text in numbers:
+            if text is None or not text.strip():
+                continue
+            if is_placeholder(text):
+                skipped += 1
+                continue
+            kept[int(number)] = text
+    return out, skipped
+
+
 _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS imports (container TEXT NOT NULL, language TEXT NOT NULL, wrappers INTEGER NOT NULL,"
     " entries INTEGER NOT NULL, sha256 TEXT NOT NULL, at REAL NOT NULL, skipped INTEGER NOT NULL DEFAULT 0,"
+    " source TEXT NOT NULL DEFAULT 'smithbox',"
     " PRIMARY KEY (container, language))",
     "CREATE TABLE IF NOT EXISTS entries (container TEXT NOT NULL, language TEXT NOT NULL, wrapper_id INTEGER NOT NULL,"
     " wrapper_name TEXT NOT NULL, entry_id INTEGER NOT NULL, text TEXT NOT NULL,"
@@ -154,6 +176,8 @@ class TextDB:
         cols = {r[1] for r in db.execute("PRAGMA table_info(imports)").fetchall()}
         if "skipped" not in cols:
             db.execute("ALTER TABLE imports ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0")
+        if "source" not in cols:                  # S101: every import before 0.2.44 is a Smithbox export
+            db.execute("ALTER TABLE imports ADD COLUMN source TEXT NOT NULL DEFAULT 'smithbox'")
         marks = sorted(PLACEHOLDERS)
         qs = ", ".join("?" for _ in marks)
         for container, language, n in db.execute(
@@ -191,10 +215,26 @@ class TextDB:
         events.emit("textdb.changed", containers=total_containers, entries=total_entries)
         return ImportResult(container, language, wrappers, int(kept), skipped)
 
+    def import_tables(self, tables: Mapping[int, Mapping[int, str]], *, container: str, language: str, sha256: str,
+                      skipped: int, source: str = GAME) -> ImportResult:
+        """S101: replace that container's entries for that language by tables already sifted by `kept_texts`:
+        {table: {number: text}}. A table's number is the wrapper id of Smithbox's exports, so every text set finds its
+        names as before; it has no wrapper name. Emits textdb.changed."""
+        if source not in SOURCES:
+            raise ValueError("not a source of imports")
+        rows = [(container, language, int(t), "", int(n), text) for t, numbers in tables.items()
+                for n, text in numbers.items()]
+        with self._lock:
+            kept = self._write(container, language, rows, wrappers=len(tables), sha256=sha256, at=time.time(),
+                               skipped=skipped, source=source)
+            total_containers, total_entries = self._totals()
+        events.emit("textdb.changed", containers=total_containers, entries=total_entries)
+        return ImportResult(container, language, len(tables), kept, skipped)
+
     def _write(self, container: str, language: str, rows: list[tuple], *, wrappers: int, sha256: str, at: float,
-               skipped: int) -> int:
-        """The one write of an import, for import_export and put_back (DP22): that container's entries for that
-        language replaced by rows, and its record. Under self._lock. Returns the entries kept."""
+               skipped: int, source: str = SMITHBOX) -> int:
+        """The one write of an import, for import_export, import_tables and put_back (DP22): that container's entries
+        for that language replaced by rows, and its record. Under self._lock. Returns the entries kept."""
         db = self._conn()
         with db:
             db.execute("DELETE FROM entries WHERE container = ? AND language = ?", (container, language))
@@ -202,8 +242,8 @@ class TextDB:
             kept = db.execute("SELECT COUNT(*) FROM entries WHERE container = ? AND language = ?",
                               (container, language)).fetchone()[0]
             db.execute("INSERT OR REPLACE INTO imports (container, language, wrappers, entries, sha256, at, "
-                       "skipped) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       (container, language, wrappers, kept, sha256, at, skipped))
+                       "skipped, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (container, language, wrappers, kept, sha256, at, skipped, source))
         self._index = None
         self._nindex = None
         return int(kept)
@@ -211,19 +251,19 @@ class TextDB:
     def take(self, container: str, language: str, keep: Callable[[dict], object]) -> object | None:
         """DP22: take one import out, as remove() does, after keep(dump) has kept it (the Deleted bin); keep's answer,
         or None when there is no such import. dump is {"record": {"wrappers", "entries", "sha256", "at",
-        "skipped"}, "rows": [[wrapper_id, wrapper_name, entry_id, text], ...]}: all put_back needs to put it back as
+        "skipped", "source"}, "rows": [[wrapper_id, wrapper_name, entry_id, text], ...]}: all put_back needs to put it back as
         it was. When keep raises, nothing is taken out. Emits textdb.changed."""
         with self._lock:
             db = self._conn()
-            rec = db.execute("SELECT wrappers, entries, sha256, at, skipped FROM imports WHERE container = ? AND "
-                             "language = ?", (container, language)).fetchone()
+            rec = db.execute("SELECT wrappers, entries, sha256, at, skipped, source FROM imports WHERE container = ? "
+                             "AND language = ?", (container, language)).fetchone()
             if rec is None:
                 return None
             rows = db.execute("SELECT wrapper_id, wrapper_name, entry_id, text FROM entries WHERE container = ? AND "
                               "language = ? ORDER BY wrapper_id, wrapper_name, entry_id",
                               (container, language)).fetchall()
             dump = {"record": {"wrappers": int(rec[0]), "entries": int(rec[1]), "sha256": rec[2], "at": float(rec[3]),
-                               "skipped": int(rec[4] or 0)},
+                               "skipped": int(rec[4] or 0), "source": rec[5]},
                     "rows": [[int(w), wn, int(i), t] for w, wn, i, t in rows]}
             answer = keep(dump)
             with db:
@@ -247,7 +287,9 @@ class TextDB:
         def whole(v: object) -> bool:
             return isinstance(v, int) and not isinstance(v, bool)
 
-        if not (whole(rec.get("wrappers")) and whole(rec.get("skipped")) and isinstance(rec.get("sha256"), str)
+        source = rec.get("source", SMITHBOX)              # none: kept before S101
+        if not (source in SOURCES and whole(rec.get("wrappers")) and whole(rec.get("skipped"))
+                and isinstance(rec.get("sha256"), str)
                 and isinstance(rec.get("at"), (int, float)) and not isinstance(rec.get("at"), bool)):
             raise ValueError("not an import the Deleted bin kept")
         rows = []
@@ -260,7 +302,7 @@ class TextDB:
             if self.has(container, language):
                 return False
             self._write(container, language, rows, wrappers=rec["wrappers"], sha256=rec["sha256"],
-                        at=float(rec["at"]), skipped=rec["skipped"])
+                        at=float(rec["at"]), skipped=rec["skipped"], source=source)
             total_containers, total_entries = self._totals()
         events.emit("textdb.changed", containers=total_containers, entries=total_entries)
         return True
@@ -296,14 +338,28 @@ class TextDB:
         return int(c), int(e)
 
     def containers(self) -> list[dict]:
-        """[{"container", "language", "wrappers", "entries", "imported": "YYYY-MM-DD HH:MM"}], by container."""
+        """[{"container", "language", "wrappers", "entries", "skipped", "source", "imported": "YYYY-MM-DD HH:MM"}],
+        by container."""
         with self._lock:
             rows = self._conn().execute(
-                "SELECT container, language, wrappers, entries, at, skipped FROM imports ORDER BY container, language"
-            ).fetchall()
+                "SELECT container, language, wrappers, entries, at, skipped, source FROM imports "
+                "ORDER BY container, language").fetchall()
         return [{"container": c, "language": lang, "wrappers": int(w), "entries": int(e), "skipped": int(sk or 0),
-                 "imported": time.strftime("%Y-%m-%d %H:%M", time.localtime(at))}
-                for c, lang, w, e, at, sk in rows]
+                 "source": src, "imported": time.strftime("%Y-%m-%d %H:%M", time.localtime(at))}
+                for c, lang, w, e, at, sk, src in rows]
+
+    def tables(self, container: str, language: str) -> dict[int, dict[int, str]] | None:
+        """Local only, for the comparison with a new reading (S101): one import's texts, {wrapper id: {number:
+        text}}; None when there is no such import."""
+        with self._lock:
+            if not self.has(container, language):
+                return None
+            rows = self._conn().execute("SELECT wrapper_id, entry_id, text FROM entries WHERE container = ? AND "
+                                        "language = ?", (container, language)).fetchall()
+        out: dict[int, dict[int, str]] = {}
+        for w, i, t in rows:
+            out.setdefault(int(w), {})[int(i)] = t
+        return out
 
     def serves(self, container: str, language: str) -> list[dict]:
         """For the Imported tab (S41): each text set this import holds entries of, with its entries per layer
@@ -326,6 +382,17 @@ class TextDB:
             row = self._conn().execute("SELECT 1 FROM imports WHERE container = ? AND language = ?",
                                        (container, language)).fetchone()
         return row is not None
+
+    def source(self, container: str, language: str) -> str | None:
+        """Where that import came from, one of SOURCES; None when there is none."""
+        with self._lock:
+            row = self._conn().execute("SELECT source FROM imports WHERE container = ? AND language = ?",
+                                       (container, language)).fetchone()
+        return row[0] if row is not None else None
+
+    def has_source(self, source: str) -> bool:
+        with self._lock:
+            return self._conn().execute("SELECT 1 FROM imports WHERE source = ?", (source,)).fetchone() is not None
 
     def _set_rows(self, text_set: str, language: str) -> list[tuple[int, str]]:
         pairs = TEXT_SETS.get(text_set)

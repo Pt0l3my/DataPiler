@@ -32,13 +32,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
-from . import catalogue, deleted, devkit, events, fields, fileio, gamefiles, hardware, jobs, logbook, sevenzip
+from . import catalogue, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs, logbook, sevenzip
 from . import paths as paths_mod, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
 from . import link as link_mod
 from . import smithbox as smithbox_mod
+from . import textdb as textdb_mod
 from .guard import WORDS as GUARD_WORDS, GuardFailed
 from .logbook import Own, own
 
@@ -58,6 +59,7 @@ MAPS_KEY = ("game_version", "regulation_sha256", "smithbox_build")
 MAPS_READY_WAIT = 600.0             # S64: after a switch to the OpenGL build, how long to wait for Smithbox's maps
 MAPS_READY_POLL = 2.0
 WAIT_POLL = 0.5
+GAME_DIR_UNSET = "eldenring.exe is not in the game folder set in Settings: set the game's Game folder there"
 
 LINK_WAITS = {
     "off": "the server link is off",
@@ -69,7 +71,7 @@ GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable 
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "make_map_overview": "tiles", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
-         "write_local": "files", "write_share": "files", "probe_exe": "steps"}
+         "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files"}
 ACTIVE = ("queued", "waiting", "running")
 
 _extract_log = logbook.get("extract")
@@ -177,6 +179,7 @@ class _Ctx:
     share: tuple | None = None
     fetched: int = 0
     unit: str = "rows"
+    note: str | None = None                           # S101: what an Extract row that is done has to add
     card: "_Card | None" = None                       # the job's card (None for an Extract row)
     vprov: dict | None = None                         # DP23 (S71): the provenance at the run's start
     vkey: dict | None = None                          # its version key, None when it is not complete
@@ -351,13 +354,15 @@ class Runner:
                  game_dir: Callable[[], str] = lambda: "",
                  work: Callable[[], tuple[int, int]] = lambda: (1, 0),
                  devkit_dir: Callable[[], str] = lambda: "",
-                 devkit_launch: Callable[[Path], list[str]] = lambda tool: [str(tool)]):
+                 devkit_launch: Callable[[Path], list[str]] = lambda tool: [str(tool)],
+                 devkit_helper: Callable[[], Sequence[str]] = devkit_text.command):
         """paths: the Paths, or a callable giving the current ones (Settings can move the workspace and the share
         folder; the folders are read afresh at each write). game_dir: the game folder in Settings, where
         unpack_game_file finds the game's Oodle library (DP28). work: the Settings caps for the image steps (cores,
         memory MB; 0 automatic), DP29; the default, one core, keeps a runner without Settings in this process.
         devkit_dir (S98, DP36): the EldenNet devkit folder in Settings, where probe_exe finds the devkit's tool;
-        devkit_launch: the command that starts that tool, its path as it is (tests start a stand-in through Python)."""
+        devkit_launch: the command that starts that tool, its path as it is (tests start a stand-in through Python).
+        devkit_helper (S101): the command that starts the process which loads EldenNet's reader for read_text."""
         self._paths = paths
         self.link = link
         self.textdb = textdb
@@ -370,6 +375,7 @@ class Runner:
         self.work = work
         self.devkit_dir = devkit_dir
         self.devkit_launch = devkit_launch
+        self.devkit_helper = devkit_helper
         self._lock = threading.RLock()
         self._cv = threading.Condition(self._lock)
         self._cards: dict[str, _Card] = {}
@@ -1188,17 +1194,22 @@ class Runner:
     # ------------------------------------------------------------------------------------------------ Extract
 
     def run_extract(self, rows: Sequence[str], *, load_maps: bool = False,
-                    confirm_maps: int | None = None) -> dict:
-        """Queue the ticked rows (server rows first); guided rows show their steps and wait for the inbox.
-        {"ok": True} or {"ok": False, "ask": {...}}. ValueError for an unknown row."""
+                    confirm_maps: int | None = None, confirm_devkit: bool = False) -> dict:
+        """Queue the ticked rows (server and devkit rows first); guided rows show their steps and wait for the inbox.
+        {"ok": True} or {"ok": False, "ask": {...}}: the maps to load, or EldenNet's words on safe use before the first
+        reading of the game's text (S101). ValueError for an unknown row."""
         wanted = list(rows)
         known = {x.id for x in catalogue.ROWS}
         for r in wanted:
             if not isinstance(r, str) or r not in known:
                 raise ValueError("not a row of the catalogue")
         chosen = [r for r in catalogue.ROWS if r.id in wanted]
-        server = [r for r in chosen if "server" in r.sources]
+        server = [r for r in chosen if "guided" not in r.sources]
         guided = [r for r in chosen if "guided" in r.sources]
+        if any("devkit" in r.sources for r in server) and not confirm_devkit and not self.textdb.has_source("game"):
+            return {"ok": False, "ask": {"devkit": True, "text": (
+                "Game text reads your game's own files through EldenNet's devkit.\n\n%s\n\nGo on?"
+                % devkit_text.DISCLOSURE)}}
         maps: list[str] | None = None
         if load_maps and any(r.needs_maps for r in server):
             try:
@@ -1271,6 +1282,10 @@ class Runner:
             return None if row.containers else "the text container of these names is not confirmed yet"
         if st.wait:
             return st.wait
+        if "devkit" in row.sources:
+            if devkit_text.there(self.devkit_dir() or "") is None:
+                return devkit_text.MISSING
+            return None if self.game_dir() else GAME_DIR_UNSET
         reason = LINK_WAITS.get(getattr(self.link, "state", "off"))
         if reason:
             return reason
@@ -1814,6 +1829,8 @@ class Runner:
             if outcome == "done":
                 st.state = "done"
                 st.result = {"count": ctx.fetched, "unit": ctx.unit, "secs": secs}
+                if ctx.note is not None:
+                    st.result["note"] = ctx.note
                 if row.needs_maps:
                     self._map_hint = None
                 _extract_log.info("%s done: %s %s in %s s", own(row.name), logbook.n(ctx.fetched), own(ctx.unit),
@@ -1822,6 +1839,8 @@ class Runner:
                 assert fail is not None
                 st.state = "failed"
                 st.error = fail["why"]
+                if "devkit" in row.sources and fail["op"] > 0:       # S101: what failed is the counts' share file
+                    st.error = "the texts are read, but the file with their counts was not written: " + fail["why"]
                 _extract_log.error("%s failed at op %s (%s): %s", own(row.name), fail["op"],
                                    own(job.ops[fail["op"]]["op"]), own(fail["why"]))
             else:
@@ -1928,6 +1947,8 @@ class Runner:
             return self._make_map_overview(ctx, i, o)
         if op == "probe_exe":
             return self._probe_exe(ctx, i, o)
+        if op == "read_text":
+            return self._read_text(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2134,6 +2155,70 @@ class Runner:
                      logbook.n(written[0]), logbook.n(written[1]))
         return written[0], written[0]      # S88: the files written, of the files to write
 
+    def _read_text(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S101 (DP39): the game's text in Settings' language, read whole through EldenNet's devkit, with the game open
+        or closed; then each container goes into the text database. One that Smithbox's export filled is replaced only
+        when every text agrees: Smithbox's way stays until this one has shown the same (design 0003 §5). Its table
+        holds counts, never a text; no path and no text reaches a log line."""
+        of = len(devkit_text.CONTAINERS)
+        ctx.on_op(i, "running", 0, of, None)
+        exe = game_mod.exe_path(self.game_dir() or "")
+        if exe is None:
+            raise _Fail(GAME_DIR_UNSET)
+        language = self.language()
+        try:
+            library = devkit_text.locate(self.devkit_dir() or "")
+            ctx.log.info("op %s read_text: EldenNet's reader (sha256 %s) reads the game's text (%s)", i,
+                         own(library.sha256[:12]), own(language))
+            reading = devkit_text.read(library, exe, language, cancel=ctx.cancel, launch=self.devkit_helper,
+                                       progress=lambda done: ctx.on_op(i, "running", done, of, None))
+        except devkit.DevkitError as e:
+            raise _Fail(e.why) from None
+        except devkit.Stopped as e:
+            if e.reason == "cancelled":
+                raise _Cancelled() from None
+            raise _Fail("EldenNet's reader did not finish within %s minutes and was stopped"
+                        % logbook.n(int(devkit_text.TIMEOUT // 60))) from None
+        except OSError as e:
+            raise _Fail("the process that loads EldenNet's reader could not be started: %s" % logbook.why(e)) from None
+        ctx.log.info("op %s read_text: game version %s; %s of %s archives opened", i,
+                     own("v" + ".".join(str(x) for x in reading.version) if reading.version else "not known"),
+                     logbook.n(reading.usable), logbook.n(reading.archives))
+        rows: list[tuple] = []
+        notes: list[str] = []
+        for b in reading.binders:
+            texts, skipped = textdb_mod.kept_texts({t: v.items() for t, v in b.tables.items()})
+            source = self.textdb.source(b.container, language)
+            found = devkit_text.compare(b, texts, self.textdb.tables(b.container, language))
+            n = sum(len(t) for t in texts.values())
+            differ = sum(r["other"] + r["only_now"] + r["only_before"] for r in found)
+            kept = not b.refused and n > 0 and (source != textdb_mod.SMITHBOX or devkit_text.agrees(found))
+            if kept:
+                self.textdb.import_tables(texts, container=b.container, language=language, sha256=b.sha256(),
+                                          skipped=skipped)
+                ctx.fetched += n
+            elif b.refused:
+                notes.append("%s of the files in %s could not be read, so its texts are not taken over"
+                             % (logbook.n(b.refused), b.container))
+            elif n == 0:
+                notes.append("%s holds no text in this language" % b.container)
+            else:
+                notes.append("%s texts of %s are not as in your Smithbox export, so that export stays in use"
+                             % (logbook.n(differ), b.container))
+            ctx.log.info("op %s read_text: %s: %s tables, %s texts, %s", i, own(b.container), logbook.n(len(b.tables)),
+                         logbook.n(n), own("kept" if kept else "not kept"))
+            if source is not None:
+                ctx.log.info("op %s read_text: %s beside %s: %s the same, %s the same but for spaces, %s not", i,
+                             own(b.container),
+                             own("the Smithbox export" if source == textdb_mod.SMITHBOX else "the last reading"),
+                             logbook.n(sum(r["same"] for r in found)), logbook.n(sum(r["spaced"] for r in found)),
+                             logbook.n(differ))
+            rows.extend(tuple(kept if c == "kept" else r[c] for c, _ in devkit_text.COLUMNS) for r in found)
+        ctx.unit = "texts"
+        ctx.note = "; ".join(notes) or None
+        ctx.tables[o["as"]] = (list(devkit_text.COLUMNS), rows)
+        return len(reading.binders), of
+
     def _probe_exe(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S98 (DP36; EldenNet O89): the derivation's offline round R0. EldenNet's devkit tool, from the folder in
         Settings and checked by its SHA256SUMS, reads the game's executable with the game closed and writes its report
@@ -2151,7 +2236,7 @@ class Runner:
             raise _Fail(e.why) from None
         exe = game_mod.exe_path(self.game_dir() or "")
         if exe is None:
-            raise _Fail("eldenring.exe is not in the game folder set in Settings: set the game's Game folder there")
+            raise _Fail(GAME_DIR_UNSET)
         work = self.paths.workspace / devkit.WORK_DIR
         out = work / devkit.OUT
         self._clear_work(work)
@@ -2717,8 +2802,8 @@ class Runner:
         if lin is not None and not lin.per_row and list(columns) == ["count"]:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
-                                                 "unpack_game_file"):
-            return None                          # S67, S73, S81: what fields or files are, never rows of a game table
+                                                 "unpack_game_file", "read_text"):
+            return None               # S67, S73, S81, S101: what fields or files are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

@@ -47,6 +47,46 @@ class TextDBTest(unittest.TestCase):
         self.assertFalse(self.db.has("item", "frafr"))
         self.assertEqual(self.events[-1], ("textdb.changed", {"containers": 1, "entries": 5}))
 
+    def test_where_an_import_came_from(self):
+        """S101: Smithbox's export or the game itself; the Deleted bin keeps it, and what an older DataPiler made or
+        put there is a Smithbox export."""
+        self.db.import_export(export("item-invented.json"), container="item", language="engus", sha256="a" * 64)
+        texts, skipped = textdb.kept_texts({9001: [(1, "Vexley"), (2, "[ERROR]"), (3, None), (4, " ")], 9002: []})
+        self.assertEqual((texts, skipped), ({9001: {1: "Vexley"}, 9002: {}}, 1))
+        r = self.db.import_tables(texts, container="menu", language="engus", sha256="b" * 64, skipped=skipped)
+        self.assertEqual((r.wrappers, r.entries, r.skipped), (2, 1, 1))
+        self.assertEqual((self.db.source("item", "engus"), self.db.source("menu", "engus"), self.db.source("x", "engus")),
+                         ("smithbox", "game", None))
+        self.assertEqual(self.db.tables("menu", "engus"), {9001: {1: "Vexley"}})
+        self.assertIsNone(self.db.tables("menu", "frafr"))
+        dumps = []
+        self.db.take("menu", "engus", lambda d: dumps.append(d) or True)
+        self.assertFalse(self.db.has_source("game"))
+        self.assertTrue(self.db.put_back("menu", "engus", dumps[0]))
+        self.assertTrue(self.db.has_source("game"))
+        self.db.take("menu", "engus", lambda d: True)
+        del dumps[0]["record"]["source"]
+        self.assertTrue(self.db.put_back("menu", "engus", dumps[0]))
+        self.assertEqual(self.db.source("menu", "engus"), "smithbox")
+        self.db.take("menu", "engus", lambda d: True)
+        dumps[0]["record"]["source"] = "elsewhere"
+        with self.assertRaises(ValueError):
+            self.db.put_back("menu", "engus", dumps[0])
+
+    def test_a_database_from_before_the_source_was_kept(self):
+        path = Path(self.tmp.name) / "old.sqlite"
+        old = sqlite3.connect(str(path))
+        old.execute("CREATE TABLE imports (container TEXT NOT NULL, language TEXT NOT NULL, wrappers INTEGER NOT NULL, "
+                    "entries INTEGER NOT NULL, sha256 TEXT NOT NULL, at REAL NOT NULL, skipped INTEGER NOT NULL DEFAULT 0, "
+                    "PRIMARY KEY (container, language))")
+        old.execute("INSERT INTO imports VALUES ('item', 'engus', 1, 0, 'x', 1.0, 0)")
+        old.commit()
+        old.close()
+        for _ in range(2):                                    # and opened again
+            db = textdb.TextDB(path)
+            self.assertEqual(db.source("item", "engus"), "smithbox")
+            db.close()
+
     def test_a_reimport_replaces_it(self):
         self.db.import_export(export("item-invented.json"), container="item", language="engus", sha256="a" * 64)
         smaller = export("item-invented.json")

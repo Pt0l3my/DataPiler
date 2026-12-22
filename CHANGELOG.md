@@ -13,6 +13,22 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.44 - 2026-12-22
+
+- New: Extract has a row **Game text**. It reads all the names and texts straight from your game's own files, in a few
+  seconds, with the game open or closed and without Smithbox (DP39, S101; design 0003, slice 1). Nothing has to be
+  exported any more.
+- It needs EldenNet's reader, a small package of its own (`EldenNet-Devkit-Library.zip`): unzip it, and choose its folder
+  as the **EldenNet devkit folder** in Settings. The row is grey until then. DataPiler checks the reader against the
+  package's `SHA256SUMS` each time, and never bundles it.
+- Before the first reading, DataPiler shows EldenNet's words on safe use once and asks whether to go on.
+- The reader runs in a process of its own. If it stops, the row says why and DataPiler goes on.
+- An import from Smithbox is replaced only when every text in it is the same, spaces and line ends aside. Otherwise it
+  stays in use, and the row says how many texts differ.
+- `share\extract-game_text.json` holds counts alone: for each of the game's text tables, how many texts it has and how
+  many are the same as in the import before.
+- The Imported tab says where each import came from: your game or Smithbox's export. The Deleted bin keeps that too.
+
 ## 0.2.43 - 2026-12-22
 
 - New: a job step, **`check_names`**, that asks whether the names with given numbers hold given words (DP38; EldenNet's

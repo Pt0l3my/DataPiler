@@ -259,6 +259,8 @@ class LineageTest(unittest.TestCase):
         """Extract writes the workspace, and at most a counts-only summary share file: no id reaches it."""
         from datapiler import catalogue
         for r in catalogue.ROWS:
+            if "devkit" in r.sources:                      # S101: how its texts compare, table by table (test_read_text)
+                continue
             if "server" not in r.sources:
                 self.assertEqual(r.goes_to, "workspace")
                 continue

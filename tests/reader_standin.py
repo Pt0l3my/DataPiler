@@ -1,0 +1,79 @@
+"""A stand-in for EldenNet's reader in DataPiler's tests (S101). It runs DataPiler's own helper, devkit_helper.py, with
+an invented library in place of `eldennet-devkit.dll`: the five calls of eldennet_devkit.h, answered from a plan. So the
+helper, its callback and its frames are the ones that run on the owner's PC. Run as `python -I reader_standin.py
+<helper> <plan>`. Every text it holds is invented.
+
+The plan: {"abi", "open", "oodle": numbers; "tables": {"<binder>/<layer>": {"<table>": {"<number>": text or null}}};
+"answers": {"<binder>/<layer>": number}; "refused": {"<binder>/<layer>": number}; "die_at": a number at which the
+process ends; "sleep": seconds before the first text; "raw": bytes, in hexadecimal, sent in place of everything}.
+A binder and layer that is not in "tables" is not there."""
+
+import ctypes
+import importlib.util
+import json
+import os
+import sys
+import time
+
+
+class Library:
+    def __init__(self, plan: dict):
+        self.plan = plan
+
+    def en_dk_abi(self):
+        return self.plan.get("abi", 1)
+
+    def en_dk_open(self, executable, game, about):
+        with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
+            assert f.read(2) == b"MZ"
+        about._obj.has_version = 1
+        about._obj.version[:] = [9, 8, 7, 6]
+        about._obj.archives, about._obj.usable = 3, 2
+        about._obj.oodle = self.plan.get("oodle", 0)
+        game._obj.value = 1
+        return self.plan.get("open", 0)
+
+    def en_dk_close(self, game):
+        assert game.value == 1
+
+    def en_dk_text(self, game, language, binder, layer, take, context, count):
+        assert game.value == 1 and language == b"engus"
+        time.sleep(self.plan.get("sleep", 0))
+        key = "%d/%d" % (binder, layer)
+        tables = self.plan["tables"].get(key)
+        if tables is None:
+            return self.plan.get("answers", {}).get(key, 1)
+        c = count._obj
+        c.refused = self.plan.get("refused", {}).get(key, 0)
+        c.why = 4 if c.refused else 0
+        for table, numbers in tables.items():
+            c.tables += 1
+            for number, text in sorted(numbers.items(), key=lambda x: int(x[0])):
+                if int(number) == self.plan.get("die_at"):
+                    os._exit(3)
+                data = None if text is None else text.encode("utf-8")
+                held = None if data is None else ctypes.create_string_buffer(data, max(len(data), 1))
+                if take(None, int(table), int(number), None if held is None else ctypes.addressof(held),
+                        0 if data is None else len(data)):
+                    return 10
+                c.numbers += 1
+                c.texts += text is not None
+        return self.plan.get("answers", {}).get(key, 0)
+
+
+def main() -> int:
+    with open(sys.argv[2], encoding="utf-8") as f:
+        plan = json.load(f)
+    if "raw" in plan:
+        sys.stdin.buffer.readline()
+        sys.stdout.buffer.write(bytes.fromhex(plan["raw"]))
+        return 0
+    spec = importlib.util.spec_from_file_location("devkit_helper", sys.argv[1])
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    helper._load = lambda path: Library(plan)
+    return helper.main()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -210,6 +210,8 @@ def fixed_words() -> frozenset[str]:
     words.update(c for c, _ in textures.TILE_CHECK_COLUMNS)  # S78: check_map_tiles's columns
     from . import gamefiles
     words.update(c for c, _ in gamefiles.UNPACK_COLUMNS)    # S81: unpack_game_file's columns
+    from . import devkit_text
+    words.update(c for c, _ in devkit_text.COLUMNS)         # S101: read_text's columns
     return frozenset(words)
 
 

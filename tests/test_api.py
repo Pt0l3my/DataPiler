@@ -100,10 +100,10 @@ class FakeRunner:
             raise ValueError("unknown")
         return None
 
-    def run_extract(self, rows, *, load_maps=False, confirm_maps=None):
+    def run_extract(self, rows, *, load_maps=False, confirm_maps=None, confirm_devkit=False):
         if any(r not in ("character_rows", "map_placements") for r in rows):
             raise ValueError("unknown row")
-        self.runs.append((list(rows), load_maps, confirm_maps))
+        self.runs.append((list(rows), load_maps, confirm_maps, confirm_devkit))
         return {"ok": True}
 
     def cancel_extract(self):
@@ -515,7 +515,11 @@ class ApiTest(ApiBase):
     def test_extract(self):
         _, r, _ = self.post("/api/extract/run", {"rows": ["character_rows"], "load_maps": False, "confirm_maps": None})
         self.assertEqual(r, {"ok": True})
-        self.assertEqual(self.runner.runs, [(["character_rows"], False, None)])
+        self.assertEqual(self.runner.runs, [(["character_rows"], False, None, False)])
+        self.post("/api/extract/run", {"rows": ["character_rows"], "confirm_devkit": True})
+        self.assertEqual(self.runner.runs[1], (["character_rows"], False, None, True))
+        with self.assertRaises(Bad):
+            self.api.post("/api/extract/run", {"rows": ["character_rows"], "confirm_devkit": 1})
         with self.assertRaises(Bad):
             self.api.post("/api/extract/run", {"rows": ["no_such_row"]})
         with self.assertRaises(Bad):

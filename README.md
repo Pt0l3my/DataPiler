@@ -262,6 +262,27 @@ above the job's, no times. Each archive is read back whole before it is offered,
 it. **Open packed folder** opens the folder (Windows). The workspace's files are game files and research material:
 share them only for the research they were made for, never publicly.
 
+## The game's text, read from the game itself
+
+Extract's **Game text** row reads all the names and texts from your game's own files, through EldenNet's reader (DP39).
+It takes a few seconds, the game may be open or closed, and Smithbox isn't needed.
+
+1. Unzip `EldenNet-Devkit-Library.zip` into a folder of your own, outside the game's folder. Leave its files as they
+   are: DataPiler checks the reader, `eldennet-devkit.dll`, against the package's `SHA256SUMS` before it loads it.
+2. In Settings, choose that folder as the **EldenNet devkit folder** and press Save. The game folder must be set too.
+3. In Extract, tick **Game text** and press **Run**. The first time, DataPiler shows EldenNet's words on safe use and
+   asks whether to go on.
+
+The texts go into the workspace's text database, where every job finds its names, in the language set in Settings. If you
+imported the same texts from Smithbox before, DataPiler compares the two. It replaces that import only when every text
+is the same, spaces and line ends aside; otherwise your export stays in use and the row says how many texts differ. To
+use the game's texts all the same, for example after a game update, remove the old import in the Imported tab and run the
+row again.
+
+`share\extract-game_text.json` holds counts alone: how many texts each of the game's tables has, and how many are the
+same as before. The reader opens the game's files to read them and never the running game, changes nothing, and saves no
+key. It runs in a process of its own, so if it fails, the row says why and DataPiler goes on.
+
 ## EldenNet's derivation round R0 (EldenNet's devkit, with the game closed)
 
 EldenNet needs a few facts about your build of the game before it can run in it: where certain parts of the game's
@@ -293,9 +314,9 @@ shared then.
 
 - It reads data from your own game through Smithbox. It never bundles, downloads or redistributes Smithbox or any
   game file, and uses none of Smithbox's me3 features.
-- Of other projects' programs it runs only EldenNet's devkit tool: from the folder you set, in a job's `probe_exe`
-  step, with the game closed, and only once the tool matches its package's `SHA256SUMS` (DP36). It never bundles
-  that tool.
+- Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
+  (DP36), and the reader in Extract's Game text row (DP39). Each comes from the folder you set, only once it matches its
+  package's `SHA256SUMS`. DataPiler never bundles them.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
   and its own labels only, and ids only for rows a job picked for a purpose: the named characters, matched with their

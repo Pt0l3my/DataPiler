@@ -13,7 +13,7 @@ const ROW_UNIT = { rows: "rows", maps: "maps", entries: "entries" };
 
 let ST = null, CAT = null, GONE = false, FAILS = 0, TAB = "status", HOLD = false, OV = null;
 let OUT_REV = -1, VIEW = null, SETTINGS = null;
-let PICK = new Set(), BUNDLE = null, LAST_ROWS = [];
+let PICK = new Set(), BUNDLE = null, LAST_ROWS = [], TOLD = false;
 let JOBS_KEY = "", ROWS_KEY = "", CARDS_KEY = "";
 let DRAG = null, DROPLINE = null, REFOCUS = null;   // S74: the job card being dragged, the drop marker, the grip to refocus
 const TERM = { last: 0, lines: [], paused: false, level: "INFO", srcs: new Set() };
@@ -345,6 +345,7 @@ function progressCell(r, row, rs) {
     add(td, el("span", "m ok", "✓"));
     const res = rs.result || {};
     add(td, " " + (res.count != null ? fmtN(res.count) + " " + (res.unit || "") : "done") + (res.secs != null ? ", " + Number(res.secs).toFixed(1) + " s" : ""));
+    if (res.note) add(td, el("div", "mute", res.note));
   } else if (st === "failed") {
     add(td, el("span", "m bad", "✗"));
     add(td, " " + (rs.error || "failed"));
@@ -375,7 +376,7 @@ function paintExtract(s) {
       box.addEventListener("change", () => { if (box.checked) PICK.add(row.id); else PICK.delete(row.id); BUNDLE = null; paintBundles(); ROWS_KEY = ""; paintExtract(ST); });
       const name = add(el("td"), row.name, qm(grey ? row.help + " - " + grey : row.help));
       const from = el("td");
-      row.sources.forEach((src) => add(from, el("span", "from " + (src === "server" ? "srv" : "gd"), src === "server" ? "Server" : "Guided export")));
+      row.sources.forEach((src) => add(from, el("span", "from " + (src === "guided" ? "gd" : "srv"), { server: "Server", devkit: "Your game" }[src] || "Guided export")));
       add(tr, add(el("td"), box), name, from, el("td", null, row.gives), el("td", null, row.goes_to === "workspace" ? "Workspace" : "Workspace + share (counts only)"),
           progressCell(s, row, rs));
       add(tb, tr);
@@ -385,7 +386,7 @@ function paintExtract(s) {
   if (x.ask) {
     clear(ask);
     const go = el("button", "pri", "Go on");
-    go.addEventListener("click", () => runRows(LAST_ROWS.length ? LAST_ROWS : [...PICK], true, x.ask.maps));
+    go.addEventListener("click", () => runRows(LAST_ROWS.length ? LAST_ROWS : [...PICK], true, x.ask.maps, TOLD));
     add(ask, el("span", null, x.ask.text), go);
     ask.hidden = false;
   } else ask.hidden = true;
@@ -400,12 +401,14 @@ function paintExtract(s) {
   const busy = !!x.running || (x.rows || []).some((r) => ["queued", "running", "waiting_export"].includes(r.state));
   $("cancel").disabled = !busy;
 }
-function runRows(rows, loadMaps, confirm) {
+// told: the owner went on after EldenNet's words on safe use, asked before the first reading of the game's text (S101)
+function runRows(rows, loadMaps, confirm, told) {
   if (!rows.length) { note("Tick the rows to run first."); return; }
-  LAST_ROWS = rows.slice();
-  api("/api/extract/run", { rows: rows, load_maps: !!loadMaps, confirm_maps: confirm == null ? null : confirm }).then((r) => {
+  LAST_ROWS = rows.slice(); TOLD = !!told;
+  api("/api/extract/run", { rows: rows, load_maps: !!loadMaps, confirm_maps: confirm == null ? null : confirm, confirm_devkit: TOLD }).then((r) => {
     if (r.ok) { poll(); return; }
-    if (r.ask && window.confirm(r.ask.text)) runRows(rows, true, r.ask.maps);
+    if (!r.ask || !window.confirm(r.ask.text)) return;
+    if (r.ask.devkit) runRows(rows, loadMaps, confirm, true); else runRows(rows, true, r.ask.maps, told);
   }).catch((e) => note(e.message));
 }
 
@@ -903,13 +906,13 @@ function loadImported() {
   return api("/api/imported").then((r) => {
     const ready = r.ready || [];
     $("impReady").textContent = ready.length ? "Jobs can use now (" + r.language + "): " + ready.map((x) => x.words).join(", ") + "."
-      : "Nothing jobs can use yet in " + r.language + ": Extract's Character names row shows how to export it from Smithbox.";
+      : "Nothing jobs can use yet in " + r.language + ": Extract's Game text row reads it from your game, and its Character names row shows how to export it from Smithbox.";
     const tb = clear($("impRows"));
     (r.containers || []).forEach((c) => {
       const tr = el("tr");
       const holds = (c.serves || []).map((x) => x.words + " (" + x.layers.map((l) => l.layer + " " + fmtN(l.entries)).join(", ") + ")").join("; ");
       const lang = c.in_use ? c.language : c.language + " (not Settings' language, not used)";
-      [c.container, lang, fmtN(c.wrappers), fmtN(c.entries), fmtN(c.skipped), holds || "-", c.imported].forEach((v) => add(tr, el("td", null, String(v))));
+      [c.container, lang, fmtN(c.wrappers), fmtN(c.entries), fmtN(c.skipped), holds || "-", c.source === "game" ? "your game" : "Smithbox's export", c.imported].forEach((v) => add(tr, el("td", null, String(v))));
       const b = el("button", null, "Remove");
       b.addEventListener("click", () => {
         // DP22: the import goes to the Deleted bin, once DELETE is typed in the pop-up the API asks for

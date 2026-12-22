@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, fields, fileio, gamefiles, guard, paths, textdb, textures
+from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, paths, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -68,6 +68,10 @@ MAX_COLUMNS = 64
 INT32 = (-2 ** 31, 2 ** 31 - 1)
 INT_LIMIT = 2 ** 63
 
+# Steps of Extract's own rows, in no job of the owner's and so not in the schema: read_text (S101), the game's text
+# through EldenNet's devkit into the text database.
+BUILTIN_OPS = ("read_text",)
+
 # The keys of a job and of each operation: True when required. tests/test_schema.py checks the schema against these.
 # `about` (S95, DP34; 0.2.39): the job's own words for the About block on its card.
 TOP_KEYS: dict[str, bool] = {"format": True, "id": True, "title": True, "about": False, "ops": True, "needs": False}
@@ -92,10 +96,11 @@ ARGS: dict[str, dict[str, bool]] = {
     "write_share": {"name": True, "tables": True, "columns": True, "notes": False},
     # S98 (DP36): EldenNet's devkit tool on the game's executable, with the game closed; its report is the share file
     "probe_exe": {"name": True},
+    "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-         "unpack_game_file", "probe_exe")
+         "unpack_game_file", "probe_exe", "read_text")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -525,7 +530,7 @@ class _Checker:
             self.add(place, "has no `op`", i)
             return
         name = o["op"]
-        if not isinstance(name, str) or name not in OPS:
+        if not isinstance(name, str) or name not in OPS and not (self.builtin and name in BUILTIN_OPS):
             self.add(place + ".op", _named(name, "is not an operation DataPiler has (%s)" % _OP_LIST,
                                            "not an operation DataPiler has (%s)" % _OP_LIST), i)
             return
@@ -669,6 +674,13 @@ class _Checker:
         if as_ is not None:
             self.tables[as_] = list(textures.TILE_CHECK_COLUMNS)
             self.lineage[as_] = Lineage("aggregate", None, "check_map_tiles", None, (), False, False, "")
+
+    def op_read_text(self, place: str, i: int, o: dict) -> None:
+        # S101 (DP39): how many texts each table of the game's has, and how they compare with the import before them.
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if as_ is not None:
+            self.tables[as_] = list(devkit_text.COLUMNS)
+            self.lineage[as_] = Lineage("aggregate", None, "read_text", None, (), False, False, "")
 
     def op_unpack_game_file(self, place: str, i: int, o: dict) -> None:
         # S81 (DP28): a game file Smithbox unpacked into DataPiler's folder, named by its file name alone and opened
@@ -1135,6 +1147,7 @@ _CHECKS = {
     "write_share": _Checker.op_write_share,
     "make_map_overview": _Checker.op_make_map_overview,
     "probe_exe": _Checker.op_probe_exe,
+    "read_text": _Checker.op_read_text,
 }
 
 
@@ -1356,6 +1369,9 @@ def _line(o: dict) -> str:
         return UNPACK_READ % o["file"]
     if op == "probe_exe":
         return PROBE_READ
+    if op == "read_text":
+        return ("the game's text files, through EldenNet's devkit, into the text database: how many texts each table has "
+                "and how many are as the import before them - the texts stay on this PC")
     if op == "unused_names":
         return "the entries of %s that no row of %s names by %s - local" % (TEXT_WORDS[o["text"]], o["rows"], o["key"])
     if op == "check_names":
@@ -1557,6 +1573,8 @@ def summary(job: Job) -> str:
             reads.append("measurements of the map tiles of " + _sheet_levels(ops))
         elif op == "probe_exe":
             reads.append("the game's executable through EldenNet's devkit, with the game closed")
+        elif op == "read_text":
+            reads.append("the game's text through EldenNet's devkit")
     if files:
         reads.append(_files_words(files))     # last: its list of maps ends the sentence
     if reads:
@@ -1678,6 +1696,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
         elif op == "unpack_game_file":
             if "as" in o:
                 tables[o["as"]] = list(gamefiles.UNPACK_COLUMNS)
+        elif op == "read_text":
+            tables[o["as"]] = list(devkit_text.COLUMNS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

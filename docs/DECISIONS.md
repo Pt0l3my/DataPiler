@@ -821,3 +821,7 @@ leave the PC doesn't change.
 
 **Not decided here.** The replay harness's calls to the owner's model services: they get an entry of their own first
 (DP35).
+
+**Later note, 2026-12-22 (0.2.44, S101).** The text is built: Extract's Game text row. An import from Smithbox gives way
+only when every text in it is the same, so the first run on the owner's PC is also the check that design 0003 §5 asks for.
+EldenNet's disclosure (its O75) is shown once, before the first reading.

@@ -570,8 +570,9 @@ class Api:
             raise Bad("rows must be a list of the catalogue's rows")
         load_maps = _bool(body, "load_maps")
         confirm = _int_or_none(body, "confirm_maps")
+        told = _bool(body, "confirm_devkit")
         try:
-            return self.runner.run_extract(rows, load_maps=load_maps, confirm_maps=confirm)
+            return self.runner.run_extract(rows, load_maps=load_maps, confirm_maps=confirm, confirm_devkit=told)
         except ValueError:
             raise Bad("not a row of the catalogue") from None
 

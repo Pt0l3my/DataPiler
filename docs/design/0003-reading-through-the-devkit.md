@@ -1,0 +1,101 @@
+# 0003: reading the game through EldenNet's devkit
+
+*Draft of 2026-12-22, for Engine to read. It carries out DP35 (a) as amended there, under EldenNet's O73 to O75 and O79.
+Roadmap: EldenNet S7.11.e, then f, g and i.*
+
+## 1. What it is for
+
+Today the owner prepares DataPiler's data by hand in Smithbox: text exported, map tiles exported, archives unpacked,
+maps loaded a few at a time. After a game update all of it has to be done again. EldenNet's devkit reads the same files
+from the install itself: on 2026-12-22 it matched 130,397 of Smithbox's files byte for byte, and read all 258 text
+tables in 49 ms.
+
+| What | Now | Through the devkit | Order |
+|---|---|---|---|
+| Names and other text | Smithbox's text export, imported | the text tables, one press | 1 |
+| Where characters stand | maps loaded in Smithbox, through the server link | every map's placement file | 2 |
+| Map tiles and masks | tiles exported, masks unpacked | the tiles' pixels and the masks | 3 |
+| `unpack_game_file` (DP28) | files that Smithbox unpacked | not needed once 1 to 3 cover its uses | last |
+| Param rows | the server link (DP4) | stays: the devkit doesn't read the regulation file | not here |
+
+DataPiler gains a local index of these for quick queries. What may leave the PC doesn't change: numbers, through the
+guard.
+
+## 2. The doorway
+
+The devkit is a C++ library and DataPiler is Python, so something has to stand between them. Three ways were weighed:
+
+- **A command that writes game data to a file or a pipe.** Refused. O75 lets the devkit's commands report counts, ids
+  and checks, and a command like that would be a bulk export under another name.
+- **Commands that answer in numbers only.** Right for research numbers, and `devkit map` and `devkit text` work so
+  already. But the text database, the overviews and the tiles need the content on the PC, which such a command never
+  gives.
+- **A small library with a C interface, loaded by DataPiler** (chosen). O75 allows it in words: the library hands data
+  to its caller in memory, and the caller's own rules apply.
+
+The library is `eldennet-devkit.dll`, built in EldenNet's `devkit/` folder. Its rules:
+
+1. **It hands over what a reader made of a file, never a file.** A text by its table and number; a part's numbers; a
+   tile's pixels. There is no call that takes a path and gives back bytes, and none that lists paths.
+2. **It isn't in the package for players.** It comes in a package of its own, for DataPiler. (O79 has DataPiler use the
+   devkit from the EldenNet install. This narrows that: the install's command-line tool stays as it is.)
+3. **It holds no key.** The devkit takes the keys from the owner's own executable at each start, in memory, as now.
+4. **It never sees the running game.** It opens files only.
+5. **It can't crash DataPiler.** DataPiler loads it in a second Python process of its own and talks to that one over a
+   pipe in memory. If the helper stops, the job fails with a reason, and the app goes on.
+
+The calls, all plain C, each answering a fault's number and never throwing:
+
+| Call | Gives |
+|---|---|
+| `en_dk_abi` | the interface's version; DataPiler refuses one it doesn't know |
+| `en_dk_open(exe)`, `en_dk_close` | the install: its version, how many archives opened, whether Oodle was found |
+| `en_dk_text(language, take)` | each text of the last layer's binders: table, number, text |
+| `en_dk_places(map, take)` | each part of one map: type, model's number, entity, position, turn |
+| `en_dk_masks(take)`, `en_dk_tile(sheet, level, column, row, pieces, take)` | the masks' entries; one tile's pixels |
+
+DataPiler finds the package as it finds the devkit's tool today (`devkit_dir`, S98): both files have to match their
+lines in `SHA256SUMS` before anything is loaded.
+
+## 3. The local index
+
+- One SQLite file for each game version, in the workspace: `workspace/index/<version>/`. Text goes where it is today,
+  into the text database, by the import that Smithbox's exports use, so every job step on names works unchanged.
+- A button and a job step, `build_index`, with progress and Cancel. It may run beside the game, since the devkit only
+  reads files. After a game update the old index stays until the new one is whole.
+- Queries are a closed set of steps, as every job's are: `index_places` first (which maps hold a model, an entity or a
+  character's row). No SQL in a job.
+- A table that comes from the index has the same lineage and guard as one from the server link. Names and other text
+  stay local, as now.
+
+**A gap to close first.** The devkit's placement reader gives a part's entity number, but not its character row or its
+talk number, which most of our questions need. Where they stand in the file is a lead until it is checked: the same maps
+read through Smithbox's link have to give the same numbers (O48).
+
+## 4. Recordings, the replay harness and the comparison
+
+- **Recordings (S7.11.f).** EldenNet's recordings are JSON Lines of numbers. DataPiler imports them into the index and
+  checks each with EldenNet's own `rec-stats`, whose report the lint already knows.
+- **The replay harness (S7.11.g).** DataPiler starts EldenNet's own commands (`replay`, `golden`, `eval`) and shows
+  their reports. The calls to the owner's model services are the first network beyond Smithbox's local server, so they
+  wait for a decision entry of their own. The recommendation there will be that EldenNet's tool makes the calls with the
+  settings and secrets it already has, and that DataPiler never sees a key or an address.
+- **The comparison (S7.11.i, DP36's second half).** Ids and counts that EldenNet read in play against the index and the
+  server link, numbers only.
+
+## 5. How it is checked
+
+- **Without a game.** The devkit's tests already invent a whole install. The library is tested on it, through its C
+  interface and from Python. DataPiler's own tests use a stand-in for the helper, so they need no Windows.
+- **On the owner's PC, one run a slice.** Slice 1: the text database made from the devkit against the one from
+  Smithbox's export, table by table: how many numbers and how many texts are the same, and nothing else. Slice 2: the
+  places of the maps that Smithbox has loaded, number for number. Slice 3: how well neighbouring tiles meet.
+- **Smithbox's way stays** beside each slice until its check has passed.
+
+## 6. Order
+
+1. The library with `en_dk_open` and `en_dk_text`, its package, the helper, and the text import.
+2. Character rows and talk numbers in the placement reader, then `en_dk_places`, `build_index` and `index_places`.
+3. Masks and tiles, then the overviews from them.
+4. Recordings, then the comparison.
+5. The replay harness, after its decision.

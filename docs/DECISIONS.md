@@ -39,6 +39,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   decided under DP21 and EldenNet O111, with no new question.
 - **2026-12-22.** DP38 (a job step that asks whether a name holds given words, answered yes or no), decided as
   recommended.
+  DP39 (how DataPiler reads through the devkit: a small library that hands over what a reader made of a file, never
+  a file), decided under DP35 and EldenNet O75, with no new question.
 - **Open.** None.
 
 ## DP1
@@ -802,3 +804,20 @@ read out or copy about a hundred answers by hand.
 
 **Its number.** Put and decided as DP37 on the branch `docs/dp37`, which was cut from `main`; DP37 was already taken on
 `feat/v0.2.42`, so it stands here as DP38. EldenNet's log and roadmap of 2026-12-22 name it DP37.
+
+## DP39
+
+**The doorway between DataPiler and the devkit** · *2026-12-22 · Decided under DP35 (a) and EldenNet O75; design 0003*
+
+**Why.** DP35 has DataPiler read the game through EldenNet's devkit. The devkit is a C++ library, and DataPiler is
+Python. EldenNet's O75 allows no bulk export: the devkit's commands report counts, ids and checks, and only the library
+hands data to its caller, in memory.
+
+**Decision.** A small library with a C interface, built with the devkit and loaded by a helper process of DataPiler's
+own. It hands over what a reader made of a file (a text by its number, a part's numbers, a tile's pixels). It has no
+call that gives a game file or a list of paths, holds no key, never touches the running game, and is not in the package
+for players. DP28's and Smithbox's ways stay beside each part until that part's check on the owner's PC has passed. What may
+leave the PC doesn't change.
+
+**Not decided here.** The replay harness's calls to the owner's model services: they get an entry of their own first
+(DP35).

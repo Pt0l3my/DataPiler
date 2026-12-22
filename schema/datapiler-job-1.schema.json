@@ -66,6 +66,9 @@
             "$ref": "#/$defs/op_check_map_tiles"
           },
           {
+            "$ref": "#/$defs/op_check_game_tiles"
+          },
+          {
             "$ref": "#/$defs/op_unpack_game_file"
           },
           {
@@ -1308,6 +1311,35 @@
         }
       }
     },
+    "op_check_game_tiles": {
+      "type": "object",
+      "description": "Measures the map pictures of one sheet's level as the game's own files have them, read through EldenNet's devkit (its folder is set in Settings; no export is needed): one row per place where the game draws a tile, with x and y (the column, and the row from below), mask (the map pieces that touch the place, whose variant is the one read), answer (0, or the reader's number for why the tile was not read), width and height, right and above (how far the tile's edge is from its neighbour's, the mean over the colours in hundredths of a step; -1 when not measured), inside (the same between two lines of pixels in the tile's own middle), colour and alpha (the largest difference of any pixel from the same tile in an export found in DataPiler's folder; -1 without one). Numbers only: the table may go to a share file.",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "sheet",
+        "level"
+      ],
+      "properties": {
+        "op": {
+          "const": "check_game_tiles"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "sheet": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        }
+      }
+    },
     "op_unpack_game_file": {
       "type": "object",
       "description": "Opens a game file that Smithbox unpacked into a folder inside DataPiler's folder, found there by its file name alone (never a path, never a file in the game folder), on the PC: a DCX is decompressed (DFLT with zlib, KRAK with the game's own Oodle library, loaded from the game folder at run time and never copied), a BND4 binder is split, and a DCX or BND4 inside it is opened in turn. The inner files go to workspace/local/<job>/unpacked/<file>/ on the PC, never shared. DataPiler decrypts no archive and holds no key. With as: one row per file, the named file first: file (its place), parent (its binder's row, -1 for the named file), depth, id (its BND4 ID, -1 if none), kind (0 other, 1 BND4, 2 BND3, 3 a split binder's header, 4 TPF, 5 Scaleform movie, 6 DDS, 7 PNG, 8 DCX), packing (0 none, 1 DFLT, 2 KRAK), stored and size (bytes as stored and once decompressed). Numbers only: the table may go to a share file.",
@@ -1696,7 +1728,7 @@
     },
     "op_make_map_overview": {
       "type": "object",
-      "description": "One PNG of a sheet's level of the map tiles exported from Smithbox, laid out on the tile grid, written to workspace/local/<job>/<name>.png on the PC. Local only: never shared. rows_from says where tile row 0 sits (bottom by default). At most 4,096 pixels a side. variant: revealed (default; every piece revealed: with masks (default true) and the game's own mask file of the sheet found in DataPiler's folder (unpacked from 71_maptile.mtmskbnd.dcx), the variant whose code is each place's mask, as the game draws it, in the level's frame (41, 31 and 9 tiles a side on the base map), every other code left out as another layout's; else each of the tile's widest revealed variants laid over its base variant where it differs), base (the base variant alone) or code (the file of one code, given as code, where it was exported, and the base elsewhere). check (default true; without the game's masks): a revealed variant that matches the sheet's reference level (of the levels the game draws, the coarsest with six tiles a side or more; the reference itself against its nearest level) by less than min_match per mille (default 700) is left out as another image's, and the widest variants inside it are tried instead. shrink (1, 2, 4 or 8; default 1) makes each tile that many times smaller, so that levels 0 and 1 fit. labels (default false): each tile's border, its x and y, and the codes laid (in hex, a score after each) or left out (a minus before).",
+      "description": "One PNG of a sheet's level of the map tiles, laid out on the tile grid, written to workspace/local/<job>/<name>.png on the PC. Local only: never shared. rows_from says where tile row 0 sits (bottom by default). At most 4,096 pixels a side. from: export (default; the tiles exported from Smithbox, found in DataPiler's folder) or game (the game's own files, read through EldenNet's devkit: each place with the variant its mask names, so check, min_match and masks are not given with it). variant: revealed (default; every piece revealed: with masks (default true) and the game's own mask file of the sheet found in DataPiler's folder (unpacked from 71_maptile.mtmskbnd.dcx), the variant whose code is each place's mask, as the game draws it, in the level's frame (41, 31 and 9 tiles a side on the base map), every other code left out as another layout's; else each of the tile's widest revealed variants laid over its base variant where it differs), base (the base variant alone) or code (the file of one code, given as code, where it was exported, and the base elsewhere). check (default true; without the game's masks): a revealed variant that matches the sheet's reference level (of the levels the game draws, the coarsest with six tiles a side or more; the reference itself against its nearest level) by less than min_match per mille (default 700) is left out as another image's, and the widest variants inside it are tried instead. shrink (1, 2, 4 or 8; default 1) makes each tile that many times smaller, so that levels 0 and 1 fit. labels (default false): each tile's border, its x and y, and the codes laid (in hex, a score after each) or left out (a minus before).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1760,6 +1792,12 @@
         },
         "masks": {
           "type": "boolean"
+        },
+        "from": {
+          "enum": [
+            "export",
+            "game"
+          ]
         }
       }
     },

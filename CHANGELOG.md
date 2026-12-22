@@ -13,6 +13,15 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.50 - 2026-12-22
+
+- New: a job can read the game's map pictures from the game itself, through EldenNet's reader, with nothing exported
+  from Smithbox (DP39, S107). `make_map_overview` with `"from": "game"` lays a level out as one image, and the new step
+  `check_game_tiles` measures its tiles: whether each was read, how well neighbours meet, and whether it is the same as
+  an exported one where there is an export. The images stay on the PC; only numbers may be shared.
+- Changed: the reader's interface has a new number, so this version needs EldenNet's devkit package devkit.7 or newer.
+  With an older one, the rows and jobs that read the game itself say so and stop.
+
 ## 0.2.49 - 2026-12-22
 
 - New: a finished job's card has **Download as 7z** (S106). It packs the job as **Pack 7z** does, into the workspace's

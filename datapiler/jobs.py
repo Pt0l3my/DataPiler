@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, paths, places, textdb, textures
+from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, maptiles, paths, places, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -34,8 +34,8 @@ MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_map_tiles",
-       "check_map_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "filter", "count",
-       "distinct", "write_local", "write_share", "make_map_overview", "probe_exe")
+       "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "filter",
+       "count", "distinct", "write_local", "write_share", "make_map_overview", "probe_exe")
 
 ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{2,63}")
 BUILTIN_ID_RX = re.compile(r"extract-[a-z][a-z0-9_]{0,55}")     # Extract's own jobs: extract-<row id>
@@ -83,6 +83,8 @@ ARGS: dict[str, dict[str, bool]] = {
     "read_placements": {"as": True, "maps": True},
     "read_map_tiles": {"as": True},
     "check_map_tiles": {"as": True, "sheet": True, "level": True},
+    # S107 (DP39): the same places read from the game itself through EldenNet's devkit
+    "check_game_tiles": {"as": True, "sheet": True, "level": True},
     "unpack_game_file": {"file": True, "as": False},
     "join_names": {"as": True, "rows": True, "key": True, "text": True},
     "filter": {"as": True, "rows": True, "where": False, "ids": False, "key": False, "slots": False,
@@ -94,7 +96,7 @@ ARGS: dict[str, dict[str, bool]] = {
     "distinct": {"as": True, "rows": True, "by": True},
     "write_local": {"name": True, "tables": True, "columns": False},
     "make_map_overview": {"name": True, "sheet": True, "level": True, "rows_from": False, "variant": False, "code": False,
-                          "check": False, "min_match": False, "labels": False, "shrink": False, "masks": False},
+                          "check": False, "min_match": False, "labels": False, "shrink": False, "masks": False, "from": False},
     "write_share": {"name": True, "tables": True, "columns": True, "notes": False},
     # S98 (DP36): EldenNet's devkit tool on the game's executable, with the game closed; its report is the share file
     "probe_exe": {"name": True},
@@ -104,7 +106,7 @@ ARGS: dict[str, dict[str, bool]] = {
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-         "unpack_game_file", "probe_exe", "read_text", "index_places")
+         "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -114,6 +116,7 @@ WRITES = ("write_local", "write_share", "make_map_overview")
 # What read_placements and join_names make (build plan §4.6).
 PLACEMENT_COLUMNS: tuple[tuple[str, str], ...] = (("map", "int"), ("entityId", "int"), ("npcParamId", "int"),
                                                    ("talkId", "int"), ("model", "int"))
+OVERVIEW_FROM = ("export", "game")      # S107: whose tiles make_map_overview lays out; the exported ones by default
 INDEX_COLUMNS = PLACEMENT_COLUMNS + places.MORE          # index_places (S102)
 PLACES = ("read_placements", "index_places")             # the steps that read placed characters
 # The columns the operations make themselves (join_names's `named` and `layer`, count's `count`); `name` is local
@@ -701,6 +704,15 @@ class _Checker:
             self.tables[as_] = list(textures.TILE_CHECK_COLUMNS)
             self.lineage[as_] = Lineage("aggregate", None, "check_map_tiles", None, (), False, False, "")
 
+    def op_check_game_tiles(self, place: str, i: int, o: dict) -> None:
+        # S107 (DP39): a level's tiles as the game's own files have them: whether each was read, how it meets its
+        # neighbours, how it compares with an export; numbers only.
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        self.sheet_level(place, o, i)
+        if as_ is not None:
+            self.tables[as_] = list(maptiles.COLUMNS)
+            self.lineage[as_] = Lineage("aggregate", None, "check_game_tiles", None, (), False, False, "")
+
     def op_read_text(self, place: str, i: int, o: dict) -> None:
         # S101 (DP39): how many texts each table of the game's has, and how they compare with the import before them.
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
@@ -1048,6 +1060,13 @@ class _Checker:
         sh = o.get("shrink")
         if "shrink" in o and (isinstance(sh, bool) or sh not in textures.SHRINKS):
             self.add(place + ".shrink", "must be 1, 2, 4 or 8", i)
+        if "from" in o:
+            if o["from"] not in OVERVIEW_FROM:
+                self.add(place + ".from", "must be game or export", i)
+            elif o["from"] == "game":
+                for key in ("check", "min_match", "masks"):
+                    if key in o:                 # they choose among exported variants; the game's files leave no choice
+                        self.add("%s.%s" % (place, key), "is for exported tiles, not for the game's own files", i)
 
     def op_write_share(self, place: str, i: int, o: dict) -> None:
         if self.share_at is not None:
@@ -1194,6 +1213,7 @@ _CHECKS = {
     "read_placements": _Checker.op_read_placements,
     "read_map_tiles": _Checker.op_read_map_tiles,
     "check_map_tiles": _Checker.op_check_map_tiles,
+    "check_game_tiles": _Checker.op_check_game_tiles,
     "unpack_game_file": _Checker.op_unpack_game_file,
     "join_names": _Checker.op_join_names,
     "unused_names": _Checker.op_unused_names,
@@ -1427,6 +1447,10 @@ def _line(o: dict) -> str:
     if op == "check_map_tiles":
         return ("the exported map tiles of sheet %d, level %d, measured on the PC: for each, its folder's number, how much "
                 "differs from its base and how well it matches the sheet's reference level - numbers only" % (o["sheet"], o["level"]))
+    if op == "check_game_tiles":
+        return ("the map pictures of sheet %d, level %d, from your game's own files through EldenNet's devkit, measured on "
+                "the PC: whether each was read, how it meets its neighbours, and how it compares with an export where "
+                "there is one - numbers only" % (o["sheet"], o["level"]))
     if op == "unpack_game_file":
         return UNPACK_READ % o["file"]
     if op == "probe_exe":
@@ -1474,7 +1498,10 @@ def _line(o: dict) -> str:
         if o.get("variant") == "base":
             look = "in its base variant"
         elif o.get("variant") == "code":
-            look = "in its code %X variant where exported" % o["code"]
+            look = "in its code %X variant where %s" % (o["code"], "there is one" if o.get("from") == "game"
+                                                        else "exported")
+        elif o.get("from") == "game":
+            look = "with every piece revealed"
         else:
             look = "with every piece revealed"
             if o.get("masks", True):
@@ -1482,8 +1509,9 @@ def _line(o: dict) -> str:
             look += " from variants that match the sheet's reference level" if o.get("check", True) else \
                 (" from every variant laid" if o.get("masks", True) else "")
         extra = (", shrunk %d times" % o["shrink"] if o.get("shrink", 1) > 1 else "") + (", labelled" if o.get("labels") else "")
-        return ("workspace image `%s.png`: the exported map tiles of sheet %d, level %d, each %s%s (local, never shared)"
-                % (o["name"], o["sheet"], o["level"], look, extra))
+        what = "your game's own map pictures" if o.get("from") == "game" else "the exported map tiles"
+        return ("workspace image `%s.png`: %s of sheet %d, level %d, each %s%s (local, never shared)"
+                % (o["name"], what, o["sheet"], o["level"], look, extra))
     return op
 
 
@@ -1637,6 +1665,9 @@ def summary(job: Job) -> str:
             reads.append("the names and sizes of the exported map tiles")
         elif op == "check_map_tiles":
             reads.append("measurements of the map tiles of " + _sheet_levels(ops))
+        elif op == "check_game_tiles":
+            reads.append("measurements of the game's own map pictures of %s, through EldenNet's devkit"
+                         % _sheet_levels(ops))
         elif op == "probe_exe":
             reads.append("the game's executable through EldenNet's devkit, with the game closed")
         elif op == "read_text":
@@ -1763,6 +1794,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(textures.COLUMNS)
         elif op == "check_map_tiles":
             tables[o["as"]] = list(textures.TILE_CHECK_COLUMNS)
+        elif op == "check_game_tiles":
+            tables[o["as"]] = list(maptiles.COLUMNS)
         elif op == "unpack_game_file":
             if "as" in o:
                 tables[o["as"]] = list(gamefiles.UNPACK_COLUMNS)

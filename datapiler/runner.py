@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs, logbook, sevenzip
-from . import paths as paths_mod, places, textures
+from . import maptiles, paths as paths_mod, places, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -70,6 +70,7 @@ LINK_WAITS = {
 # S98 (DP36): probe_exe waits while the game runs; EldenNet's devkit reads the game's executable with the game closed
 GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
+         "check_game_tiles": "tiles",
          "make_map_overview": "tiles", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
@@ -1989,6 +1990,8 @@ class Runner:
             return self._read_map_tiles(ctx, i, o)
         if op == "check_map_tiles":
             return self._check_map_tiles(ctx, i, o)
+        if op == "check_game_tiles":
+            return self._check_game_tiles(ctx, i, o)
         if op == "unpack_game_file":
             return self._unpack_game_file(ctx, i, o)
         if op == "make_map_overview":
@@ -2467,6 +2470,8 @@ class Runner:
         """S75: one PNG of a sheet's level of the exported map tiles, each with every piece revealed (S77), written to
         workspace/local/<job>/<name>.png on the PC. Never shared; no path reaches the log."""
         ctx.on_op(i, "running", 0, None, None)
+        if o.get("from") == "game":
+            return self._game_overview(ctx, i, o)
         w = self._plan(ctx, i, "make_map_overview")
         try:
             data, n = textures.overview(self.paths.root, o["sheet"], o["level"], rows_from=o.get("rows_from", "bottom"),
@@ -2482,6 +2487,16 @@ class Runner:
             raise _Fail(str(e)) from None
         except OSError as e:
             raise _Fail("a tile could not be read: %s" % logbook.why(e)) from None
+        name = self._write_image(ctx, o, data)
+        how = ("drawn from the game's own masks: %s from a mask's variant" % logbook.n(n["masked"])) if n["masks"] \
+            else "%s joined from several revealed variants" % logbook.n(n["joined"])
+        ctx.log.info("workspace image %s written: %s tiles (%s; %s variants left out as another image's or another "
+                     "layout's; %s tiles outside the level's frame), %s by %s pixels, %s bytes (local, never shared)",
+                     own(name), logbook.n(n["tiles"]), own(how), logbook.n(n["left_out"]), logbook.n(n["outside"]),
+                     logbook.n(n["width"]), logbook.n(n["height"]), logbook.n(len(data)))
+        return n["tiles"], n["tiles"]
+
+    def _write_image(self, ctx: _Ctx, o: dict, data: bytes) -> str:
         try:
             path = paths_mod.local_image(self.paths, "extract" if ctx.builtin else ctx.job.id, o["name"])
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -2492,13 +2507,72 @@ class Runner:
             raise _Fail("the workspace image could not be written: %s" % logbook.why(e)) from None
         name = o["name"] + ".png"
         ctx.local.append(name)
-        how = ("drawn from the game's own masks: %s from a mask's variant" % logbook.n(n["masked"])) if n["masks"] \
-            else "%s joined from several revealed variants" % logbook.n(n["joined"])
-        ctx.log.info("workspace image %s written: %s tiles (%s; %s variants left out as another image's or another "
-                     "layout's; %s tiles outside the level's frame), %s by %s pixels, %s bytes (local, never shared)",
-                     own(name), logbook.n(n["tiles"]), own(how), logbook.n(n["left_out"]), logbook.n(n["outside"]),
+        return name
+
+    def _read_level(self, ctx: _Ctx, i: int, op: str, made: Callable):
+        """S107 (DP39): `made(reader)`, where reader is maptiles.read with the library, the game and what can stop it
+        filled in; what it says of the reading goes into the log."""
+        if not self._devkit_told():
+            raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use, which "
+                        "hold for the map's pictures too")
+
+        def reading(library: devkit_text.Library, exe: Path):
+            ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) reads the game's own map pictures", i, own(op),
+                         own(library.sha256[:12]))
+
+            def reader(sheet: int, level: int, take: Callable, **more) -> maptiles.Level:
+                got = maptiles.read(library, exe, sheet, level, take, cancel=ctx.cancel, launch=self.devkit_helper,
+                                    progress=lambda d, t: ctx.on_op(i, "running", d, t, None), **more)
+                others = ", ".join("%d (%d times)" % x for x in sorted(got.answers.items()) if x[0] != devkit_text.OK)
+                version = "v" + ".".join(str(x) for x in got.version) if got.version else "not known"
+                ctx.log.info("op %s %s: game version %s; %s of %s archives opened; %s places in the level's masks, a "
+                             "tile at %s of them, %s of those read; answers of the others: %s", i, own(op),
+                             own(version), logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.masks)),
+                             logbook.n(got.tiles), logbook.n(got.answers.get(devkit_text.OK, 0)), own(others or "none"))
+                if got.refused:
+                    ctx.log.warn("op %s %s: %s of the game's lists of masks have a form the reader does not know", i,
+                                 own(op), logbook.n(got.refused))
+                return got
+            return made(reader)
+
+        return self._read_devkit(maptiles.TIMEOUT // 60, reading)
+
+    def _game_overview(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S107: the same image from the game's own files. Never shared; no path reaches the log."""
+        data, n, _ = self._read_level(ctx, i, "make_map_overview", lambda reader: maptiles.overview(
+            reader, o["sheet"], o["level"], rows_from=o.get("rows_from", "bottom"),
+            variant=o.get("variant", "revealed"), code=o.get("code"), labels=o.get("labels", False),
+            shrink=o.get("shrink", 1)))
+        name = self._write_image(ctx, o, data)
+        ctx.log.info("workspace image %s written from the game's own files: %s tiles, %s not read; %s by %s pixels, %s "
+                     "bytes (local, never shared)", own(name), logbook.n(n["tiles"]), logbook.n(n["missing"]),
                      logbook.n(n["width"]), logbook.n(n["height"]), logbook.n(len(data)))
-        return n["tiles"], n["tiles"]
+        return n["tiles"], n["tiles"] + n["missing"]
+
+    def _check_game_tiles(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S107: a level's tiles as the game's own files have them, in numbers. An export of the same level that is
+        found in DataPiler's folder is compared pixel for pixel; none is needed."""
+        ctx.on_op(i, "running", 0, None, None)
+        try:
+            exports = textures.tile_set(self.paths.root, o["sheet"], skip=(self.paths.bin, self.paths.root / "update"),
+                                        cancel=ctx.cancel).levels.get(o["level"], {})
+        except textures.Cancelled:
+            raise link_mod.LinkCancelled("cancelled") from None
+        except (OSError, ValueError):                # the exports' own faults: this step does without them
+            exports = {}
+        rows, _ = self._read_level(ctx, i, "check_game_tiles", lambda reader: maptiles.check(
+            reader, o["sheet"], o["level"], exports))
+        ctx.tables[o["as"]] = (list(maptiles.COLUMNS), rows)
+        beside = [r for r in rows if r[9] >= 0]
+        ctx.log.info("op %s check_game_tiles: sheet %s, level %s: neighbours are %s apart to the right and %s upwards, "
+                     "against %s within a tile (hundredths of a colour step, -1: not measured)", i, o["sheet"],
+                     o["level"], maptiles.mean(rows, "right"), maptiles.mean(rows, "above"),
+                     maptiles.mean(rows, "inside"))
+        ctx.log.info("op %s check_game_tiles: %s tiles compared with an export: %s the same in every pixel, the largest "
+                     "difference %s", i, logbook.n(len(beside)),
+                     logbook.n(sum(1 for r in beside if r[9] == 0 and r[10] == 0)),
+                     max((max(r[9], r[10]) for r in beside), default=0))
+        return len(rows), len(rows)
 
     def _check_fields(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S67: one row per field the job names: its place in the job's list, whether the server's answer for the
@@ -2940,8 +3014,8 @@ class Runner:
         if lin is not None and not lin.per_row and list(columns) == ["count"]:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
-                                                 "unpack_game_file", "read_text"):
-            return None               # S67, S73, S81, S101: what fields or files are, never rows of a game table
+                                                 "check_game_tiles", "unpack_game_file", "read_text"):
+            return None               # S67, S73, S81, S101, S107: what fields or files are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

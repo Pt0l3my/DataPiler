@@ -8,7 +8,10 @@ The plan: {"abi", "open", "oodle": numbers; "tables": {"<binder>/<layer>": {"<ta
 process ends; "sleep": seconds before the first text; "raw": bytes, in hexadecimal, sent in place of everything}.
 A binder and layer that is not in "tables" is not there.
 "maps": {"<map's number>": {"answer", "odd", "version": numbers; "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with
-null for a row and a talk that the part doesn't have; a map that is not in it is not there."""
+null for a row and a talk that the part doesn't have; a map that is not in it is not there.
+"masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
+{"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
+colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side."""
 
 import ctypes
 import importlib.util
@@ -23,7 +26,7 @@ class Library:
         self.plan = plan
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 2)
+        return self.plan.get("abi", 3)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -83,6 +86,35 @@ class Library:
         return there.get("answer", 0)
 
 
+    def en_dk_masks(self, game, take, context, count):
+        assert game.value == 1
+        c = count._obj
+        for m in self.plan.get("masks", []):
+            mask = self.mask(*m)
+            c.given += 1
+            if take(None, ctypes.addressof(mask)):
+                return 10
+        c.sheets, c.refused = 1, self.plan.get("masks_refused", 0)
+        return self.plan.get("masks_answer", 0)
+
+    def en_dk_tile(self, game, sheet, level, column, row, pieces, shrink, pixels, room, picture):
+        assert game.value == 1 and shrink in (1, 2, 4, 8)
+        time.sleep(self.plan.get("sleep", 0))
+        p = picture._obj
+        p.width = p.height = p.bytes = 0
+        colour = self.plan["tiles"].get("%d/%d/%d/%d/%d" % (sheet, level, column, row, pieces), 1)
+        if isinstance(colour, int):
+            return colour
+        side = self.plan["side"] // shrink
+        data = b"".join(bytes([(colour[0] + x * shrink) % 256, (colour[1] + y * shrink) % 256, *colour[2:]]) for y in range(side)
+                        for x in range(side))
+        p.width, p.height, p.bytes = side, side, len(data)
+        if p.bytes > room:
+            return 6
+        ctypes.memmove(pixels, data, len(data))
+        return 0
+
+
 def main() -> int:
     with open(sys.argv[2], encoding="utf-8") as f:
         plan = json.load(f)
@@ -94,7 +126,7 @@ def main() -> int:
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     helper._load = lambda path: Library(plan)
-    Library.place = helper._Place
+    Library.place, Library.mask = helper._Place, helper._Mask
     return helper.main()
 
 

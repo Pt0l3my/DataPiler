@@ -240,6 +240,11 @@ image. The container also holds tiles of an older layout. Once a job has unpacke
 `unpack_game_file` job of `71_maptile.mtmskbnd.dcx`, see below), an overview draws each level exactly as the game
 does, from the masks, and leaves the older layout's tiles out; `check_map_tiles` marks them with `in_mask`.
 
+None of this export is needed any more for an overview. With EldenNet's devkit folder set (see "The game's text, read
+from the game itself"), `"from": "game"` makes the same image from the game's own files: its masks say which variant
+each place has. A job with `check_game_tiles` measures a level's tiles in numbers: whether each was read, how well
+neighbours meet, and, where an export of the same tile is found, whether every pixel is the same.
+
 ## Using the PC
 
 The image steps (map tile checks and overviews) use the processor's cores, one worker process each, and keep decoded

@@ -1,14 +1,16 @@
-"""The helper process that loads EldenNet's reader, `eldennet-devkit.dll`, for DataPiler (DP39, settled S101, S102).
+"""The helper process that loads EldenNet's reader, `eldennet-devkit.dll`, for DataPiler (DP39, settled S101, S102, S107).
 
 DataPiler starts this file as a second Python process, `python -I devkit_helper.py`, so that a fault in the library
 ends this process and never DataPiler. It is a file of its own: it imports nothing of DataPiler's, and only DataPiler's
 `devkit_text.session` speaks with it, over its standard input and output, in memory.
 
-In: one line of JSON, {"library": full path, "executable": full path} and what to read: "language" for the text, or
-"maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them.
+In: one line of JSON, {"library": full path, "executable": full path} and what to read: "language" for the text;
+"maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them; or
+"sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
-library's en_dk_place as it is.
+library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
+picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels.
 
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
@@ -19,13 +21,15 @@ import os
 import struct
 import sys
 
-ABI = 2                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 3                                  # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND = 0, 1                     # its answers, of which this file reads two
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
 MAP = struct.Struct("<I")
+TILE = struct.Struct("<6I")
 NONE = 0xFFFFFFFF                        # a number without a text
 BATCH = 256 * 1024
+ROOM = 1024 * 1024 - TILE.size           # for one picture: a frame of devkit_text.FRAME_MAX holds it
 LOOKED = 256                             # maps between two steps that say how far the reading is
 BINDERS = (0, 1)                         # the items' texts, the menus' texts
 LAYERS = (2, 1, 0)                       # the newest first: it holds the older ones' tables too
@@ -54,6 +58,21 @@ class _PlaceCount(ctypes.Structure):
                 ("odd", ctypes.c_uint32)]
 
 
+class _Mask(ctypes.Structure):
+    _fields_ = [("sheet", ctypes.c_uint32), ("level", ctypes.c_uint32), ("column", ctypes.c_uint32),
+                ("row", ctypes.c_uint32), ("exists", ctypes.c_uint32), ("pieces", ctypes.c_uint32)]
+
+
+class _MaskCount(ctypes.Structure):
+    _fields_ = [("sheets", ctypes.c_uint32), ("refused", ctypes.c_uint32), ("why", ctypes.c_uint32),
+                ("given", ctypes.c_uint32)]
+
+
+class _Picture(ctypes.Structure):
+    _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32)]
+
+
+_TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakePlace = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
@@ -104,6 +123,11 @@ def _load(path: str) -> ctypes.CDLL:
         lib.en_dk_places.restype = ctypes.c_int32
         lib.en_dk_places.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, _TakePlace, ctypes.c_void_p,
                                      ctypes.POINTER(_PlaceCount)]
+        lib.en_dk_masks.restype = ctypes.c_int32
+        lib.en_dk_masks.argtypes = [ctypes.c_void_p, _TakeMask, ctypes.c_void_p, ctypes.POINTER(_MaskCount)]
+        lib.en_dk_tile.restype = ctypes.c_int32
+        lib.en_dk_tile.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 6, ctypes.c_void_p, ctypes.c_uint32,
+                                   ctypes.POINTER(_Picture)]
     return lib
 
 
@@ -135,6 +159,8 @@ def read(ask: dict, out: _Out) -> None:
     try:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
+        elif "sheet" in ask:
+            _tiles(lib, game, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], out)
         else:
             _texts(lib, game, ask["language"].encode("ascii"), out)
     finally:
@@ -183,6 +209,44 @@ def _places(lib, game, maps: list[int], types: int, out: _Out) -> None:
                      given=int(count.given), odd=int(count.odd))
         if (i + 1) % LOOKED == 0:
             out.step("looked", maps=i + 1)
+
+
+def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", out: _Out) -> None:
+    raised: list[BaseException] = []
+    size = ctypes.sizeof(_Mask)
+    there: list[tuple[int, int, int]] = []
+
+    def take(_context, mask) -> None:
+        data = ctypes.string_at(mask, size)
+        m = _Mask.from_buffer_copy(data)
+        if (m.sheet, m.level) == (sheet, level):
+            out.add(b"M", data)
+            if m.exists:
+                there.append((m.column, m.row, m.pieces))
+
+    count = _MaskCount()
+    answer = int(lib.en_dk_masks(game, _TakeMask(_guarded(take, raised)), None, ctypes.byref(count)))
+    if raised:
+        raise raised[0]
+    out.step("masks", answer=answer, sheets=int(count.sheets), refused=int(count.refused), why=int(count.why),
+             given=int(count.given))
+    if answer != OK:
+        return
+    pixels = ctypes.create_string_buffer(ROOM)
+    picture = _Picture()
+
+    def ask(column: int, row: int, which: int) -> int:
+        return int(lib.en_dk_tile(game, sheet, level, column, row, which, shrink, pixels, ROOM, ctypes.byref(picture)))
+
+    for column, row, mask in there:
+        # a number asks for the one variant where the game has it, and for the bare tile elsewhere
+        which = mask if pieces == "all" else 0 if pieces == "none" else int(pieces)
+        answer = ask(column, row, which)
+        if answer == NOT_FOUND and which and pieces != "all":
+            which = 0
+            answer = ask(column, row, which)
+        data = ctypes.string_at(pixels, picture.bytes) if answer == OK else b""
+        out.frame(b"I", TILE.pack(column, row, which, answer, picture.width, picture.height) + data)
 
 
 def main() -> int:

@@ -53,7 +53,7 @@ The calls, all plain C, each answering a fault's number and never throwing:
 | `en_dk_open(exe)`, `en_dk_close` | the install: its version, how many archives opened, whether Oodle was found |
 | `en_dk_text(language, take)` | each text of the last layer's binders: table, number, text |
 | `en_dk_places(map, types, take)` | each part of the types asked for of one map: type, model's number, entity, character row, talk number, position, turn |
-| `en_dk_masks(take)`, `en_dk_tile(sheet, level, column, row, pieces, take)` | the masks' entries; one tile's pixels |
+| `en_dk_masks(take)`, `en_dk_tile(sheet, level, column, row, pieces, shrink, pixels, room)` | the masks' entries; one tile's pixels, as large as they are or 2, 4 or 8 times smaller (S107) |
 
 DataPiler finds the package as it finds the devkit's tool today (`devkit_dir`, S98): both files have to match their
 lines in `SHA256SUMS` before anything is loaded.

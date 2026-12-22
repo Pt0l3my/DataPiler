@@ -55,7 +55,7 @@ _NONE = 0xFFFFFFFF
 FRAME_MAX = 1024 * 1024
 BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over; the game's English text is a few MB
 OK, NOT_FOUND = 0, 1
-ABI = 2                                  # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
+ABI = 3                                  # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
 
 # The library's answers (eldennet_devkit.h), in DataPiler's words
 WORDS: dict[int, str] = {
@@ -237,10 +237,10 @@ def _exactly(stream, n: int) -> bytes | None:
     return data if len(data) == n else None
 
 
-def steps(stream, kinds: Sequence[bytes]) -> Iterator[tuple[bytes, "bytes | dict"]]:
+def steps(stream, kinds: Sequence[bytes], most: int = BYTES_MAX) -> Iterator[tuple[bytes, "bytes | dict"]]:
     """The helper's frames one by one, as (kind, data), the first two seen to here: the library's interface and the open
-    game. `J`'s data is the step; `kinds` are the others a reading knows. Ends after "done", with DevkitError raised for
-    a refusal of the reader's and _Wrong for what the helper never sends."""
+    game. `J`'s data is the step; `kinds` are the others a reading knows, and `most` the bytes it may hand over. Ends
+    after "done", with DevkitError raised for a refusal of the reader's and _Wrong for what the helper never sends."""
     loaded = opened = False
     total = 0
     while True:
@@ -249,7 +249,7 @@ def steps(stream, kinds: Sequence[bytes]) -> Iterator[tuple[bytes, "bytes | dict
         if head is not None:
             kind, size = _HEAD.unpack(head)
             total += size
-            if size > FRAME_MAX or total > BYTES_MAX:
+            if size > FRAME_MAX or total > most:
                 raise _Wrong
             data = _exactly(stream, size)
         if data is None:

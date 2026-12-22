@@ -35,7 +35,9 @@ def export(tables: dict, container: str = "item_dlc02") -> dict:
             {"ID": int(n), "Text": text} for n, text in numbers.items()]}} for t, numbers in tables.items()]}
 
 
-class ReadTextTest(tr.RunnerBase):
+class ReaderBase(tr.RunnerBase):
+    """An invented game folder and EldenNet's reader, whose library is the stand-in."""
+
     def setUp(self):
         super().setUp()
         self.db.remove("item", "engus")
@@ -69,6 +71,8 @@ class ReadTextTest(tr.RunnerBase):
     def plan(self, plan: dict) -> None:
         self.plan_file.write_text(json.dumps(plan), encoding="utf-8")
 
+
+class ReadTextTest(ReaderBase):
     def row(self) -> dict:
         return next(x for x in self.r.extract_state()["rows"] if x["id"] == "game_text")
 
@@ -218,7 +222,7 @@ class ReadTextTest(tr.RunnerBase):
             data = b"".join(struct.pack("<IiI", a, b, len(c)) + c for a, b, c in texts)
             return struct.pack("<cI", b"T", len(data)) + data
 
-        opened = j({"step": "library", "abi": 2}) + j({"step": "open", "answer": 0, "oodle": 0, "version": None,
+        opened = j({"step": "library", "abi": devkit_text.ABI}) + j({"step": "open", "answer": 0, "oodle": 0, "version": None,
                                                        "archives": 1, "usable": 1})
         begun = opened + j({"step": "begin", "binder": 0, "layer": 2})
         end = {"step": "end", "binder": 0, "layer": 2, "answer": 0, "refused": 0, "numbers": 1}

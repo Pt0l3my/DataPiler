@@ -70,9 +70,11 @@ lines in `SHA256SUMS` before anything is loaded.
 - A table that comes from the index has the same lineage and guard as one from the server link. Names and other text
   stay local, as now.
 
-**What is still a lead.** The devkit's placement reader now gives a character's row and its talk number too. Where they
-stand in the file is a lead until it is checked: job en-0050 has to give the same numbers as Smithbox's link did for the
-699 named rows (O48).
+**Checked on the owner's files** (2026-12-22, game 2.7.2.0). The devkit's placement reader now gives a character's row and
+its talk number too. For the 699 named rows, job en-0050 gave 543 placed characters, each with the map, entity, row, talk
+number and model that Smithbox's link gave, and none that Smithbox lacks. Smithbox's list has three more, with -1 for the
+talk number and the model: they are no character parts. Where a character stands has nothing to be compared with:
+DataPiler never read a position through Smithbox's link.
 
 ## 4. Recordings, the replay harness and the comparison
 
@@ -93,7 +95,9 @@ stand in the file is a lead until it is checked: job en-0050 has to give the sam
 - **On the owner's PC, one run a slice.** Slice 1: the text database made from the devkit against the one from
   Smithbox's export, table by table: how many numbers and how many texts are the same, and nothing else. Slice 2: the
   places of the maps that Smithbox has loaded, number for number. Slice 3: how well neighbouring tiles meet.
-- **Smithbox's way stays** beside each slice until its check has passed.
+- **Smithbox's way stays** beside each slice until its check has passed. Passed on 2026-12-22 (game 2.7.2.0): slice 1 for
+  the item texts, 20,278 of 20,278 the same letter for letter in 78 tables (the menu texts had no import to compare with),
+  and slice 2 (§3).
 
 ## 6. Order
 

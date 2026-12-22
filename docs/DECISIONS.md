@@ -829,6 +829,10 @@ EldenNet's disclosure (its O75) is shown once, before the first reading.
 **Later note, 2026-12-22 (0.2.45, S102).** The placed characters are built: Extract's Characters on maps row and the job
 step `index_places`. The rule for share files (DP8) stands for them as for Smithbox's.
 
+**Later note, 2026-12-22.** Both checks passed on the owner's files: 20,278 item texts and 543 placed characters, all the
+same as Smithbox's. New jobs use the devkit's way for both. Smithbox's stays only for what the devkit doesn't read yet,
+the params first of all.
+
 ## DP40
 
 **Characters a job picks by where they stand, in a share file** · *2026-12-22 · Decided by the owner, as recommended*

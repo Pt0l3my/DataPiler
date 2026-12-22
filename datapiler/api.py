@@ -8,15 +8,16 @@ from __future__ import annotations
 import base64
 import binascii
 import os
+import platform
 import re
 import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
-from . import (VERSION, deleted, detect as detect_mod, dirs as dirs_mod, events, fileio, link as link_mod, logbook,
-               paths as paths_mod, settings as settings_mod, winapi)
+from . import (NAME, VERSION, deleted, detect as detect_mod, devkit_text, dirs as dirs_mod, events, fileio,
+               link as link_mod, logbook, logpack, paths as paths_mod, places, sevenzip, settings as settings_mod, winapi)
 from .logbook import own
 from .paths import Paths
 from .server import Bad
@@ -465,6 +466,7 @@ class Api:
             "/api/dirs/check": self.dirs_check,
             "/api/dirs/forget": self.dirs_forget,
             "/api/log/share": self.log_share,
+            "/api/log/save": self.log_save,
         }
 
     def quit(self, body: dict):
@@ -1012,21 +1014,101 @@ class Api:
         lines, last = logbook.lines_after(max(0, after), limit=logbook.RING)
         upto = last if upto is None else upto
         picked = [ln for ln in lines if ln["seq"] <= upto and ln["level"] in levels and ln["src"] in sources]
-        b = winapi.backend()
-        words = [w for w in (b.user_name(), b.pc_name()) if w]
+        check = self._line_check()
         out = []
         left = {"3": 0, "4": 0}
         for ln in picked:
             text = line_text(ln)
             # DP18 (settled S49): a failing line is left out, never copied, and counted; the rest is copied.
-            if self.textdb.find_in(text):
-                left["3"] += 1
-                continue
-            if owner_hit(text, words):
-                left["4"] += 1
-                continue
-            out.append(text)
+            why = check(text)
+            if why is None:
+                out.append(text)
+            else:
+                left[why] += 1
         return {"ok": True, "text": "\n".join(out) + ("\n" if out else ""), "left_out": left}
+
+    def _line_check(self) -> Callable[[str], str | None]:
+        """Why a log line may not be copied: "3" for a name the text database holds, "4" for the owner rules (S11),
+        or None."""
+        b = winapi.backend()
+        words = [w for w in (b.user_name(), b.pc_name()) if w]
+
+        def check(text: str) -> str | None:
+            if self.textdb.find_in(text):
+                return logpack.GAME
+            return logpack.OWNER if owner_hit(text, words) else None
+        return check
+
+    def log_save(self, body: dict) -> dict:
+        """S104: DataPiler's logs in one 7z file for the page to save, its bytes in base64. Nothing stays on the disk."""
+        _only(body, ())
+        now = time.time()
+        try:
+            pack = logpack.make(self.live.paths, self._about(now), self._line_check(), at=now)
+        except (sevenzip.PackError, OSError) as e:
+            self._log.warn("the logs could not be packed: %s", logbook.why(e))
+            return {"ok": False, "error": "The logs could not be packed: %s." % logbook.why(e)}
+        self._log.info("the logs packed for saving: %s files, %s lines, %s bytes; %s lines left out", logbook.n(pack.files),
+                       logbook.n(pack.lines), logbook.n(len(pack.data)), logbook.n(sum(pack.left_out.values())))
+        return {"ok": True, "name": pack.name, "size": len(pack.data), "files": pack.files, "lines": pack.lines,
+                "left_out": pack.left_out, "cut": pack.cut, "data": base64.b64encode(pack.data).decode("ascii")}
+
+    def _about(self, now: float) -> list[str]:
+        """about.txt: what a log alone doesn't say. Versions, states, counts and our own words; no path and no title."""
+        out = ["%s %s, saved %s" % (NAME, VERSION, time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now))),
+               "Python %s on %s %s" % (platform.python_version(), platform.system(), platform.version()), "", "Status"]
+
+        def part(title: str, make: Callable[[], Iterable[str]]) -> None:
+            # One part that cannot be told never costs the others
+            try:
+                out.extend("  " + x for x in make())
+            except Exception as e:
+                out.append("  %s: not known (%s)" % (title, type(e).__name__))
+
+        def status() -> Iterable[str]:
+            for name, checks in self.status.cards().items():
+                if not isinstance(checks, list):
+                    server = checks["server"]
+                    yield "%s: %s, %s calls, last at %s; Smithbox's server %s%s" % (
+                        name, checks["state"], checks["calls"], checks["last_call"] or "no time", server["state"],
+                        ", " + logbook.mask(str(server["why"])) if server["why"] else "")
+                    continue
+                for c in checks:
+                    ok = {True: "ok", False: "not ok", None: "not known"}.get(c.get("ok"), str(c.get("ok")))
+                    yield "%s, %s (%s): %s" % (name, c.get("id"), ok, logbook.mask(str(c.get("text"))))
+
+        def reader() -> Iterable[str]:
+            path = devkit_text.there(self.live.settings.devkit_dir)
+            yield "EldenNet's reader: %s" % ("sha256 " + fileio.sha256_file(path) if path is not None else "none")
+
+        def texts() -> Iterable[str]:
+            for c in self.textdb.containers():
+                yield "%s, %s: %d tables, %d texts, %d skipped, from %s, %s" % (
+                    c["container"], c["language"], c["wrappers"], c["entries"], c["skipped"], c["source"], c["imported"])
+
+        def maps() -> Iterable[str]:
+            return [places.told(g) for g in places.Index(self.live.paths.index).groups()] or ["none read yet"]
+
+        def rows() -> Iterable[str]:
+            for r in self.runner.extract_state().get("rows") or []:
+                done = r.get("result") or {}
+                yield "%s: %s%s%s" % (r["id"], r["state"], ", %s %s" % (done.get("count"), done.get("unit")) if done else "",
+                                      "".join("; " + str(x) for x in (done.get("note"), r.get("error")) if x))
+
+        def jobs() -> Iterable[str]:
+            for c in self.runner.cards():
+                failed = (c.get("result") or {}).get("failed") or {}
+                yield "%s: %s%s" % (c["id"], c["state"], ", at step %s: %s" % (failed.get("op"), failed.get("why"))
+                                    if failed else "")
+                for r in c.get("refusals") or []:
+                    yield "  refused at step %s, %s: %s" % (r.get("op"), r.get("where"), r.get("text"))
+
+        part("status", status)
+        part("the reader", reader)
+        for title, make in (("Texts", texts), ("Characters on maps", maps), ("Extract", rows), ("Jobs", jobs)):
+            out += ["", title]
+            part(title, make)
+        return out
 
 
 def _ask(title: str, text: str, word: str, button: str = "Move to the Deleted bin") -> dict:

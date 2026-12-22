@@ -833,6 +833,10 @@ step `index_places`. The rule for share files (DP8) stands for them as for Smith
 same as Smithbox's. New jobs use the devkit's way for both. Smithbox's stays only for what the devkit doesn't read yet,
 the params first of all.
 
+**Later note, 2026-12-22 (0.2.47, S104).** The note above says too much about the maps. The reader read 1,097 maps on the
+owner's PC and could not read 218, whose files are of a form it doesn't know. The 543 stand on maps that it read. Until
+those 218 are read, "every map" means the ones it knows, and a share file made of them says `maps_unread`.
+
 ## DP40
 
 **Characters a job picks by where they stand, in a share file** · *2026-12-22 · Decided by the owner, as recommended*

@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 SHARE_FORMAT = "datapiler-share/1"
 LABELS: tuple[str, ...] = ("named_only", "vanilla_rows", "loaded_maps_only", "summary", "map_coords",
-                           "key_layout")   # ours; snake_case ASCII (key_layout: S99, DP37)
+                           "key_layout", "maps_unread")   # ours; snake_case ASCII (S99, DP37; maps_unread: S104)
 ENUMS: dict[str, tuple[str, ...]] = {"source": ("server", "guided")}
 MAX_BYTES = 4 * 1024 * 1024
 MAX_VALUES = 200_000
@@ -502,6 +502,21 @@ class Guard:
                           "renamed", own(label))
                 found.append(i)
         return found
+
+    def name_refused(self, job_id: str, columns: Mapping[str, Sequence[str]]) -> tuple[int, str, str] | None:
+        """What a job calls itself and its share tables, checked as checks 3 and 4 check the file, before anything is
+        read (S104): the check that would refuse it, what it is ("id", "table" or "column") and the name; None when all
+        may go. `columns`: the share tables, each with its columns."""
+        words, fixed = self._words(), fixed_words()
+        names = [("id", job_id)] + [("table", t) for t in columns] + [("column", c) for t in columns for c in columns[t]]
+        for kind, s in names:
+            if s in fixed:
+                continue
+            if self.textdb.text_hit(s):
+                return 3, kind, s
+            if owner_fault(s, kind, words):
+                return 4, kind, s
+        return None
 
     def build(self, *, job_id: str, job_sha256: str, provenance: dict, tables: list[dict],
               notes: Sequence[str]) -> bytes:

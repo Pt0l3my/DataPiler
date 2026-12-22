@@ -74,6 +74,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers"}
+MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
 _extract_log = logbook.get("extract")
@@ -182,6 +183,7 @@ class _Ctx:
     fetched: int = 0
     unit: str = "rows"
     by_pick: dict = field(default_factory=dict)      # DP40: a pick of filter's -> the characters picked by it so far
+    unread: bool = False                              # S104: index_places left out maps that could not be read
     note: str | None = None                           # S101: what an Extract row that is done has to add
     card: "_Card | None" = None                       # the job's card (None for an Extract row)
     vprov: dict | None = None                         # DP23 (S71): the provenance at the run's start
@@ -489,7 +491,8 @@ class Runner:
                        "sources": {str(k): [v.table, v.of, v.unique] for k, v in ctx.sources.items()},
                        "placed": ctx.placed, "names": ctx.names, "plan": ctx.plan, "local": ctx.local,
                        "share": share, "fetched": ctx.fetched, "unit": ctx.unit,
-                       "reads": {str(k): v for k, v in ctx.reads.items()}, "checked": ctx.checked}}
+                       "reads": {str(k): v for k, v in ctx.reads.items()}, "checked": ctx.checked,
+                       "unread": ctx.unread}}
         try:
             f = self._paused_file(card.id)
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -508,6 +511,7 @@ class Runner:
         ctx.placed, ctx.names, ctx.checked = dict(c["placed"]), dict(c["names"]), dict(c["checked"])
         ctx.plan, ctx.local = list(c["plan"]), list(c["local"])
         ctx.fetched, ctx.unit = c["fetched"], c["unit"]
+        ctx.unread = bool(c.get("unread"))
         ctx.reads = {}
         for k, v in c["reads"].items():
             if isinstance(v, dict) and isinstance(v.get("kept_from"), str):
@@ -1865,6 +1869,10 @@ class Runner:
         """("done" | "failed" | "cancelled" | "paused", the failure or {"at": the step to go on from}). S84: from step
         `start` on (a resumed run); a pause takes effect between steps."""
         job = ctx.job
+        refused = self._name_refused(job) if start == 0 and not ctx.builtin else None
+        if refused is not None:
+            ctx.on_op(refused["op"], "failed", 0, None, None)
+            return "failed", refused
         for i, o in enumerate(job.ops):
             if i < start:
                 continue
@@ -1935,6 +1943,23 @@ class Runner:
                              "runs again: %s", logbook.why(e))
             ctx.share = {"name": written.name, "size": written.size, "sha256": written.sha256}
         return "done", None
+
+    def _name_refused(self, job: jobs.Job) -> dict | None:
+        """S104: a job whose own name for something the guard would refuse at the end fails at once, before it reads
+        anything. The name is the job file's; the game's text is not said."""
+        for i, o in enumerate(job.ops):
+            if o["op"] != "write_share":
+                continue
+            bad = self.guard.name_refused(job.id, {t: o["columns"][t] for t in o["tables"]})
+            if bad is not None:
+                check, kind, name = bad
+                return {"op": i, "check": check, "where": None, "why":
+                        "nothing was read, because the guard would refuse the share file at the end: the job has `%s` as "
+                        "%s, and %s. The job file has to be corrected" % (
+                            name, "its id" if kind == "id" else "the name of a %s" % kind,
+                            "those letters are in one of the game's names" if check == 3 else
+                            "that is a path, a name of the PC's or its user's, or an address")}
+        return None
 
     def _op(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         op = o["op"]
@@ -2230,9 +2255,10 @@ class Runner:
         ctx.log.info("op %s index_places: %s: %s maps read, %s not, %s characters in a form of their own", i,
                      own("read now" if new else "read before, and the game is the same"),
                      logbook.n(len(maps) - len(refused)), logbook.n(len(refused)), logbook.n(odd))
-        for answer in sorted({m.answer for m in refused}):
-            ctx.log.info("op %s index_places: %s maps: %s", i, logbook.n(sum(m.answer == answer for m in refused)),
-                         devkit_text.words(answer))
+        if refused:
+            ctx.unread = True
+            for g in index.groups():                       # those that read well too: they are the yardstick
+                ctx.log.info("op %s index_places: %s", i, places.told(g))
         there = [m.number for m in maps if m.answer == devkit_text.OK]
         if o["maps"] != "all":
             named = {link_mod.map_key(m) for m in o["maps"] if not jobs.MAP_FAMILY_RX.fullmatch(m)}
@@ -2866,8 +2892,11 @@ class Runner:
                 coverage[t] = None                   # DP21, DP37 (S69, S99): its label's table's rows, for research
             else:
                 coverage[t] = self._coverage(ctx, t, declared[t])
+        notes = list(o.get("notes") or [])
+        if ctx.unread and MAPS_UNREAD not in notes:          # S104: whoever reads the file learns that maps are missing
+            notes.append(MAPS_UNREAD)
         data = self.guard.build(job_id=ctx.job.id, job_sha256=ctx.job.sha256, provenance=prov, tables=tables,
-                                notes=list(o.get("notes") or []))
+                                notes=notes)
         results = self.guard.check(data, declared=declared, coverage=coverage)
         if not all(r.ok for r in results):
             # The guard logs the refusal and writes nothing.

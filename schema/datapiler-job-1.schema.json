@@ -1583,7 +1583,8 @@
               "loaded_maps_only",
               "summary",
               "map_coords",
-              "key_layout"
+              "key_layout",
+              "maps_unread"
             ]
           }
         }

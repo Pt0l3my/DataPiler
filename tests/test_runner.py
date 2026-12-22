@@ -803,12 +803,25 @@ class FailureTest(RunnerBase):
         self.db.import_export({"Name": "item_dlc02", "FmgWrappers": [{"Name": "Invented", "ID": 9005, "Fmg": {
             "Entries": [{"ID": 9000200, "Text": "per_team"}]}}]}, container="item_dlc02", language="engus",
             sha256="1" * 64)
-        card = self.run_job(fixture("job-files", "good-example.json"), state="failed")
+        with mock.patch.object(self.guard, "name_refused", return_value=None):        # the text came in while it ran
+            card = self.run_job(fixture("job-files", "good-example.json"), state="failed")
         self.assertEqual(card["result"]["failed"], {"op": 4, "why": "the guard refused the share file: check 3 at "
                                                                     "tables[0].name (a string the text database "
                                                                     "holds)", "check": 3,
                                                     "where": "tables[0].name"})
         self.assertEqual(self.share_files(), [])
+        # S104: known at the start, the job reads nothing and says which of its own names it is
+        calls = len(self.link.calls)
+        self.r.act(card["id"], "start")
+        self.assertTrue(wait_for(lambda: self.card(card["id"])["state"] == "failed"
+                                 and "nothing was read" in self.card(card["id"])["result"]["failed"]["why"]))
+        card = self.card(card["id"])
+        failed = card["result"]["failed"]
+        self.assertEqual((failed["op"], failed["check"]), (4, 3))
+        self.assertIn("the job has `per_team` as the name of a table, and those letters are in one of the game's names",
+                      failed["why"])
+        self.assertEqual([o["state"] for o in card["ops"]], ["waiting"] * 4 + ["failed"])
+        self.assertEqual((len(self.link.calls), self.share_files()), (calls, []))
 
     def test_a_later_failure_writes_no_share_file(self):
         card = self.run_job(job_bytes([

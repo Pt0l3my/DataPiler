@@ -7,7 +7,7 @@ The plan: {"abi", "open", "oodle": numbers; "tables": {"<binder>/<layer>": {"<ta
 "answers": {"<binder>/<layer>": number}; "refused": {"<binder>/<layer>": number}; "die_at": a number at which the
 process ends; "sleep": seconds before the first text; "raw": bytes, in hexadecimal, sent in place of everything}.
 A binder and layer that is not in "tables" is not there.
-"maps": {"<map's number>": {"answer", "odd": numbers; "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with
+"maps": {"<map's number>": {"answer", "odd", "version": numbers; "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with
 null for a row and a talk that the part doesn't have; a map that is not in it is not there."""
 
 import ctypes
@@ -69,7 +69,7 @@ class Library:
         if there is None:
             return 1
         c = count._obj
-        c.version, c.parts, c.odd = 73, len(there["places"]) + 5, there.get("odd", 0)
+        c.version, c.parts, c.odd = there.get("version", 73), len(there["places"]) + 5, there.get("odd", 0)
         for type_, model, entity, row, talk, *at in there["places"]:
             if not types >> type_ & 1:
                 continue

@@ -123,6 +123,39 @@ class IndexPlacesTest(tt.ReadTextTest):
         (self.game_dir / "Data0.bdt").write_bytes(b"an update")
         self.assertIn("Oodle library", self.run_row("failed")["error"])
 
+    def test_a_map_of_an_unknown_version_is_told_apart_and_its_numbers_reach_no_job(self):
+        later = {"answer": 7, "version": 75, "places": [[2, 4300, 5, 43000000, 0, 1, 2, 3], [2, 4300, 6, 77, 0, 1, 2, 3],
+                                                        [2, 0, 7, 523000000, 101006000, 1, 2, 3]]}
+        self.plan({"tables": {}, "maps": dict(MAPS, **{str(BROKEN): later, "12000000": dict(later, version=0, places=[])})})
+        _, seq = logbook.lines_after(0, limit=0)
+        row = self.run_row()
+        self.assertEqual((row["result"]["count"], row["result"]["note"]), (5, "2 maps could not be read; the log says why"))
+        self.assertEqual((self.index.rows(), self.index.rows([BROKEN])), (ROWS, []))
+        good, none, new = self.index.groups()
+        self.assertEqual((good.answer, good.version, good.maps, good.parts, good.given), (0, 73, 2, 17, 6))
+        self.assertEqual((good.judged, good.fit), (3, 1))
+        self.assertEqual((none.answer, none.version, none.given, none.areas), (7, 0, 0, {12: 1}))
+        self.assertEqual((new.answer, new.version, new.given, new.judged, new.fit), (7, 75, 3, 2, 1))
+        self.assertEqual((good.areas, good.ends, new.areas), ({31: 1, 60: 1}, {0: 2}, {11: 1}))
+        said = [x["msg"] for x in logbook.lines_after(seq)[0]]
+        self.assertTrue(any("1 maps not read (%s), their files' version 75: 8 parts, 3 characters taken, 0 in a form of "
+                            "their own; 1 of 2 rows begin with their model's number; by area 11: 1; by last number 00: 1"
+                            % devkit_text.words(7) in x for x in said), said)
+        self.assertTrue(any("version not known" in x for x in said))
+        # Whoever reads a share file made of these maps learns that some are missing
+        self.assertEqual(json.loads((self.p.share / "extract-map_characters.json").read_text("utf-8"))["notes"],
+                         ["summary", "maps_unread"])
+        self.job({"op": "index_places", "as": "placed", "maps": "all"}, PICK,
+                 {"op": "write_share", "name": "en-0906", "tables": ["picked"], "columns": {"picked": SHARED}}, name="en-0906")
+        doc = json.loads((self.p.share / "en-0906.json").read_text("utf-8"))
+        self.assertEqual((doc["notes"], len(doc["tables"][0]["rows"])), (["maps_unread"], 2))
+
+    def test_many_areas_are_told_in_one_short_line(self):
+        g = places.Group(7, 75, 40, 0, 0, 0, 0, 0, {a: a - 9 for a in range(10, 25)}, {0: 40})
+        said = places.told(g)
+        self.assertIn("by area 24: 15, 23: 14,", said)
+        self.assertIn("13: 4, others: 6; by last number 00: 40", said)
+
     def test_the_disclosure_comes_before_the_first_reading_of_either_row(self):
         asked = self.r.run_extract([self.ROW])
         self.assertTrue(asked["ask"]["devkit"])

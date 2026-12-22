@@ -1060,6 +1060,21 @@ function copyForSharing() {
     if (n3 || n4) note("Left out: " + (n3 ? n3 + (n3 === 1 ? " line" : " lines") + " holding a name the text database holds" : "") + (n3 && n4 ? "; " : "") + (n4 ? n4 + (n4 === 1 ? " line" : " lines") + " holding a path, a name or an address" : "") + ".");
   }).catch((e) => note(e.message));
 }
+// S104: every log in one 7z file, made by DataPiler and saved by the browser
+function saveLogs() {
+  const b = $("saveLogs");
+  b.disabled = true; b.textContent = "Packing…";
+  api("/api/log/save", {}).then((r) => {
+    if (!r.ok) { note(r.error || "Not saved."); return; }
+    const a = el("a");
+    a.href = "data:application/x-7z-compressed;base64," + r.data; a.download = r.name; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    const lo = r.left_out || {}, n = (lo["3"] || 0) + (lo["4"] || 0);
+    note("Saved " + r.name + " (" + fmtSize(r.size) + ") to your browser's downloads: " + r.lines.toLocaleString("en-GB") + " lines of " +
+      (r.files - 1) + (r.files === 2 ? " log" : " logs") + (n ? ", " + n + " left out as holding a name from the game, a path, an address or a name of yours" : "") +
+      (r.cut ? ". Older lines stayed out for their size" : "") + ".", true);
+  }).catch((e) => note(e.message)).finally(() => { b.disabled = false; b.textContent = "Save logs"; });
+}
 
 // ---- Settings
 const FIELDS = ["smithbox_dir", "game_dir", "project_dir", "workspace_dir", "share_dir", "devkit_dir", "language", "expansion", "port", "log_max_mb", "log_keep", "work_cores", "work_memory_mb"];
@@ -1197,6 +1212,7 @@ document.querySelectorAll("#tbar [data-lv]").forEach((c) => c.addEventListener("
 $("pause").addEventListener("click", () => { TERM.paused = !TERM.paused; $("pause").textContent = TERM.paused ? "Resume scroll" : "Pause scroll"; scrollEnd(); });
 $("copyVis").addEventListener("click", copyVisible);
 $("copyShare").addEventListener("click", copyForSharing);
+$("saveLogs").addEventListener("click", saveLogs);
 $("sSave").addEventListener("click", saveSettings);
 $("sLink").addEventListener("click", () => {
   const on = !(ST && ST.session.link);

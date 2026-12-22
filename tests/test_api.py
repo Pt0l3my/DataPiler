@@ -134,6 +134,10 @@ class FakeTextDB:
         h = haystack.casefold()
         return any(len(t) >= 4 and t in h for t in self.texts)
 
+    def containers(self):
+        return [{"container": "item", "language": "engus", "wrappers": 2, "entries": 3, "skipped": 0, "source": "game",
+                 "imported": "2026-12-22 18:00"}]
+
     def close(self):
         self.closed = True
 
@@ -730,6 +734,52 @@ class ApiTest(ApiBase):
             self.assertEqual(r, {"ok": True, "text": "", "left_out": {"3": 0, "4": 2}})
             _, r, _ = self.post("/api/log/share", {"after": 41, "upto": 42, "levels": ["INFO"], "sources": ["link"]})
         self.assertEqual(r, {"ok": True, "text": "", "left_out": {"3": 0, "4": 1}})
+
+    def test_save_logs(self):
+        import base64
+        import tempfile as tf
+        from datapiler import sevenzip
+        p = self.live.paths
+        logbook.setup(p.logs, max_bytes=1_000_000, keep=3, console=False)
+        try:
+            logbook.get("job").info("a line with a planted text: %s", own(PLANTED))
+            jl = logbook.for_job(own("en-0900-x"))
+            jl.info("rows read: %s", 12)
+            jl.close()
+            _, r, _ = self.post("/api/log/save", {})
+        finally:
+            logbook.shutdown()
+        self.assertTrue(r["ok"], r)
+        self.assertRegex(r["name"], r"^datapiler-logs-\d{8}-\d{6}\.7z$")
+        self.assertEqual((r["files"], r["left_out"], r["cut"]), (3, {"3": 1, "4": 0}, False))
+        data = base64.b64decode(r["data"])
+        self.assertEqual(len(data), r["size"])
+        got = {}
+        with tf.TemporaryDirectory() as d:
+            f = Path(d) / "x.7z"
+            f.write_bytes(data)
+            sevenzip.check([f], sink=lambda n, b: got.__setitem__(n, got.get(n, b"") + b))
+        got = {n.partition("/")[2]: b.decode("utf-8") for n, b in got.items()}
+        self.assertEqual(sorted(got), ["about.txt", "logs/datapiler.log", "logs/jobs/en-0900-x.log"])
+        self.assertIn("(left out: it holds a name the text database holds)", got["logs/datapiler.log"])
+        self.assertIn("rows read: 12", got["logs/jobs/en-0900-x.log"])
+        about = got["about.txt"]
+        for part in ("DataPiler " + datapiler.VERSION, "smithbox, installed", "EldenNet's reader: none", "none read yet", "link: off, 0 calls",
+                     JOB_ID + ": "):
+            self.assertIn(part, about)
+        self.assertIn("item, engus: 2 tables, 3 texts, 0 skipped, from game, 2026-12-22 18:00", about)
+        self.assertNotIn("Error)", about)                    # no part of it failed
+        for text in got.values():
+            self.assertNotIn("planted text", text)
+            self.assertNotIn(PLANTED, text)
+            self.assertNotIn(str(self.base), text)
+        self.assertEqual([x.name for x in p.workspace.iterdir() if x.name.startswith(".logs")], [])
+        with self.assertRaises(Bad):
+            self.post("/api/log/save", {"to": "somewhere"})
+        with mock.patch.object(sevenzip, "write", side_effect=sevenzip.PackError("no room")):
+            _, r, _ = self.post("/api/log/save", {})
+        self.assertFalse(r["ok"])
+        self.assertIn("could not be packed", r["error"])
 
     def test_owner_rules_for_a_line(self):
         words = ["zorblax", "QUENTIN-RIG"]

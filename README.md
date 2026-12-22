@@ -291,7 +291,15 @@ minute or two, since DataPiler asks for every number a map can have. The list is
 anew when the game's files or the reader change. Jobs use it through the step `index_places`.
 
 It holds numbers alone: the map, the character's row, its dialogue, its model and its place. The full list stays in the
-workspace, and `share\extract-map_characters.json` holds counts.
+workspace, and `share\extract-map_characters.json` holds counts. A map whose file the reader doesn't know stays out: the
+row says how many, the log says of which version they are, and a share file made of the rest has the note `maps_unread`.
+
+## Saving the logs
+
+**Save logs** on the Terminal tab packs everything a helper needs to find a fault into one 7z file, and your browser saves
+it: DataPiler's own log and its older parts, the last update's log, every job's log, and `about.txt`, a page with the
+versions, the states and what failed. Lines that hold a name from the game, a path, an address, or the PC's or your name
+are left out by the same rules as **Copy for sharing**, and a mark stands in their place. Nothing is sent anywhere.
 
 ## EldenNet's derivation round R0 (EldenNet's devkit, with the game closed)
 

@@ -13,6 +13,21 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.47 - 2026-12-22
+
+- New: **Save logs** on the Terminal tab. It packs DataPiler's own log with its older parts, the update's log, every job's
+  log and a page of facts (`about.txt`: versions, states, what failed and why) into one 7z file, which your browser
+  saves (S104). A line that holds a name from the game, a path, an address or your own names is left out, by the rules
+  Copy for sharing has. Its time stays, so the gap shows.
+- Fixed: a job whose share file the guard would refuse for one of the job's own names now fails at once and says which
+  name it is. en-0052 read for a minute first, and then failed for a table called `asked`: those letters are also in
+  one of the game's names. The check itself is as strict as before.
+- New: the log says of the maps that could not be read which version their files are of and in which areas they lie, and
+  how well the reader's try at them fits (S104). It needs the reader package that comes with this version
+  (`EldenNet-Devkit-Library.zip`, label 0.1.0-devkit.6). With the one before it, the versions stay unknown.
+- Fixed: a share file made from the placed characters did not say when some maps could not be read. It now carries the
+  note `maps_unread`.
+
 ## 0.2.46 - 2026-12-22
 
 - New: a job's `filter` can pick placed characters in two more ways (DP40, S103): `speakers` keeps those who can talk (a

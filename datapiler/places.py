@@ -6,6 +6,9 @@ found by asking: `candidates` makes the numbers that a map of the game can have,
 most of them are no map's. That takes a minute or so. What was read stays in `workspace/index/places.sqlite` and is
 used until the game's files or the reader change (`Index.fits`); a new reading takes its place only once it is whole.
 
+A map's file may be of a version the reader was never checked against. The reader says which, and hands over what it
+makes of it. Those numbers are kept apart: no job gets them. `Index.groups` tells how well they fit (settled S104).
+
 Numbers alone: no name and no text. The file is of the game all the same, so it stays on the PC."""
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import os
 import sqlite3
 import struct
 import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
@@ -23,12 +27,15 @@ from typing import Callable, Iterable, Sequence
 from . import devkit_text
 from .devkit import DevkitError
 from .devkit_text import NOT_FOUND, OK, _Wrong
+from .logbook import Own, n, own
 
 CHARACTER, SET_ASIDE = 2, 10             # the game's own numbers for these kinds of part
 TYPES = 1 << CHARACTER | 1 << SET_ASIDE
 TIMEOUT = 1200.0                         # seconds; a PC with a slow disk reads some 1,400 maps in this
 _RECORD = struct.Struct("<I" + "IiiIii6f")   # a map's number, then the library's en_dk_place
-FORM = 1                                 # of the file: another number is read anew
+FORM = 2                                 # of the file: another number is read anew
+MOST_TOLD = 12                           # areas, or last numbers, that one line of the log names
+UNSUPPORTED = 7                          # eldennet_devkit.h: a form this reader does not know
 
 # What index_places makes: read_placements's columns, then whether the game has the character set aside (it is in the
 # file and the game doesn't show it by itself), and where it stands in the map's own frame, in metres.
@@ -64,6 +71,23 @@ class Map:
     parts: int
     given: int
     odd: int
+
+
+@dataclass(frozen=True)
+class Group:
+    """The maps of one answer and one version of the file, and what was made of them. `judged` counts the characters
+    whose model is a kind of its own (above 1000), and `fit` those of them whose row begins with their model's number.
+    On maps that read well nearly all fit, so another share means a wrong reading."""
+    answer: int
+    version: int
+    maps: int
+    parts: int
+    given: int
+    odd: int
+    judged: int
+    fit: int
+    areas: dict[int, int]                # the map's first number: how many maps
+    ends: dict[int, int]                 # its last number, likewise
 
 
 @dataclass
@@ -103,10 +127,11 @@ def _frames(stream, asked: int, progress: Callable[[int], None]) -> Reading:
             out.archives, out.usable = int(data["archives"]), int(data["usable"])
         elif name == "map":
             m = Map(*(int(data[k]) for k in ("map", "answer", "version", "parts", "given", "odd")))
-            if any(r[0] != m.number for r in now) or m.answer == OK and len(now) != m.given:
+            told = m.answer in (OK, UNSUPPORTED)
+            if any(r[0] != m.number for r in now) or told and len(now) != m.given:
                 raise _Wrong
             out.maps.append(m)
-            if m.answer == OK:
+            if told:
                 # (map, type, model, entity, character, row, talk, position, turn) as the file has them
                 out.places.extend((r[0], r[1], r[3], r[5], r[6], r[2], *(_finite(v) for v in r[7:])) for r in now
                                   if r[4])
@@ -150,6 +175,19 @@ def _listed(folder: Path) -> list[os.DirEntry]:
         return []                        # a folder that is not this user's to read holds no archive the reader can use
 
 
+def told(g: Group) -> Own:
+    """A group in words and numbers, for the log."""
+    def some(d: dict[int, int]) -> str:
+        shown = ["%02d: %s" % (k, n(c)) for k, c in sorted(d.items(), key=lambda x: -x[1])[:MOST_TOLD]]
+        return ", ".join(shown + (["others: %s" % n(sum(d.values()) - sum(sorted(d.values())[-MOST_TOLD:]))]
+                                  if len(d) > MOST_TOLD else []))
+    return own("%s maps %s, their files' version %s: %s parts, %s characters taken, %s in a form of their own; %s of %s "
+               "rows begin with their model's number; by area %s; by last number %s" % (
+                   n(g.maps), "read" if g.answer == OK else "not read (%s)" % devkit_text.words(g.answer),
+                   g.version or "not known", n(g.parts), n(g.given), n(g.odd), n(g.fit), n(g.judged), some(g.areas),
+                   some(g.ends)))
+
+
 class Index:
     """The file. One use at a time writes it; every call opens and closes it, so it can be replaced under Windows."""
 
@@ -181,12 +219,27 @@ class Index:
 
     def rows(self, maps: Iterable[int] | None = None) -> list[tuple]:
         """PLACEMENT_COLUMNS and MORE for the characters with a row of their own, as Smithbox's list has them, in the
-        maps' order; of `maps` alone when given. A place that is no proper number is left out."""
+        maps' order; of `maps` alone when given, and never of a map that could not be read. A place that is no proper
+        number is left out."""
         want = None if maps is None else frozenset(maps)
         return [(m, entity, npc, talk, model, type_ == SET_ASIDE, *(round(v, 3) for v in at))
                 for m, type_, entity, npc, talk, model, *at in self._ask(
-                    "SELECT map, type, entity, npc, talk, model, x, y, z FROM places WHERE npc > 0 ORDER BY map, rowid")
+                    "SELECT map, type, entity, npc, talk, model, x, y, z FROM places WHERE npc > 0 AND map IN "
+                    "(SELECT map FROM maps WHERE answer = 0) ORDER BY map, rowid")
                 if (want is None or m in want) and None not in at]
+
+    def groups(self) -> list[Group]:
+        """The maps by answer and version, those that read well first."""
+        fits = {(a, v): (int(n), int(f or 0)) for a, v, n, f in self._ask(
+            "SELECT m.answer, m.version, COUNT(*), SUM(p.npc / 10000 = p.model) FROM places p JOIN maps m "
+            "ON m.map = p.map WHERE p.model > 1000 AND p.npc > 0 GROUP BY m.answer, m.version")}
+        by: dict[tuple[int, int], list[Map]] = {}
+        for m in self.maps():
+            by.setdefault((m.answer, m.version), []).append(m)
+        return [Group(a, v, len(ms), sum(m.parts for m in ms), sum(m.given for m in ms), sum(m.odd for m in ms),
+                      *fits.get((a, v), (0, 0)), dict(sorted(Counter(m.number // 1_000_000 for m in ms).items())),
+                      dict(sorted(Counter(m.number % 100 for m in ms).items())))
+                for (a, v), ms in sorted(by.items())]
 
     def write(self, reading: Reading, fingerprint: str) -> None:
         """Raises OSError or sqlite3.Error; the file before it then stays."""

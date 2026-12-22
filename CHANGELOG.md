@@ -13,6 +13,16 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.51 - 2026-12-22
+
+- Changed: a map picture made from the game's own files holds the map alone, and ends where the map does (S110). The
+  ground round it, a stray square in a corner and the shade round the maps underground are gone, and the thin see-through
+  joints between two pieces of the map are closed. `"area": "whole"` in a job keeps all that the tiles hold.
+- New: `check_game_tiles` says in the log where a straight line of pixels a little see-through runs, which is how the
+  edge of a map sheet shows.
+- New: a job's 7z archive holds the job's own log too, with the lines left out that Save logs leaves out (S109).
+- Changed: the reader's interface has a new number, so this version needs EldenNet's devkit package devkit.8 or newer.
+
 ## 0.2.50 - 2026-12-22
 
 - New: a job can read the game's map pictures from the game itself, through EldenNet's reader, with nothing exported

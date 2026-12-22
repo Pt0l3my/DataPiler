@@ -84,6 +84,44 @@ class GameTilesTest(tt.ReaderBase):
         self.job(dict(IMAGE, labels=True), name="en-0907-labels")
         self.assertNotEqual(self.tile_of(self.image("en-0907-labels"), 0, 1), pixels(TILES["0/2/0/0/6"]))
 
+    def test_s110_the_map_alone_ends_where_it_does(self):
+        # The one above ends 5 pixels from the left and 7 from the top, and the one to the right holds none of the map.
+        self.plan(dict(PLAN, outside={"0/2/0/1": [5, 7, SIDE, SIDE], "0/2/0/0": [5, 0, SIDE, 20], "0/2/1/0": [0, 0, 0, 0]}))
+        _, seq = logbook.lines_after(0, limit=0)
+        self.job(IMAGE)
+        w, h, data = self.image()
+        self.assertEqual((w, h), (SIDE - 5, SIDE - 7 + 20))
+        up, low = pixels(TILES["0/2/0/1/1"]), pixels(TILES["0/2/0/0/6"])
+        self.assertEqual(data[:w * 4], up[(7 * SIDE + 5) * 4:8 * SIDE * 4])
+        self.assertEqual(data[-w * 4:], low[(19 * SIDE + 5) * 4:20 * SIDE * 4])
+        self.assertIn("%d by %d pixels, from 5 across and 7 down in the whole level's 64 by 64;" % (w, h),
+                      "\n".join(x["msg"] for x in logbook.lines_after(seq)[0]))
+        self.job(dict(IMAGE, labels=True), name="en-0907-labels")          # none outside the map
+        self.assertEqual(self.image("en-0907-labels")[:2], (w, h))
+        self.job(dict(IMAGE, area="whole"), name="en-0907-whole")          # all that the tiles hold
+        got = self.image("en-0907-whole")
+        self.assertEqual(got[:2], (2 * SIDE, 2 * SIDE))
+        self.assertEqual(self.tile_of(got, 1, 1), pixels(TILES["0/2/1/0/0"]))
+        nothing = {"0/2/%d/%d" % at: [0, 0, 0, 0] for at in ((0, 0), (0, 1), (1, 0))}
+        self.plan(dict(PLAN, outside=nothing))
+        self.assertIn("none of the map lies in that level", json.dumps(self.job(IMAGE, name="en-0907-none", state="failed")))
+
+    def test_s110_the_check_takes_whole_tiles_and_says_where_an_edge_runs(self):
+        self.plan(dict(PLAN, outside={"0/2/0/1": [0, 0, 0, 0]}, seam=9))
+        _, seq = logbook.lines_after(0, limit=0)
+        self.job(CHECK, SHARE)
+        self.assertEqual(self.rows()[0]["above"], 1033)                    # the one above is there whole
+        self.assertIn("straight lines of pixels a little see-through: at columns 9, 41 and at rows none from below",
+                      "\n".join(x["msg"] for x in logbook.lines_after(seq)[0]))
+        lines = maptiles._Lines()
+        lines.add(0, [bytes([1, 1, 1, 1, 0]), bytes([1, 1, 1, 0, 0]), bytes([1, 1, 0, 0, 0])], None, 5)
+        lines.add(3, [bytes([1, 0, 0, 0, 0])] * 2, [bytes([9, 0, 0, 0, 0]), bytes([9, 9, 0, 0, 0])], 5)
+        self.assertEqual(lines.words(), "0, 3")
+        many = maptiles._Lines()
+        many.add(0, [bytes([k % 2]) for k in range(20)], None, 1)
+        self.assertEqual(many.words(), "1, 3, 5, 7, 9, 11, 4 more")
+        self.assertEqual(maptiles._Lines().words(), "none")
+
     def test_a_tile_that_cannot_be_read_stays_empty_and_is_counted(self):
         self.plan(dict(PLAN, tiles=dict(TILES, **{"0/2/0/0/6": 5})))
         _, seq = logbook.lines_after(0, limit=0)
@@ -204,6 +242,10 @@ class GameTilesTest(tt.ReaderBase):
         self.assertEqual(check(IMAGE), [])
         self.assertEqual([w for w, _ in check(dict(IMAGE, masks=False, min_match=5, check=True))],
                          ["ops[0].check", "ops[0].min_match", "ops[0].masks"])
+        self.assertEqual(check(dict(IMAGE, area="map")) + check(dict(IMAGE, area="whole")), [])
+        self.assertEqual([w for w, _ in check(dict(IMAGE, area="all"))], ["ops[0].area"])
+        exported = {k: v for k, v in IMAGE.items() if k != "from"}
+        self.assertEqual([w for w, _ in check(dict(exported, area="map"))], ["ops[0].area"])
         self.assertEqual([w for w, _ in check(dict(IMAGE, **{"from": "me"}))], ["ops[0].from"])
         self.assertEqual([w for w, _ in check(dict(CHECK, level=10))], ["ops[0].level"])
 

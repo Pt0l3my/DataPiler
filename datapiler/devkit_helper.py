@@ -21,7 +21,7 @@ import os
 import struct
 import sys
 
-ABI = 3                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 4                                  # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND = 0, 1                     # its answers, of which this file reads two
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -69,7 +69,8 @@ class _MaskCount(ctypes.Structure):
 
 
 class _Picture(ctypes.Structure):
-    _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32)]
+    _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32),
+                ("seen", ctypes.c_uint32)]
 
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
@@ -126,7 +127,7 @@ def _load(path: str) -> ctypes.CDLL:
         lib.en_dk_masks.restype = ctypes.c_int32
         lib.en_dk_masks.argtypes = [ctypes.c_void_p, _TakeMask, ctypes.c_void_p, ctypes.POINTER(_MaskCount)]
         lib.en_dk_tile.restype = ctypes.c_int32
-        lib.en_dk_tile.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 6, ctypes.c_void_p, ctypes.c_uint32,
+        lib.en_dk_tile.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 7, ctypes.c_void_p, ctypes.c_uint32,
                                    ctypes.POINTER(_Picture)]
     return lib
 
@@ -160,7 +161,7 @@ def read(ask: dict, out: _Out) -> None:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
         elif "sheet" in ask:
-            _tiles(lib, game, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], out)
+            _tiles(lib, game, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], ask["whole"], out)
         else:
             _texts(lib, game, ask["language"].encode("ascii"), out)
     finally:
@@ -211,7 +212,8 @@ def _places(lib, game, maps: list[int], types: int, out: _Out) -> None:
             out.step("looked", maps=i + 1)
 
 
-def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", out: _Out) -> None:
+def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", whole: bool, out: _Out) -> None:
+    """`whole`: each tile as the game has it, and not the map alone."""
     raised: list[BaseException] = []
     size = ctypes.sizeof(_Mask)
     there: list[tuple[int, int, int]] = []
@@ -236,7 +238,8 @@ def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", 
     picture = _Picture()
 
     def ask(column: int, row: int, which: int) -> int:
-        return int(lib.en_dk_tile(game, sheet, level, column, row, which, shrink, pixels, ROOM, ctypes.byref(picture)))
+        return int(lib.en_dk_tile(game, sheet, level, column, row, which, 1 if whole else 0, shrink, pixels, ROOM,
+                                  ctypes.byref(picture)))
 
     for column, row, mask in there:
         # a number asks for the one variant where the game has it, and for the bare tile elsewhere

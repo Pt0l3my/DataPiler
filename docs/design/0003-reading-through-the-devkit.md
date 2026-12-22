@@ -97,7 +97,8 @@ DataPiler never read a position through Smithbox's link.
   places of the maps that Smithbox has loaded, number for number. Slice 3: how well neighbouring tiles meet.
 - **Smithbox's way stays** beside each slice until its check has passed. Passed on 2026-12-22 (game 2.7.2.0): slice 1 for
   the item texts, 20,278 of 20,278 the same letter for letter in 78 tables (the menu texts had no import to compare with),
-  and slice 2 (§3).
+  slice 2 (§3), and slice 3, 3,710 of 3,710 tiles the same in every pixel as the exported ones, at the three levels of the
+  three maps.
 
 ## 6. Order
 

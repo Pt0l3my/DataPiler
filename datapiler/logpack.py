@@ -127,6 +127,13 @@ def _take(files: Iterable[Path], most: int) -> tuple[list[tuple[Path, str]], boo
     return out, cut
 
 
+def job_log(p: paths_mod.Paths, job_id: str, check: Check) -> str:
+    """One job's own log, cleaned as the others are, for its pack (settled S109). "" when there is none."""
+    if not paths_mod.name_ok(job_id):
+        return ""
+    return _Cleaner(check).clean(_tail(p.job_logs / (job_id + ".log"), MAX_JOBS)[0])
+
+
 def make(p: paths_mod.Paths, about: Iterable[str], check: Check, *, at: float) -> Pack:
     """Raises sevenzip.PackError or OSError. Nothing stays in the workspace: the page saves the file."""
     cleaner = _Cleaner(check)

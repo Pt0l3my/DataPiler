@@ -754,7 +754,8 @@ class Api:
                     _, checks = self._guard_now(f)
                     return self._first_failed(checks) is None
 
-                return self.runner.pack(jid, share_ok=share_ok)
+                return self.runner.pack(jid, share_ok=share_ok, log=lambda: logpack.job_log(
+                    self.live.paths, jid, self._line_check()))
             elif what in RUN_BUTTONS:
                 # The owner's rule of 2026-11-14: a run that would move saved map progress to the Deleted bin (Start
                 # again always; Resume job and Update data when it is of another version) wants DELETE typed in

@@ -18,7 +18,8 @@ from dataclasses import replace
 
 from _packs import FakeOodle, bnd4_bytes, dcx_bytes, menu_like
 
-from datapiler import catalogue, deleted, events, gamefiles, guard, jobs, link, logbook, paths, runner, sevenzip, textdb, textures
+from datapiler import catalogue, deleted, events, gamefiles, guard, jobs, link, logbook, logpack, paths, runner, sevenzip
+from datapiler import textdb, textures
 from datapiler.game import GameRunning
 from datapiler.logbook import own
 
@@ -536,6 +537,27 @@ class PackTest(RunnerBase):
         for n in names:                                    # relative names only: nothing of the PC's folders
             self.assertTrue(n.startswith(self.JID + "/"), n)
             self.assertNotIn(str(self.p.root), n)
+
+    def test_s109_the_job_s_own_log_goes_with_it_as_it_may_be_copied(self):
+        self.done_job()
+        path = self.p.job_logs / (self.JID + ".log")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("2026-01-02 03:04:05.005  INFO   job      op 0 unpack_game_file: 2 files\n"
+                        "2026-01-02 03:04:05.006  INFO   job      Invented Name of the game\n", encoding="utf-8")
+        self.r.pack(self.JID, share_ok=lambda f: True, log=lambda: logpack.job_log(
+            self.p, self.JID, lambda line: logpack.GAME if "Invented Name" in line else None))
+        done = self.packed()
+        got = {}
+        listed = sevenzip.check([self.p.packed / (self.JID + ".7z")],
+                                sink=lambda n, b: got.setdefault(n, bytearray()).extend(b))
+        said = got["%s/%s.log" % (self.JID, self.JID)].decode("utf-8")
+        self.assertIn("unpack_game_file", said)
+        self.assertNotIn("Invented Name", said)
+        self.assertTrue(said.endswith("2026-01-02 03:04:05.006  INFO   job      " + logpack.WHY[logpack.GAME] + "\n"))
+        self.assertEqual((done["files"], done["bytes"]), (len(listed), sum(n for _, n in listed)))
+        self.assertEqual([x for x in self.p.workspace.iterdir() if x.name.startswith(".pack-")], [])
+        self.assertEqual(logpack.job_log(self.p, "no-such-job", lambda line: None), "")
+        self.assertEqual(logpack.job_log(self.p, "../datapiler", lambda line: None), "")
 
     def test_s87_a_share_file_failing_the_guard_now_stops_the_pack(self):
         self.done_job()

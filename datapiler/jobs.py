@@ -96,7 +96,8 @@ ARGS: dict[str, dict[str, bool]] = {
     "distinct": {"as": True, "rows": True, "by": True},
     "write_local": {"name": True, "tables": True, "columns": False},
     "make_map_overview": {"name": True, "sheet": True, "level": True, "rows_from": False, "variant": False, "code": False,
-                          "check": False, "min_match": False, "labels": False, "shrink": False, "masks": False, "from": False},
+                          "check": False, "min_match": False, "labels": False, "shrink": False, "masks": False, "from": False,
+                          "area": False},
     "write_share": {"name": True, "tables": True, "columns": True, "notes": False},
     # S98 (DP36): EldenNet's devkit tool on the game's executable, with the game closed; its report is the share file
     "probe_exe": {"name": True},
@@ -1067,6 +1068,11 @@ class _Checker:
                 for key in ("check", "min_match", "masks"):
                     if key in o:                 # they choose among exported variants; the game's files leave no choice
                         self.add("%s.%s" % (place, key), "is for exported tiles, not for the game's own files", i)
+        if "area" in o:                          # S110: the map alone, or all that the tiles hold
+            if o["area"] not in maptiles.AREAS:
+                self.add(place + ".area", "must be map or whole", i)
+            elif o.get("from") != "game":
+                self.add(place + ".area", "is for the game's own files: exported tiles are laid out as they are", i)
 
     def op_write_share(self, place: str, i: int, o: dict) -> None:
         if self.share_at is not None:
@@ -1510,6 +1516,8 @@ def _line(o: dict) -> str:
                 (" from every variant laid" if o.get("masks", True) else "")
         extra = (", shrunk %d times" % o["shrink"] if o.get("shrink", 1) > 1 else "") + (", labelled" if o.get("labels") else "")
         what = "your game's own map pictures" if o.get("from") == "game" else "the exported map tiles"
+        if o.get("from") == "game":
+            extra += ", with all that lies round the map" if o.get("area") == "whole" else ", the map alone"
         return ("workspace image `%s.png`: %s of sheet %d, level %d, each %s%s (local, never shared)"
                 % (o["name"], what, o["sheet"], o["level"], look, extra))
     return op

@@ -83,11 +83,11 @@ class FakeRunner:
             return {"ok": False, "ask": {"maps": 98, "text": "Start loads 98 maps in Smithbox. Go on?"}}
         return {"ok": True}
 
-    def pack(self, job_id, *, share_ok):
+    def pack(self, job_id, *, share_ok, log):
         # S87: the API hands over its guard check; the stand-in applies it to the file the test names
         if job_id != JOB_ID:
             raise ValueError("unknown")
-        self.packed_with = share_ok
+        self.packed_with, self.packed_log = share_ok, log
         return {"ok": True}
 
     def removal_word(self, job_id):
@@ -564,6 +564,12 @@ class ApiTest(ApiBase):
         self.assertTrue(self.runner.packed_with(f))      # every check passes now
         self.guard.fail[b'{"tables": []}'] = 6
         self.assertFalse(self.runner.packed_with(f))     # one fails: the share file is not packed
+        self.live.paths.job_logs.mkdir(parents=True, exist_ok=True)
+        (self.live.paths.job_logs / (JOB_ID + ".log")).write_text("2026-01-02 03:04:05.006  INFO   job      started: 1\n"
+                                                                  "2026-01-02 03:04:05.007  INFO   job      from C:\\Invented\\place\n")
+        said = self.runner.packed_log()                  # S109: the job's own log, as Save logs would give it
+        self.assertIn("started: 1", said)
+        self.assertNotIn("Invented", said)
         self.guard.fail.clear()
         with self.assertRaises(Bad):
             self.api.post("/api/jobs/act", {"id": "nobody", "what": "pack"})

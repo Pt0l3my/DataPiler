@@ -245,6 +245,10 @@ from the game itself"), `"from": "game"` makes the same image from the game's ow
 each place has. A job with `check_game_tiles` measures a level's tiles in numbers: whether each was read, how well
 neighbours meet, and, where an export of the same tile is found, whether every pixel is the same.
 
+Such an image holds the map alone. The game's tiles also hold the dark ground the map lies on, a strip of it in a corner
+of its own, and a black shade round the maps underground; the reader leaves all that out, and the image ends where the
+map does. `"area": "whole"` keeps it, on the whole grid.
+
 ## Using the PC
 
 The image steps (map tile checks and overviews) use the processor's cores, one worker process each, and keep decoded
@@ -267,10 +271,11 @@ share for research (below).
 ## Packing a finished job's files
 
 A finished job's card has **Pack 7z** on its title row, folded or not. It packs the job's share file (only while it
-passes all six checks) and every file in the job's workspace folder into a 7z archive in the workspace's `packed`
-folder: `<job id>.7z`, or, when the archive is larger than 29.9 MB, parts `<job id>.7z.001`, `.002` and on, which
-7-Zip opens from the first with the others beside it. The files go in under the job's id and nothing else: no folder
-above the job's, no times. Each archive is read back whole before it is offered, and packing the job again replaces
+passes all six checks), every file in the job's workspace folder and the job's own log into a 7z archive in the
+workspace's `packed` folder: `<job id>.7z`, or, when the archive is larger than 29.9 MB, parts `<job id>.7z.001`, `.002`
+and on, which 7-Zip opens from the first with the others beside it. The files go in under the job's id and nothing else:
+no folder above the job's, no times. The log goes in as **Save logs** would give it: a line that holds one of the game's names, a
+path or an address is left out. Each archive is read back whole before it is offered, and packing the job again replaces
 it. **Open packed folder** opens the folder (Windows). The workspace's files are game files and research material:
 share them only for the research they were made for, never publicly.
 
@@ -332,7 +337,7 @@ program are. The first round, R0, finds what it can from the game's executable f
    waits and says so; if the game starts during the run, the tool is stopped and nothing is shared.
 4. The job runs the tool's `probe-exe` on `eldenring.exe`, then the tool's own `lint` on its report, then the guard.
    It takes a minute or two. The card ends as done, and the log has the tool's one-line summary.
-5. Press **Pack 7z** on the card and send the archive from the packed folder. It holds two files: the share file
+5. Press **Pack 7z** on the card and send the archive from the packed folder. It holds three files: the job's log, the share file
    `derive-r0.json` (the tool's report as it wrote it: numbers, fixed words, the leads' labels and code patterns of
    at most 64 bytes with their addresses wildcarded) and `probe-exe-run.json` (which tool and leads made it, by
    their sha256s, and the exit codes).

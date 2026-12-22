@@ -588,6 +588,7 @@ sharing it stays the owner's own act.
   packed directory, but also download the file in browser)." Built in 0.2.49 (S106): **Download as 7z** beside **Pack
   7z**. It packs in the same way, with the same check of the share file, and the browser saves the archive too, part by
   part when there are several.
+- Later (2026-12-22, 0.2.51, S109): the archive holds the job's own log too, less the lines DP18 keeps out of a copy.
 
 ## DP31
 
@@ -841,6 +842,12 @@ the params first of all.
 **Later note, 2026-12-22 (0.2.47, S104).** The note above says too much about the maps. The reader read 1,097 maps on the
 owner's PC and could not read 218, whose files are of a form it doesn't know. The 543 stand on maps that it read. Until
 those 218 are read, "every map" means the ones it knows, and a share file made of them says `maps_unread`.
+
+**Later note, 2026-12-22 (0.2.51, S110).** The owner on the first map pictures from the game's own files (en-0055): "yes
+the maps themselves look right, but we need to ensure we only render the map area and nothing outside". The reader now
+gives the map alone of every tile, and the picture ends where the map does. The same run compared 3,710 tiles of the three
+maps, at the three levels the game draws, with the owner's Smithbox exports: every one the same in every pixel. And no map
+was left unread, so the older files bear their form out (S108).
 
 ## DP40
 

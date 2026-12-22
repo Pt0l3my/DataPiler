@@ -1728,7 +1728,7 @@
     },
     "op_make_map_overview": {
       "type": "object",
-      "description": "One PNG of a sheet's level of the map tiles, laid out on the tile grid, written to workspace/local/<job>/<name>.png on the PC. Local only: never shared. rows_from says where tile row 0 sits (bottom by default). At most 4,096 pixels a side. from: export (default; the tiles exported from Smithbox, found in DataPiler's folder) or game (the game's own files, read through EldenNet's devkit: each place with the variant its mask names, so check, min_match and masks are not given with it). variant: revealed (default; every piece revealed: with masks (default true) and the game's own mask file of the sheet found in DataPiler's folder (unpacked from 71_maptile.mtmskbnd.dcx), the variant whose code is each place's mask, as the game draws it, in the level's frame (41, 31 and 9 tiles a side on the base map), every other code left out as another layout's; else each of the tile's widest revealed variants laid over its base variant where it differs), base (the base variant alone) or code (the file of one code, given as code, where it was exported, and the base elsewhere). check (default true; without the game's masks): a revealed variant that matches the sheet's reference level (of the levels the game draws, the coarsest with six tiles a side or more; the reference itself against its nearest level) by less than min_match per mille (default 700) is left out as another image's, and the widest variants inside it are tried instead. shrink (1, 2, 4 or 8; default 1) makes each tile that many times smaller, so that levels 0 and 1 fit. labels (default false): each tile's border, its x and y, and the codes laid (in hex, a score after each) or left out (a minus before).",
+      "description": "One PNG of a sheet's level of the map tiles, laid out on the tile grid, written to workspace/local/<job>/<name>.png on the PC. Local only: never shared. rows_from says where tile row 0 sits (bottom by default). At most 4,096 pixels a side. from: export (default; the tiles exported from Smithbox, found in DataPiler's folder) or game (the game's own files, read through EldenNet's devkit: each place with the variant its mask names, so check, min_match and masks are not given with it). area (only with from game): map (default there; the map alone: what lies outside it is see-through, and the image ends where the map does) or whole (all that the tiles hold, on the whole grid). variant: revealed (default; every piece revealed: with masks (default true) and the game's own mask file of the sheet found in DataPiler's folder (unpacked from 71_maptile.mtmskbnd.dcx), the variant whose code is each place's mask, as the game draws it, in the level's frame (41, 31 and 9 tiles a side on the base map), every other code left out as another layout's; else each of the tile's widest revealed variants laid over its base variant where it differs), base (the base variant alone) or code (the file of one code, given as code, where it was exported, and the base elsewhere). check (default true; without the game's masks): a revealed variant that matches the sheet's reference level (of the levels the game draws, the coarsest with six tiles a side or more; the reference itself against its nearest level) by less than min_match per mille (default 700) is left out as another image's, and the widest variants inside it are tried instead. shrink (1, 2, 4 or 8; default 1) makes each tile that many times smaller, so that levels 0 and 1 fit. labels (default false): each tile's border, its x and y, and the codes laid (in hex, a score after each) or left out (a minus before).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1797,6 +1797,12 @@
           "enum": [
             "export",
             "game"
+          ]
+        },
+        "area": {
+          "enum": [
+            "map",
+            "whole"
           ]
         }
       }

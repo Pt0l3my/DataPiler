@@ -12,7 +12,9 @@ A binder and layer that is not in "tables" is not there.
 map that is not in it is not there.
 "masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
-colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side."""
+colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
+"outside": {"<sheet>/<level>/<column>/<row>": [left, top, right, bottom]}, what of a tile is map, the rest of which only
+the whole tile shows; "seam": a column that is a little see-through in every whole tile."""
 
 import ctypes
 import importlib.util
@@ -27,7 +29,7 @@ class Library:
         self.plan = plan
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 3)
+        return self.plan.get("abi", 4)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -100,17 +102,24 @@ class Library:
         c.sheets, c.refused = 1, self.plan.get("masks_refused", 0)
         return self.plan.get("masks_answer", 0)
 
-    def en_dk_tile(self, game, sheet, level, column, row, pieces, shrink, pixels, room, picture):
-        assert game.value == 1 and shrink in (1, 2, 4, 8)
+    def en_dk_tile(self, game, sheet, level, column, row, pieces, what, shrink, pixels, room, picture):
+        assert game.value == 1 and shrink in (1, 2, 4, 8) and what in (0, 1)
         time.sleep(self.plan.get("sleep", 0))
         p = picture._obj
-        p.width = p.height = p.bytes = 0
+        p.width = p.height = p.bytes = p.seen = 0
         colour = self.plan["tiles"].get("%d/%d/%d/%d/%d" % (sheet, level, column, row, pieces), 1)
         if isinstance(colour, int):
             return colour
         side = self.plan["side"] // shrink
         data = b"".join(bytes([(colour[0] + x * shrink) % 256, (colour[1] + y * shrink) % 256, *colour[2:]]) for y in range(side)
                         for x in range(side))
+        box = self.plan.get("outside", {}).get("%d/%d/%d/%d" % (sheet, level, column, row), [0, 0, side, side])
+        if what == 0:
+            data = b"".join(data[i * 4:i * 4 + 4] if box[0] <= i % side < box[2] and box[1] <= i // side < box[3]
+                            else bytes(4) for i in range(side * side))
+        elif "seam" in self.plan:
+            data = b"".join(data[i * 4:i * 4 + 3] + bytes([210 if i % side == self.plan["seam"] else data[i * 4 + 3]])
+                            for i in range(side * side))
         p.width, p.height, p.bytes = side, side, len(data)
         if p.bytes > room:
             return 6

@@ -27,6 +27,7 @@ import json
 import math
 import os
 import sqlite3
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field, replace
@@ -1066,11 +1067,13 @@ class Runner:
 
     # ------------------------------------------------------------------------------------------------ pack (S87)
 
-    def pack(self, job_id: str, *, share_ok: Callable[[Path], bool]) -> dict:
+    def pack(self, job_id: str, *, share_ok: Callable[[Path], bool], log: Callable[[], str] = lambda: "") -> dict:
         """S87 (DP30): packs a finished job's files into a 7z archive in the workspace's packed folder, cut into parts of
         at most 29.9 MB when it is larger, ready to upload: its share file, only while it passes the guard now
         (share_ok), and every file of its own workspace folder (local research material, which the owner shares by
-        hand). It runs in a thread of its own; the card shows its progress, then its parts. {"ok": True}, or
+        hand). `log` gives the job's own log as it may be copied, and it goes in too (S109), so that who gets the
+        archive needs no second file. It runs in a thread of its own; the card shows its progress, then its parts.
+        {"ok": True}, or
         {"ok": False, "error": ...}. ValueError for an unknown id."""
         with self._cv:
             card = self._cards.get(job_id) if isinstance(job_id, str) else None
@@ -1110,7 +1113,7 @@ class Runner:
             card.packing = {"done": 0, "of": total}
             card.packed = None
         events.emit("job.state", id=own(cid), state=own(card.state))
-        threading.Thread(target=self._pack_run, args=(card, entries, total), name="datapiler-pack",
+        threading.Thread(target=self._pack_run, args=(card, entries, total, log), name="datapiler-pack",
                          daemon=True).start()
         return {"ok": True}
 
@@ -1132,7 +1135,7 @@ class Runner:
             raise LookupError("the part changed")
         return data
 
-    def _pack_run(self, card: _Card, entries: list[tuple[str, Path]], total: int) -> None:
+    def _pack_run(self, card: _Card, entries: list[tuple[str, Path]], total: int, log: Callable[[], str]) -> None:
         t0 = time.monotonic()
         last = [0.0]
 
@@ -1144,7 +1147,14 @@ class Runner:
                     card.packing = {"done": done, "of": of}
 
         try:
-            parts = sevenzip.write(entries, self.paths.packed, card.id, progress=progress)
+            with tempfile.TemporaryDirectory(prefix=".pack-", dir=self.paths.workspace) as work:
+                said = log().encode("utf-8")
+                arc = "%s/%s.log" % (card.id, card.id)
+                if said and all(name != arc for name, _ in entries):
+                    src = Path(work) / "job.log"
+                    src.write_bytes(said)
+                    entries, total = entries + [(arc, src)], total + len(said)
+                parts = sevenzip.write(entries, self.paths.packed, card.id, progress=progress)
             sizes = [p.stat().st_size for p in parts]
             packed = {"parts": [{"name": p.name, "size": n} for p, n in zip(parts, sizes)], "files": len(entries),
                       "bytes": total, "size": sum(sizes), "at": time.time()}
@@ -2542,11 +2552,13 @@ class Runner:
         data, n, _ = self._read_level(ctx, i, "make_map_overview", lambda reader: maptiles.overview(
             reader, o["sheet"], o["level"], rows_from=o.get("rows_from", "bottom"),
             variant=o.get("variant", "revealed"), code=o.get("code"), labels=o.get("labels", False),
-            shrink=o.get("shrink", 1)))
+            shrink=o.get("shrink", 1), area=o.get("area", "map")))
         name = self._write_image(ctx, o, data)
-        ctx.log.info("workspace image %s written from the game's own files: %s tiles, %s not read; %s by %s pixels, %s "
-                     "bytes (local, never shared)", own(name), logbook.n(n["tiles"]), logbook.n(n["missing"]),
-                     logbook.n(n["width"]), logbook.n(n["height"]), logbook.n(len(data)))
+        ctx.log.info("workspace image %s written from the game's own files: %s tiles, %s not read; %s by %s pixels, from "
+                     "%s across and %s down in the whole level's %s by %s; %s bytes (local, never shared)", own(name),
+                     logbook.n(n["tiles"]), logbook.n(n["missing"]), logbook.n(n["width"]), logbook.n(n["height"]),
+                     logbook.n(n["left"]), logbook.n(n["top"]), logbook.n(n["of_width"]), logbook.n(n["of_height"]),
+                     logbook.n(len(data)))
         return n["tiles"], n["tiles"] + n["missing"]
 
     def _check_game_tiles(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
@@ -2560,7 +2572,7 @@ class Runner:
             raise link_mod.LinkCancelled("cancelled") from None
         except (OSError, ValueError):                # the exports' own faults: this step does without them
             exports = {}
-        rows, _ = self._read_level(ctx, i, "check_game_tiles", lambda reader: maptiles.check(
+        rows, _, lines = self._read_level(ctx, i, "check_game_tiles", lambda reader: maptiles.check(
             reader, o["sheet"], o["level"], exports))
         ctx.tables[o["as"]] = (list(maptiles.COLUMNS), rows)
         beside = [r for r in rows if r[9] >= 0]
@@ -2568,6 +2580,7 @@ class Runner:
                      "against %s within a tile (hundredths of a colour step, -1: not measured)", i, o["sheet"],
                      o["level"], maptiles.mean(rows, "right"), maptiles.mean(rows, "above"),
                      maptiles.mean(rows, "inside"))
+        ctx.log.info("op %s check_game_tiles: straight lines of pixels a little see-through: %s", i, own(lines))
         ctx.log.info("op %s check_game_tiles: %s tiles compared with an export: %s the same in every pixel, the largest "
                      "difference %s", i, logbook.n(len(beside)),
                      logbook.n(sum(1 for r in beside if r[9] == 0 and r[10] == 0)),

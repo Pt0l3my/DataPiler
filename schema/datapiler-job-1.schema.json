@@ -72,6 +72,9 @@
             "$ref": "#/$defs/op_unused_names"
           },
           {
+            "$ref": "#/$defs/op_check_names"
+          },
+          {
             "$ref": "#/$defs/op_filter"
           },
           {
@@ -1567,6 +1570,71 @@
             "weapon_names",
             "protector_names"
           ]
+        }
+      }
+    },
+    "op_check_names": {
+      "type": "object",
+      "description": "Whether the names with given numbers hold given words (0.2.43, DP38). Each question names a number and 1 to 3 words of the job's own, each one word of letters alone; all must stand in the name as whole words, without case or accents. The table holds numbers only, one row a question: question (its place in the list, from 0), nameId, holds (1 yes, 0 no, -1 the number has no text) and rows (how many rows of the table carry the number). At most 128 questions a job, and a number at most twice, each time with other words. Neither a name nor a word leaves the PC in an answer. rows and key also verify the text set, as for join_names.",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "rows",
+        "key",
+        "text",
+        "questions"
+      ],
+      "properties": {
+        "op": {
+          "const": "check_names"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "rows": {
+          "$ref": "#/$defs/table"
+        },
+        "key": {
+          "$ref": "#/$defs/column"
+        },
+        "text": {
+          "enum": [
+            "character_names",
+            "place_names",
+            "weapon_names",
+            "protector_names"
+          ]
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "words"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "words": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 32
+                }
+              }
+            }
+          }
         }
       }
     },

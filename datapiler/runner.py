@@ -68,7 +68,7 @@ LINK_WAITS = {
 GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "make_map_overview": "tiles", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
-         "join_names": "rows", "unused_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
+         "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps"}
 ACTIVE = ("queued", "waiting", "running")
 
@@ -198,6 +198,7 @@ class _Source:
 
 
 PLACEMENTS = "placements"           # check 6's name for the placements' game table
+NAME_CHECKS = "name_checks"         # and for check_names's answers (S100), measured against the text set's entries
 PAUSED_DIR = "paused"               # S84: workspace/paused/<job>.json, a paused job's context (local, never shared)
 PAUSED_FORMAT = "datapiler-paused/1"
 MAP_STEPS = ("load_maps", "read_placements")   # S84: steps that pause at their next map, their maps kept (S63)
@@ -1961,6 +1962,8 @@ class Runner:
             return self._read_placements(ctx, i, o)
         if op == "join_names":
             return self._join_names(ctx, i, o)
+        if op == "check_names":
+            return self._check_names(ctx, i, o)
         if op == "filter":
             cols, rows = ctx.tables[o["rows"]]
             keep = _predicate(o.get("where"), cols)
@@ -2541,44 +2544,77 @@ class Runner:
         ctx.kept[map_id] = rows
         ctx.progress.add(map_id, rows)
 
-    def _join_names(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+    def _verified_ids(self, ctx: _Ctx, i: int, op: str, text: str, numbers: set[int]) -> set[int]:
+        """The entries of a text set, once its wrappers are verified with the owner's own data: P3's leads (ER01's) are
+        used only when at least half of the rows' name numbers resolve in them. The share that did goes into the share
+        file's provenance."""
         from . import textdb as textdb_mod
-        text = o["text"]
         words = jobs.TEXT_WORDS[text]
         pairs = textdb_mod.TEXT_SETS.get(text) or ()
         if not pairs:
-            raise _Fail("which text entries hold %s is not known, so join_names cannot run" % words)
+            raise _Fail("which text entries hold %s is not known, so %s cannot run" % (words, op))
         lang = self.language()
         if not any(self.textdb.has(c, lang) for c in dict.fromkeys(c for c, _ in pairs)):
             raise _Fail("%s are not imported yet - run Extract's guided row for them first" % words.capitalize())
         ids = self.textdb.ids(text, lang)
-        cols, rows = ctx.tables[o["rows"]]
-        k = [c for c, _ in cols].index(o["key"])
-        # P3: the wrappers are ER01's leads, used only once the owner's own numbers resolve in them.
         wrappers = self.textdb.wrappers(text)
-        numbers = {r[k] for r in rows if isinstance(r[k], int) and not isinstance(r[k], bool) and r[k] >= 0}
         if not numbers:
             raise _Fail("none of the rows joined has a name number (0 or above), so the wrapper leads of %s "
-                        "cannot be verified - join_names stops" % words)
+                        "cannot be verified - %s stops" % (words, op))
         resolved = len(numbers & ids)
         if resolved * 2 < len(numbers):
             raise _Fail("only %s%% of the rows' name numbers (%s of %s) resolve in the wrappers %s of %s: at least "
-                        "half must, so the leads do not hold for this data and join_names stops"
+                        "half must, so the leads do not hold for this data and %s stops"
                         % (resolved * 100 // len(numbers), "{:,}".format(resolved), "{:,}".format(len(numbers)),
-                           jobs._and([str(w) for w in wrappers]), words))
+                           jobs._and([str(w) for w in wrappers]), words, op))
         share = math.floor(resolved * 1000 / len(numbers)) / 1000      # never above what resolved
         record = ctx.names.get(text)
         if record is None or share < record["resolved"]:
             ctx.names[text] = {"wrappers": wrappers, "verified": True, "resolved": share}
-        ctx.log.info("op %s join_names: the wrapper leads %s verified, %s of %s name numbers resolve (%s%%)", i,
+        ctx.log.info("op %s %s: the wrapper leads %s verified, %s of %s name numbers resolve (%s%%)", i, own(op),
                      own(jobs._and([str(w) for w in wrappers])), logbook.n(resolved), logbook.n(len(numbers)),
                      logbook.n(resolved * 100 // len(numbers)))
+        return ids
+
+    def _join_names(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        text = o["text"]
+        cols, rows = ctx.tables[o["rows"]]
+        k = [c for c, _ in cols].index(o["key"])
+        ids = self._verified_ids(ctx, i, "join_names", text, set(_name_numbers(rows, k)))
+        lang = self.language()
         names = self.textdb.names(text, lang)
         layers = self.textdb.layers(text, lang)
         out = [tuple(r) + (r[k] in ids, layers.get(r[k], -1) if r[k] in ids else -1,
                            names.get(r[k]) if r[k] in ids else None) for r in rows]
         ctx.tables[o["as"]] = (list(cols) + list(jobs.JOIN_COLUMNS), out)
         return len(out), len(rows)
+
+    def _check_names(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S100 (DP38): whether the name of each number asked about holds the job's words, as whole words without case or
+        accents. The text compared is the one the game shows (the newest layer's). It makes numbers alone: neither a
+        name nor a word reaches the table, a file or the log."""
+        from . import textdb as textdb_mod
+        text = o["text"]
+        cols, rows = ctx.tables[o["rows"]]
+        carried = _name_numbers(rows, [c for c, _ in cols].index(o["key"]))
+        ids = self._verified_ids(ctx, i, "check_names", text, set(carried))
+        names = self.textdb.names(text, self.language())
+        out = []
+        for j, q in enumerate(o["questions"]):
+            number = q["id"]
+            if number not in ids:
+                holds = -1
+            else:
+                asked = {x for w in q["words"] for x in textdb_mod.words_of(w)}
+                holds = int(asked <= set(textdb_mod.words_of(names[number])))
+            out.append((j, number, holds, carried.get(number, 0)))
+        ctx.tables[o["as"]] = (list(jobs.NAME_CHECK_COLUMNS), out)
+        ctx.sources[i] = _Source(NAME_CHECKS, len(ids), False)
+        said = [sum(1 for r in out if r[2] == v) for v in (1, 0, -1)]
+        ctx.log.info("op %s check_names: of %s questions about %s, %s are answered yes, %s no, and %s ask about a "
+                     "number without a text", i, logbook.n(len(out)), own(text), logbook.n(said[0]), logbook.n(said[1]),
+                     logbook.n(said[2]))
+        return len(out), len(out)
 
     def _count(self, ctx: _Ctx, o: dict) -> tuple[int, int | None]:
         cols, rows = ctx.tables[o["rows"]]
@@ -2696,6 +2732,16 @@ class Runner:
         if src.unique and lin.id_col is not None and lin.id_col in columns:
             return (lin.id_col, of, src.table)
         return (None, of, src.table)
+
+
+def _name_numbers(rows: list[tuple], k: int) -> dict[int, int]:
+    """The name numbers (0 or above) in a table's column k, each with how many rows carry it."""
+    out: dict[int, int] = {}
+    for r in rows:
+        v = r[k]
+        if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+            out[v] = out.get(v, 0) + 1
+    return out
 
 
 def _ran_checked(v: object) -> dict | None:

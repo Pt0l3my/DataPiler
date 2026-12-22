@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, fields, fileio, gamefiles, guard, paths, textures
+from . import VERSION, fields, fileio, gamefiles, guard, paths, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -34,8 +34,8 @@ MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-       "unpack_game_file", "join_names", "unused_names", "filter", "count", "distinct", "write_local", "write_share",
-       "make_map_overview", "probe_exe")
+       "unpack_game_file", "join_names", "unused_names", "check_names", "filter", "count", "distinct", "write_local",
+       "write_share", "make_map_overview", "probe_exe")
 
 ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{2,63}")
 BUILTIN_ID_RX = re.compile(r"extract-[a-z][a-z0-9_]{0,55}")     # Extract's own jobs: extract-<row id>
@@ -59,6 +59,10 @@ MAX_WHERE = 16
 MAX_IN = 1_000
 MAX_PICK = 1_000                         # filter's `ids`: an explicit list of row ids (DP8)
 MAX_LOCAL_TABLES = 16
+MAX_QUESTIONS = 128                      # check_names, over the whole job (DP38)
+MAX_ASKS = 2                             # how often a job asks about one number, each time with other words (DP38)
+MAX_WORDS = 3                            # the words of one question (DP38)
+WORD_LETTERS = (3, 32)                   # the letters of one word (DP38)
 MAX_SHARE_TABLES = 32
 MAX_COLUMNS = 64
 INT32 = (-2 ** 31, 2 ** 31 - 1)
@@ -78,6 +82,8 @@ ARGS: dict[str, dict[str, bool]] = {
     "join_names": {"as": True, "rows": True, "key": True, "text": True},
     "filter": {"as": True, "rows": True, "where": False, "ids": False, "key": False, "slots": False},
     "unused_names": {"as": True, "rows": True, "key": True, "text": True},
+    # S100 (DP38): whether the names with given numbers hold given words; the job's own words, never the names
+    "check_names": {"as": True, "rows": True, "key": True, "text": True, "questions": True},
     "count": {"as": True, "rows": True, "by": False, "where": False},
     "distinct": {"as": True, "rows": True, "by": True},
     "write_local": {"name": True, "tables": True, "columns": False},
@@ -93,7 +99,7 @@ READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
-COMPUTES = ("join_names", "unused_names", "filter", "count", "distinct")
+COMPUTES = ("join_names", "unused_names", "check_names", "filter", "count", "distinct")
 WRITES = ("write_local", "write_share", "make_map_overview")
 
 # What read_placements and join_names make (build plan §4.6).
@@ -105,6 +111,11 @@ MADE_COLUMNS = ("named", "layer", "count")
 JOIN_COLUMNS: tuple[tuple[str, str], ...] = (("named", "bool"), ("layer", "int"), ("name", "text_local"))
 # What unused_names makes (S47): each entry of a text set that no row of a table names, with its layer; `name` local.
 UNUSED_COLUMNS: tuple[tuple[str, str], ...] = (("nameId", "int"), ("layer", "int"), ("name", "text_local"))
+# What check_names makes (S100, DP38): one row per question, in the job's order: its place in the list, the number asked
+# about, HOLDS (1: the name holds every word; 0: it doesn't; -1: the number has no text) and how many rows of the table
+# carry the number. Neither the words nor the name is in it.
+NAME_CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("question", "int"), ("nameId", "int"), ("holds", "int"),
+                                                   ("rows", "int"))
 # filter's `slots: "boss"` (S46): placements whose entity id ends 800 to 899, the slots FromSoftware's maps give
 # their bosses by habit (a lead, WHY§34).
 BOSS_SLOTS = (800, 899)
@@ -324,6 +335,8 @@ class _Checker:
         self.maps: set[str] = set()
         self.families: set[str] = set()
         self.source_param: dict[int, str] = {}      # ops[i] -> the param its fetch_rows reads (DP21)
+        self.questions = 0                           # of every check_names so far (DP38)
+        self.asked: dict[int, list[frozenset[str]]] = {}     # name number -> the words of each question about it
         self.checked: dict[str, set[str]] = {}       # param -> the fields an earlier check_fields names (DP24)
 
     def add(self, where: str, text: str, op: int | None = None) -> None:
@@ -725,6 +738,70 @@ class _Checker:
             self.lineage[as_] = Lineage("narrowed", i, "unused_names", "nameId", ("nameId",), True, False, "", ()) \
                 if ok else None
 
+    def op_check_names(self, place: str, i: int, o: dict) -> None:
+        """Whether the names with given numbers hold given words, the job's own (DP38): the numbers are picked one by
+        one in the job, so the table is narrowed from the start, and measured by check 6 against the set's entries."""
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        r = self.ref(place + ".rows", o["rows"], i) if "rows" in o else None
+        cols = r[1] if r is not None else None
+        ok = r is not None and cols is not None
+        if "key" in o:
+            table = r[0] if r is not None else "its table"
+            if self.column(place + ".key", o["key"], table, cols, i, ("int",),
+                           "the key is a column of whole numbers") is None:
+                ok = False
+        t = o.get("text")
+        if "text" in o and t not in TEXTS:
+            self.add(place + ".text", _named(t, "is not a text set DataPiler has (%s)" % ", ".join(TEXTS),
+                                             "not a text set DataPiler has (%s)" % ", ".join(TEXTS)), i)
+            ok = False
+        if "questions" in o:
+            self.question_list(place + ".questions", o["questions"], i)
+        if as_ is not None:
+            self.tables[as_] = list(NAME_CHECK_COLUMNS) if ok else None
+            self.lineage[as_] = Lineage("narrowed", i, "check_names", "nameId", ("nameId",), True, False, "", ()) \
+                if ok else None
+
+    def question_list(self, place: str, v: object, i: int) -> None:
+        """DP38's bounds. A refusal names the place and never quotes a word."""
+        if not isinstance(v, list) or not v:
+            self.add(place, "must be a list of questions, each {\"id\": a name number, \"words\": [its words]}", i)
+            return
+        self.questions += len(v)
+        if self.questions > MAX_QUESTIONS:
+            self.add(place, "a job asks about names %d times at most" % MAX_QUESTIONS, i)
+            return
+        for j, q in enumerate(v):
+            at = "%s[%d]" % (place, j)
+            if not isinstance(q, dict) or set(q) != {"id", "words"} or _dups(q):
+                self.add(at, "a question is {\"id\": a name number, \"words\": [its words]}, with no other key", i)
+                continue
+            if not _is_int(q["id"], 0, INT32[1]):
+                self.add(at + ".id", "not a name number (a whole number, 0 or above)", i)
+                continue
+            words = q["words"]
+            if not isinstance(words, list) or not 1 <= len(words) <= MAX_WORDS:
+                self.add(at + ".words", "must be a list of 1 to %d words" % MAX_WORDS, i)
+                continue
+            lo, hi = WORD_LETTERS
+            bad = next((k for k, w in enumerate(words) if not isinstance(w, str) or not lo <= len(w) <= hi
+                        or [len(x) >= lo for x in textdb.words_of(w)] != [True] or not w.isalpha()), None)
+            if bad is not None:
+                self.add("%s.words[%d]" % (at, bad), "must be one word of %d to %d letters, with nothing but letters"
+                         % (lo, hi), i)
+                continue
+            folded = frozenset(x for w in words for x in textdb.words_of(w))
+            if len(folded) != len(words):
+                self.add(at + ".words", "a word is given twice", i)
+                continue
+            before = self.asked.setdefault(q["id"], [])
+            if folded in before:
+                self.add(at, "the same question is asked twice", i)
+            elif len(before) >= MAX_ASKS:
+                self.add(at + ".id", "a job asks about one number %d times at most" % MAX_ASKS, i)
+            else:
+                before.append(folded)
+
     def op_filter(self, place: str, i: int, o: dict) -> None:
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
         r = self.ref(place + ".rows", o["rows"], i) if "rows" in o else None
@@ -1050,6 +1127,7 @@ _CHECKS = {
     "unpack_game_file": _Checker.op_unpack_game_file,
     "join_names": _Checker.op_join_names,
     "unused_names": _Checker.op_unused_names,
+    "check_names": _Checker.op_check_names,
     "filter": _Checker.op_filter,
     "count": _Checker.op_count,
     "distinct": _Checker.op_distinct,
@@ -1280,6 +1358,11 @@ def _line(o: dict) -> str:
         return PROBE_READ
     if op == "unused_names":
         return "the entries of %s that no row of %s names by %s - local" % (TEXT_WORDS[o["text"]], o["rows"], o["key"])
+    if op == "check_names":
+        return ("whether the names of %s, among %s, hold the words the job gives: yes, no or no text for each, and how "
+                "many rows of %s carry it - the names stay on this PC"
+                % (_plural(len({q["id"] for q in o["questions"]}), "number", "numbers"), TEXT_WORDS[o["text"]],
+                   o["rows"]))
     if op == "join_names":
         return "join %s with %s - local" % (o["rows"], TEXT_WORDS[o["text"]])
     if op == "filter":
@@ -1486,6 +1569,9 @@ def summary(job: Job) -> str:
                                             _and(_once(TEXT_WORDS[o["text"]] for o in ops))))
         elif op == "unused_names":
             computes.append(_plural(n, "list of unused names", "lists of unused names"))
+        elif op == "check_names":
+            computes.append("the answers to %s about names, yes or no"
+                            % _plural(sum(len(o["questions"]) for o in ops), "question", "questions"))
         elif op == "filter":
             computes.append(_plural(n, "filter", "filters"))
         elif op == "count":
@@ -1596,6 +1682,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":
             tables[o["as"]] = list(UNUSED_COLUMNS)
+        elif op == "check_names":
+            tables[o["as"]] = list(NAME_CHECK_COLUMNS)
         elif op == "filter":
             tables[o["as"]] = list(tables[o["rows"]])
         elif op == "count":

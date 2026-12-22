@@ -85,6 +85,28 @@
       "text": "character_names"
     },
     {
+      "op": "check_names",
+      "as": "answers",
+      "rows": "npc",
+      "key": "nameId",
+      "text": "character_names",
+      "questions": [
+        {
+          "id": 9000001,
+          "words": [
+            "invented"
+          ]
+        },
+        {
+          "id": 9000002,
+          "words": [
+            "Invénted",
+            "Person"
+          ]
+        }
+      ]
+    },
+    {
       "op": "filter",
       "as": "npc_kept",
       "rows": "npc_named",

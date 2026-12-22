@@ -69,6 +69,7 @@ _SCHEMA = (
 )
 _SEP = "\x00"
 _APART_RX = re.compile(r"[\W_]+")
+_LETTERS_RX = re.compile(r"[^\W\d_]+")
 
 
 def normalise(s: str) -> str:
@@ -77,6 +78,13 @@ def normalise(s: str) -> str:
     spaces at either end. "White Mask Varré" and `white_mask_varre` both become "white mask varre"."""
     t = "".join(c for c in unicodedata.normalize("NFKD", s.casefold()) if not unicodedata.combining(c))
     return _APART_RX.sub(" ", t.casefold()).strip()
+
+
+def words_of(s: str) -> list[str]:
+    """A string's words as check_names compares them (DP38): its runs of letters, without accents or case, split at
+    anything that is no letter (a space, a sign, a digit)."""
+    t = "".join(c for c in unicodedata.normalize("NFKD", s.casefold()) if not unicodedata.combining(c))
+    return _LETTERS_RX.findall(t.casefold())
 
 
 @dataclass(frozen=True)

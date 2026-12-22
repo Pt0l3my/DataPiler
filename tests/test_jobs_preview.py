@@ -42,6 +42,8 @@ class PreviewTest(unittest.TestCase):
                       "folder, never copied) and BND4 binders split - never an archive decrypted"],
             "computes": ["join npc with the character names - local",
                          "the entries of the character names that no row of npc names by nameId - local",
+                         "whether the names of 2 numbers, among the character names, hold the words the job gives: "
+                         "yes, no or no text for each, and how many rows of npc carry it - the names stay on this PC",
                          "keeps the rows of npc_named where teamType >= 6 and teamType <= 30 and npcType in 3 values "
                          "and named is not false",
                          "counts the rows of npc_kept per teamType and named, where nameId > -1",
@@ -126,7 +128,8 @@ class SummaryTest(unittest.TestCase):
                          "Loads 2 maps in Smithbox and reads their placed characters, rows of NpcParam and TalkParam, "
                          "the field types of NpcParam, the names and sizes of the exported map tiles, measurements of "
                          "the map tiles of sheet 0, level 4 and 1 game file: 99_invented.testbnd.dcx. Computes 1 join "
-                         "with the character names, 1 list of unused names, 1 filter, 2 counts and 1 distinct list. "
+                         "with the character names, 1 list of unused names, the answers to 2 questions about names, yes "
+                         "or no, 1 filter, 2 counts and 1 distinct list. "
                          "Writes the share file every-op-counts.json, 1 local folder, 1 local file and 1 local image.")
 
     def test_maps_loaded_and_read(self):

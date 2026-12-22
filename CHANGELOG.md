@@ -13,6 +13,18 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.43 - 2026-12-22
+
+- New: a job step, **`check_names`**, that asks whether the names with given numbers hold given words (DP38; EldenNet's
+  K340; S100). EldenNet uses it to tie its own character profiles to the game's numbers. The words come from the job's
+  own file. The answer is yes, no or no text for each question, with how many rows carry the number; the name itself
+  never leaves this PC, and is not shown for a no either.
+- Its bounds, checked before a job can start: 1 to 3 words a question, each one word of 3 to 32 letters; all of them
+  must stand in the name as whole words, whatever their case or accents; at most 128 questions a job, and a number at
+  most twice, each time with other words. A refusal names the place in the file and never quotes a word.
+- Like `join_names`, it first checks the text set against your own data, and stops if fewer than half of the rows find
+  a name. The guard's six checks stand as they are, and check 6 measures the answers against the set's entries.
+
 ## 0.2.42 - 2026-11-28
 
 - New: `check_fields` and `fetch_rows` read the game's key-assignment tables, where the game keeps the keys, pad

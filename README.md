@@ -269,6 +269,9 @@ above the job's, no times. Each archive is read back whole before it is offered,
 it. **Open packed folder** opens the folder (Windows). The workspace's files are game files and research material:
 share them only for the research they were made for, never publicly.
 
+**Download as 7z**, beside it, does the same, and your browser saves the archive to its downloads as well. With several
+parts, the browser may ask once whether this page may download more than one file.
+
 ## The game's text, read from the game itself
 
 Extract's **Game text** row reads all the names and texts from your game's own files, through EldenNet's reader (DP39).

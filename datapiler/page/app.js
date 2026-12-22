@@ -26,6 +26,14 @@ function api(path, body) {
     return j;
   }));
 }
+// A file the page hands to the browser's downloads: its bytes are already here, so nothing is asked of any address.
+function download(name, bytes) {
+  const at = URL.createObjectURL(new Blob([bytes], { type: "application/x-7z-compressed" }));
+  const a = el("a");
+  a.href = at; a.download = name; a.hidden = true;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(at), 60000);
+}
 function note(text, ok) {
   const d = document.createElement("div");
   d.className = "msg" + (ok ? " ok" : "");
@@ -607,6 +615,24 @@ function setFolded(key, on) {
 // S87 (DP30): a finished job's files, packed into 7z to upload: its share file and its workspace folder, in parts of
 // at most 29.9 MB when larger. The button sits on the title row, so a folded card has it too.
 const PACKED_SEEN = {};
+// S106 (DP30): Download as 7z packs the same way, then fetches each part and hands it to the browser's downloads.
+const DOWNLOADS = {};      // a job's id: the time of the pack it had before the press
+function askPack(id) {
+  return api("/api/jobs/act", { id: id, what: "pack", confirm_maps: null }).then((r) => {
+    if (!r.ok) throw new Error(r.error || "Not packed.");
+  });
+}
+function downloadParts(j) {
+  const parts = j.packed.parts;
+  let all = Promise.resolve();
+  parts.forEach((p, i) => {
+    all = all.then(() => fetch("/api/jobs/packed?job=" + encodeURIComponent(j.id) + "&part=" + i, { headers: { "X-DataPiler-Token": TOKEN } }))
+      .then((r) => (r.ok ? r.arrayBuffer() : r.json().then((x) => { throw new Error(x.error || r.statusText); })))
+      .then((bytes) => download(p.name, bytes));
+  });
+  return all.then(() => note("Downloaded " + (parts.length === 1 ? parts[0].name : parts.length + " parts of " + j.id + ".7z") + " (" + fmtSize(j.packed.size) +
+    "). " + (parts.length === 1 ? "A copy is" : "Keep them in one folder and open the first. Copies are") + " in the workspace's packed folder.", true));
+}
 function packBits(j, head) {
   const has = j.result && (j.result.share || (j.result.local && j.result.local.length));
   if (j.state !== "done" || !has) return;
@@ -615,13 +641,16 @@ function packBits(j, head) {
   b.title = "Pack this job's share file and its workspace folder into a 7z archive in the workspace's packed folder, " +
     "in parts of up to 29.9 MB when it is larger, ready to upload. The workspace files are research material: share them only for this project's research.";
   if (pk) b.disabled = true;
-  b.addEventListener("click", () => {
-    api("/api/jobs/act", { id: j.id, what: "pack", confirm_maps: null }).then((r) => {
-      if (!r.ok) note(r.error || "Not packed.");
-      poll();
-    }).catch((e) => note(e.message));
+  b.addEventListener("click", () => askPack(j.id).catch((e) => note(e.message)).finally(poll));
+  const d = el("button", "sm", "Download as 7z");
+  d.title = "Pack this job's files as Pack 7z does, into the workspace's packed folder, and download the archive in your browser too. " +
+    "With more than one part, the browser may ask once whether this page may download several files.";
+  d.disabled = !!pk;
+  d.addEventListener("click", () => {
+    DOWNLOADS[j.id] = j.packed ? j.packed.at : 0;
+    askPack(j.id).catch((e) => { delete DOWNLOADS[j.id]; note(e.message); }).finally(poll);
   });
-  add(head, b);
+  add(head, b, d);
   const done = j.packed;
   if (!done || pk) return;
   if (done.error) {
@@ -637,6 +666,13 @@ function packBits(j, head) {
     ob.title = "Open the workspace's packed folder (Windows)";
     ob.addEventListener("click", () => api("/api/open", { area: "packed" }).then((r) => { if (!r.ok) note(r.error || "Not opened."); }).catch((e) => note(e.message)));
     add(head, ob);
+  }
+  if (DOWNLOADS[j.id] !== undefined && DOWNLOADS[j.id] !== done.at) {
+    delete DOWNLOADS[j.id];
+    if (!done.error) {
+      PACKED_SEEN[j.id] = done.at;           // the download's own message says where the copy is
+      downloadParts(j).catch((e) => note("Not downloaded: " + e.message));
+    }
   }
   if (PACKED_SEEN[j.id] !== done.at) {
     if (PACKED_SEEN[j.id] !== undefined || Date.now() / 1000 - done.at < 30) {
@@ -1066,9 +1102,7 @@ function saveLogs() {
   b.disabled = true; b.textContent = "Packing…";
   api("/api/log/save", {}).then((r) => {
     if (!r.ok) { note(r.error || "Not saved."); return; }
-    const a = el("a");
-    a.href = "data:application/x-7z-compressed;base64," + r.data; a.download = r.name; a.hidden = true;
-    document.body.appendChild(a); a.click(); a.remove();
+    download(r.name, Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)));
     const lo = r.left_out || {}, n = (lo["3"] || 0) + (lo["4"] || 0);
     note("Saved " + r.name + " (" + fmtSize(r.size) + ") to your browser's downloads: " + r.lines.toLocaleString("en-GB") + " lines of " +
       (r.files - 1) + (r.files === 2 ? " log" : " logs") + (n ? ", " + n + " left out as holding a name from the game, a path, an address or a name of yours" : "") +

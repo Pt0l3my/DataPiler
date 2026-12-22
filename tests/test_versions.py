@@ -539,11 +539,16 @@ class PageTest(unittest.TestCase):
         self.assertIn("dropTarget(H.box);", js)
 
     def test_s87_the_pack_button_sits_on_the_title_row_of_a_finished_job(self):
-        pack = self.js[self.js.index("function packBits("):self.js.index("// S54: where the job is")]
+        pack = self.js[self.js.index("function askPack("):self.js.index("// S54: where the job is")]
         self.assertIn('if (j.state !== "done" || !has) return;', pack)
         self.assertIn('what: "pack"', pack)
         self.assertIn('{ area: "packed" }', pack)
         self.assertIn("29.9 MB", pack)
+        # S106: the second button packs the same way and downloads what that pack made, never an earlier one
+        self.assertIn('"Download as 7z"', pack)
+        self.assertIn("DOWNLOADS[j.id] = j.packed ? j.packed.at : 0;", pack)
+        self.assertIn("DOWNLOADS[j.id] !== undefined && DOWNLOADS[j.id] !== done.at", pack)
+        self.assertIn('fetch("/api/jobs/packed?job=" + encodeURIComponent(j.id)', pack)
         card = self.js[self.js.index("function jobCard("):self.js.index("function paintJobs(")]
         self.assertLess(card.index("packBits(j, head);"), card.index("add(c, head);"))
 

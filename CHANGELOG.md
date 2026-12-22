@@ -13,6 +13,12 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.49 - 2026-12-22
+
+- New: a finished job's card has **Download as 7z** (S106). It packs the job as **Pack 7z** does, into the workspace's
+  `packed` folder, and your browser downloads the archive too. A large job comes in parts of up to 29.9 MB, and the
+  browser may ask once whether this page may download several files.
+
 ## 0.2.48 - 2026-12-22
 
 - New: the Update pop-up has a second box, **Drop an EldenNet devkit update here** (DP41, S105). It takes

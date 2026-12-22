@@ -584,6 +584,10 @@ sharing it stays the owner's own act.
 - Later (2026-11-15), the owner: "for jobs that have been done within the session, don't auto fold those, so user can
   see results without having to unfold." Built in 0.2.37 (S92): a job that finished since DataPiler started stays
   unfolded; one finished before folds, and the owner's own fold or unfold still wins.
+- Later (2026-12-22), the owner: "can you add a new button to each jobs: download as 7z (this will pack as 7z, add it to
+  packed directory, but also download the file in browser)." Built in 0.2.49 (S106): **Download as 7z** beside **Pack
+  7z**. It packs in the same way, with the same check of the share file, and the browser saves the archive too, part by
+  part when there are several.
 
 ## DP31
 

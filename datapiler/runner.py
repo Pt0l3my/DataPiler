@@ -1113,6 +1113,24 @@ class Runner:
                          daemon=True).start()
         return {"ok": True}
 
+    def packed_part(self, job_id: str, part: int) -> bytes:
+        """S106 (DP30): one part of a job's last pack, for the page to download. The parts are the ones the pack made,
+        by their place in it: no name comes from outside. LookupError when the job has no such part, or when the file
+        in the packed folder is no longer the one that was made."""
+        with self._cv:
+            card = self._cards.get(job_id)
+            made = (card.packed or {}).get("parts", []) if card is not None and card.packing is None else []
+            if not 0 <= part < len(made):
+                raise LookupError("no such part")
+            name, size = made[part]["name"], made[part]["size"]
+        try:
+            data = fileio.read_limited(self.paths.packed / name, size)
+        except (OSError, fileio.TooLarge):
+            data = b""
+        if len(data) != size:
+            raise LookupError("the part changed")
+        return data
+
     def _pack_run(self, card: _Card, entries: list[tuple[str, Path]], total: int) -> None:
         t0 = time.monotonic()
         last = [0.0]

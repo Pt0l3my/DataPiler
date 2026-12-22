@@ -109,6 +109,11 @@ class FakeRunner:
     def cancel_extract(self):
         self.cancelled = True
 
+    def packed_part(self, job, part):
+        if (job, part) != (JOB_ID, 0):
+            raise LookupError
+        return b"7z part 0"
+
     def cards(self):
         return [dict(CARD)]
 
@@ -562,6 +567,13 @@ class ApiTest(ApiBase):
         self.guard.fail.clear()
         with self.assertRaises(Bad):
             self.api.post("/api/jobs/act", {"id": "nobody", "what": "pack"})
+
+    def test_s106_a_part_of_the_pack_as_bytes(self):
+        self.assertEqual(self.api.get("/api/jobs/packed", {"job": JOB_ID, "part": "0"}), (200, b"7z part 0"))
+        for q in ({"job": JOB_ID, "part": "1"}, {"job": "../x", "part": "0"}, {"job": JOB_ID, "part": "-1"},
+                  {"job": JOB_ID, "part": "x"}, {"job": JOB_ID}, {}):
+            with self.assertRaises(Bad):
+                self.api.get("/api/jobs/packed", q)
 
     def test_s87_open_the_packed_folder(self):
         _, r, _ = self.post("/api/open", {"area": "packed"})

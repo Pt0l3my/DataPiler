@@ -246,7 +246,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, self.app.page, "text/html; charset=utf-8")
             if path.startswith("/api/") and self.app.api is not None:
                 code, body = self.app.api.get(path, query)
-                return self.send(code, body)
+                # Bytes are a file for the page to download (S106)
+                return self.send(code, body, *(["application/octet-stream"] if isinstance(body, bytes) else []))
         except Exception as e:
             return self._error(e)
         return self.send(404, {"error": "not found"})

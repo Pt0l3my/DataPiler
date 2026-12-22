@@ -39,7 +39,8 @@ class PageTest(unittest.TestCase):
         self.assertNotRegex(self.page, r"(?i)https?://")
         self.assertNotRegex(self.page, r"(?i)<link\b")
         self.assertNotRegex(self.page, r"(?i)<img\b")
-        self.assertNotRegex(self.page, r"(?i)@import|url\(")
+        # CSS's url(), and not the page's own createObjectURL(), which names bytes the page already holds (S106)
+        self.assertNotRegex(self.page, r"(?i)@import|(?<![a-z])url\(")
 
     def test_no_inline_event_attribute_or_style_attribute(self):
         for tag, attrs in self.parser.tags:
@@ -90,7 +91,11 @@ class Page02Test(unittest.TestCase):
                 self.assertNotIn("</style", text.lower())
                 self.assertNotRegex(text, r"(?i)https?://")
                 self.assertNotRegex(text, r"\beval\s*\(|new Function|document\.write|setAttribute\(\s*[\"'](on|style)")
-                self.assertNotRegex(text, r"(?i)url\(|@import")
+                self.assertNotRegex(text, r"(?i)(?<![a-z])url\(|@import")
+        # S106: the page makes an address of its own bytes in one place, for a download, and gives it back
+        self.assertEqual([t.count("createObjectURL(") for t in self.files.values()].count(1), 1)
+        self.assertEqual(sum(t.count("createObjectURL(") for t in self.files.values()), 1)
+        self.assertEqual(sum(t.count("revokeObjectURL(") for t in self.files.values()), 1)
         js = self.files["folders.js"]
         self.assertNotIn("innerHTML", js)
         self.assertNotIn("insertAdjacentHTML", js)

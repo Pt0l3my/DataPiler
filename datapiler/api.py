@@ -216,6 +216,8 @@ class Api:
             return 200, self.catalogue.public()
         if path == "/api/outputs":
             return 200, self.outputs()
+        if path == "/api/jobs/packed":
+            return 200, self.packed_part(query.get("job", ""), query.get("part", ""))
         if path == "/api/share":
             return 200, self.share(query.get("name", ""))
         if path == "/api/log":
@@ -763,6 +765,16 @@ class Api:
             return self.runner.act(jid, what, confirm_maps=confirm)
         except ValueError:
             raise Bad("no such job, or not something a job can do") from None
+
+    def packed_part(self, job: str, part: str) -> bytes:
+        """GET /api/jobs/packed?job=&part=: one part of a job's 7z archive as it lies in the packed folder, for the
+        page to download (S106, DP30)."""
+        if re.fullmatch(r"[0-9]{1,5}", part) is None:
+            raise Bad("part must be a number")
+        try:
+            return self.runner.packed_part(job, int(part))
+        except LookupError:
+            raise Bad("the job's 7z file is not in the packed folder as it was made: press Pack 7z again") from None
 
     def order(self, body: dict) -> dict:
         """POST /api/jobs/order {"ids": [...]}: the job cards' order, first on top (S74, DP26)."""

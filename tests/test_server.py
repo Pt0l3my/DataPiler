@@ -25,6 +25,8 @@ class EchoApi:
             raise OSError(13, "a secret path")
         if path == "/api/bad":
             raise server.Bad("refused in DataPiler's words", field="port")
+        if path == "/api/file":
+            return 200, bytes(range(256))
         return 404, {"error": "not found"}
 
     def post(self, path, body):
@@ -104,6 +106,15 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(again.port, port)
         finally:
             again.server_close()
+
+    def test_bytes_go_out_as_a_file_under_the_same_guard(self):
+        """S106: a part of a job's 7z archive, for the page to download."""
+        r, raw = self.req("GET", "/api/file")
+        self.assertEqual((r.status, raw), (200, bytes(range(256))))
+        self.assertEqual(r.getheader("Content-Type"), "application/octet-stream")
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(self.req("GET", "/api/file", token=None)[0].status, 403)
+        self.assertEqual(self.req("GET", "/api/state")[0].getheader("Content-Type"), "application/json")
 
     def test_wrong_host(self):
         r, _ = self.req("GET", "/api/state", host="example.invalid:%d" % self.port)

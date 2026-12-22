@@ -587,6 +587,36 @@ class PackTest(RunnerBase):
         self.assertEqual([x["name"] for x in again["parts"]], [x["name"] for x in first["parts"]])
         self.assertFalse(stale.exists())
 
+    def test_s106_the_page_gets_each_part_as_it_was_made(self):
+        self.done_job()
+        with self.assertRaises(LookupError):
+            self.r.packed_part(self.JID, 0)                                 # not packed yet
+        real = sevenzip.write
+        with mock.patch.object(sevenzip, "MIN_PART", 64), mock.patch.object(
+                sevenzip, "write", lambda *a, **k: real(*a, part_size=200, **k)):
+            self.r.pack(self.JID, share_ok=lambda f: True)
+            parts = self.packed()["parts"]
+        self.assertGreater(len(parts), 1)
+        for i, x in enumerate(parts):
+            self.assertEqual(self.r.packed_part(self.JID, i), (self.p.packed / x["name"]).read_bytes())
+        for job, part in ((self.JID, len(parts)), (self.JID, -1), ("no-such-job", 0)):
+            with self.assertRaises(LookupError):
+                self.r.packed_part(job, part)
+        with self.r._cv:
+            self.r._cards[self.JID].packing = {"done": 0, "of": 1}
+        with self.assertRaises(LookupError):                                # another pack is under way
+            self.r.packed_part(self.JID, 0)
+        with self.r._cv:
+            self.r._cards[self.JID].packing = None
+        f = self.p.packed / parts[0]["name"]
+        for data in (b"short", f.read_bytes() + b"more"):
+            f.write_bytes(data)
+            with self.assertRaises(LookupError):
+                self.r.packed_part(self.JID, 0)
+        f.unlink()
+        with self.assertRaises(LookupError):
+            self.r.packed_part(self.JID, 0)
+
     def test_s87_the_log_names_no_file(self):
         self.done_job()
         _, seq = logbook.lines_after(0, limit=0)

@@ -22,7 +22,7 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Iterator, Mapping, Sequence
 
 from . import devkit, fileio
 from .devkit import CREATE_NO_WINDOW, SUMS, SUMS_MAX, DevkitError, Stopped
@@ -55,6 +55,7 @@ _NONE = 0xFFFFFFFF
 FRAME_MAX = 1024 * 1024
 BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over; the game's English text is a few MB
 OK, NOT_FOUND = 0, 1
+ABI = 2                                  # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
 
 # The library's answers (eldennet_devkit.h), in DataPiler's words
 WORDS: dict[int, str] = {
@@ -174,8 +175,15 @@ class _Wrong(Exception):
 
 def read(library: Library, executable: Path, language: str, *, cancel: threading.Event, timeout: float = TIMEOUT,
          launch: Callable[[], Sequence[str]] = command, progress: Callable[[int], None] = lambda done: None) -> Reading:
-    """The newest layer of both text binders, whole. progress(binders read). Raises DevkitError with the reason,
-    Stopped when cancelled or out of time, OSError when the helper cannot start."""
+    """The newest layer of both text binders, whole. progress(binders read). Raises as `session` does."""
+    return session(library, executable, {"language": language}, lambda stream: _frames(stream, progress),
+                   cancel=cancel, timeout=timeout, launch=launch)
+
+
+def session(library: Library, executable: Path, ask: Mapping[str, object], frames: Callable, *,
+            cancel: threading.Event, timeout: float, launch: Callable[[], Sequence[str]] = command):
+    """Start the helper, tell it what to read, and hand its output to `frames`, whose answer this returns. Raises
+    DevkitError with the reason, Stopped when cancelled or out of time, OSError when the helper cannot start."""
     kw: dict = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
     proc = subprocess.Popen([str(a) for a in launch()], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, cwd=str(HELPER.parent), shell=False, close_fds=True, **kw)
@@ -194,14 +202,16 @@ def read(library: Library, executable: Path, language: str, *, cancel: threading
     watcher = threading.Thread(target=watch, daemon=True, name="datapiler-devkit-text")
     watcher.start()
     try:
-        ask = {"library": str(library.path), "executable": str(executable), "language": language}
+        whole = dict(ask, library=str(library.path), executable=str(executable))
         try:
-            proc.stdin.write(json.dumps(ask).encode("ascii") + b"\n")
+            proc.stdin.write(json.dumps(whole).encode("ascii") + b"\n")
             proc.stdin.close()
         except OSError:
             pass                         # it ended already: the frames below say so
         try:
-            reading = _frames(proc.stdout, progress)
+            reading = frames(proc.stdout)
+        except DevkitError as e:
+            reading = e
         except (_Wrong, struct.error, KeyError, TypeError, ValueError, IndexError):
             reading = DevkitError("EldenNet's reader answered in a form DataPiler does not know")
     finally:
@@ -227,71 +237,91 @@ def _exactly(stream, n: int) -> bytes | None:
     return data if len(data) == n else None
 
 
-def _frames(stream, progress: Callable[[int], None]) -> "Reading | DevkitError":
-    ended = DevkitError("EldenNet's reader stopped before it was done; DataPiler goes on without it")
-    reading: Reading | None = None
-    now: Binder | None = None
-    loaded = False                       # the library is
+def steps(stream, kinds: Sequence[bytes]) -> Iterator[tuple[bytes, "bytes | dict"]]:
+    """The helper's frames one by one, as (kind, data), the first two seen to here: the library's interface and the open
+    game. `J`'s data is the step; `kinds` are the others a reading knows. Ends after "done", with DevkitError raised for
+    a refusal of the reader's and _Wrong for what the helper never sends."""
+    loaded = opened = False
     total = 0
     while True:
         head = _exactly(stream, _HEAD.size)
-        if head is None:
-            return ended
-        kind, size = _HEAD.unpack(head)
-        total += size
-        if size > FRAME_MAX or total > BYTES_MAX:
-            raise _Wrong
-        data = _exactly(stream, size)
+        data = None
+        if head is not None:
+            kind, size = _HEAD.unpack(head)
+            total += size
+            if size > FRAME_MAX or total > BYTES_MAX:
+                raise _Wrong
+            data = _exactly(stream, size)
         if data is None:
-            return ended
+            raise DevkitError("EldenNet's reader stopped before it was done; DataPiler goes on without it")
+        if kind != b"J":
+            if not opened or kind not in kinds:
+                raise _Wrong
+            yield kind, data
+            continue
+        step = json.loads(data.decode("ascii"))
+        name = step["step"]
+        if name == "library":
+            loaded = True
+            if step["abi"] != ABI:
+                raise DevkitError("this EldenNet reader and this DataPiler do not fit together: take the newest of both")
+        elif name == "open":
+            if step["answer"] != OK:
+                raise DevkitError(words(int(step["answer"])))
+            # Without the game's Oodle a file that is packed answers so by itself.
+            opened = True
+            yield b"J", step
+        elif name == "fault":
+            if not loaded and step["what"] == "OSError":
+                raise DevkitError(NOT_LOADED)
+            raise DevkitError("EldenNet's reader could not be used (%s)" % _class(step["what"]))
+        elif not opened:
+            raise _Wrong
+        elif name == "done":
+            return
+        else:
+            yield b"J", step
+
+
+def _frames(stream, progress: Callable[[int], None]) -> Reading:
+    reading: Reading | None = None
+    now: Binder | None = None
+    for kind, data in steps(stream, (b"T",)):
         if kind == b"T":
             if now is None:
                 raise _Wrong
             _texts(data, now)
             continue
-        if kind != b"J":
-            raise _Wrong
-        step = json.loads(data.decode("ascii"))
-        name = step["step"]
-        if name == "library":
-            loaded = True
-            if step["abi"] != 1:
-                return DevkitError("this EldenNet reader and this DataPiler do not fit together: take the newest of both")
-        elif name == "open":
-            if step["answer"] != OK:
-                return DevkitError(words(int(step["answer"])))
-            # Without the game's Oodle a text file that is packed answers so by itself.
-            version = step["version"]
-            reading = Reading(tuple(int(x) for x in version) if version else None, int(step["archives"]),
-                              int(step["usable"]), [])
+        name = data["step"]
+        if name == "open":
+            reading = Reading(version_of(data), int(data["archives"]), int(data["usable"]), [])
         elif name == "begin":
-            if reading is None:
-                raise _Wrong
-            now = Binder(int(step["binder"]), int(step["layer"]))
+            now = Binder(int(data["binder"]), int(data["layer"]))
             now.container                # a binder and a layer there is a name for
         elif name == "end":
-            if reading is None or now is None or (now.binder, now.layer) != (step["binder"], step["layer"]):
+            if now is None or (now.binder, now.layer) != (data["binder"], data["layer"]):
                 raise _Wrong
-            answer = int(step["answer"])
+            answer = int(data["answer"])
             if answer == OK:
-                if sum(len(t) for t in now.tables.values()) != step["numbers"]:
+                if sum(len(t) for t in now.tables.values()) != data["numbers"]:
                     raise _Wrong
-                now.refused = int(step["refused"])
+                now.refused = int(data["refused"])
                 reading.binders.append(now)
                 progress(len(reading.binders))
             elif answer != NOT_FOUND:
-                return DevkitError(words(answer))
+                raise DevkitError(words(answer))
             now = None
-        elif name == "done":
-            if reading is None or now is not None:
-                raise _Wrong
-            return reading if reading.binders else DevkitError(words(NOT_FOUND))
-        elif name == "fault":
-            if not loaded and step["what"] == "OSError":
-                return DevkitError(NOT_LOADED)
-            return DevkitError("EldenNet's reader could not be used (%s)" % _class(step["what"]))
         else:
             raise _Wrong
+    if now is not None:
+        raise _Wrong
+    if not reading.binders:
+        raise DevkitError(words(NOT_FOUND))
+    return reading
+
+
+def version_of(step: Mapping[str, object]) -> tuple[int, ...] | None:
+    return tuple(int(x) for x in step["version"]) if step["version"] else None
 
 
 def _class(name: object) -> str:

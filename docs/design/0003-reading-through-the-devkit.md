@@ -1,7 +1,7 @@
 # 0003: reading the game through EldenNet's devkit
 
-*Draft of 2026-12-22, read by Engine that day. Slice 1 is built (0.2.44, S101). It carries out DP35 (a) as amended there,
-under EldenNet's O73 to O75 and O79.
+*Draft of 2026-12-22, read by Engine that day. Slices 1 and 2 are built (0.2.44 and 0.2.45, S101, S102). It
+carries out DP35 (a) as amended there, under EldenNet's O73 to O75 and O79.
 Roadmap: EldenNet S7.11.e, then f, g and i.*
 
 ## 1. What it is for
@@ -52,7 +52,7 @@ The calls, all plain C, each answering a fault's number and never throwing:
 | `en_dk_abi` | the interface's version; DataPiler refuses one it doesn't know |
 | `en_dk_open(exe)`, `en_dk_close` | the install: its version, how many archives opened, whether Oodle was found |
 | `en_dk_text(language, take)` | each text of the last layer's binders: table, number, text |
-| `en_dk_places(map, take)` | each part of one map: type, model's number, entity, position, turn |
+| `en_dk_places(map, types, take)` | each part of the types asked for of one map: type, model's number, entity, character row, talk number, position, turn |
 | `en_dk_masks(take)`, `en_dk_tile(sheet, level, column, row, pieces, take)` | the masks' entries; one tile's pixels |
 
 DataPiler finds the package as it finds the devkit's tool today (`devkit_dir`, S98): both files have to match their
@@ -60,18 +60,19 @@ lines in `SHA256SUMS` before anything is loaded.
 
 ## 3. The local index
 
-- One SQLite file for each game version, in the workspace: `workspace/index/<version>/`. Text goes where it is today,
-  into the text database, by the import that Smithbox's exports use, so every job step on names works unchanged.
-- A button and a job step, `build_index`, with progress and Cancel. It may run beside the game, since the devkit only
-  reads files. After a game update the old index stays until the new one is whole.
-- Queries are a closed set of steps, as every job's are: `index_places` first (which maps hold a model, an entity or a
-  character's row). No SQL in a job.
+- One SQLite file in the workspace, `workspace/index/places.sqlite`, made anew when the game's files change. Text goes
+  where it is today, into the text database, by the import that Smithbox's exports use, so every job step on names works
+  unchanged.
+- An Extract row, Characters on maps, with progress and Cancel. It may run beside the game, since the devkit only reads
+  files. After a game update the old index stays until the new one is whole. (A step `build_index` was planned; a job's
+  `index_places` makes the index itself when it has to.)
+- Queries are a closed set of steps, as every job's are: `index_places` first, narrowed by `filter`. No SQL in a job.
 - A table that comes from the index has the same lineage and guard as one from the server link. Names and other text
   stay local, as now.
 
-**A gap to close first.** The devkit's placement reader gives a part's entity number, but not its character row or its
-talk number, which most of our questions need. Where they stand in the file is a lead until it is checked: the same maps
-read through Smithbox's link have to give the same numbers (O48).
+**What is still a lead.** The devkit's placement reader now gives a character's row and its talk number too. Where they
+stand in the file is a lead until it is checked: job en-0050 has to give the same numbers as Smithbox's link did for the
+699 named rows (O48).
 
 ## 4. Recordings, the replay harness and the comparison
 

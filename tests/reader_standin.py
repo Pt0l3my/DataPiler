@@ -1,12 +1,14 @@
 """A stand-in for EldenNet's reader in DataPiler's tests (S101). It runs DataPiler's own helper, devkit_helper.py, with
-an invented library in place of `eldennet-devkit.dll`: the five calls of eldennet_devkit.h, answered from a plan. So the
+an invented library in place of `eldennet-devkit.dll`: the calls of eldennet_devkit.h, answered from a plan. So the
 helper, its callback and its frames are the ones that run on the owner's PC. Run as `python -I reader_standin.py
 <helper> <plan>`. Every text it holds is invented.
 
 The plan: {"abi", "open", "oodle": numbers; "tables": {"<binder>/<layer>": {"<table>": {"<number>": text or null}}};
 "answers": {"<binder>/<layer>": number}; "refused": {"<binder>/<layer>": number}; "die_at": a number at which the
 process ends; "sleep": seconds before the first text; "raw": bytes, in hexadecimal, sent in place of everything}.
-A binder and layer that is not in "tables" is not there."""
+A binder and layer that is not in "tables" is not there.
+"maps": {"<map's number>": {"answer", "odd": numbers; "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with
+null for a row and a talk that the part doesn't have; a map that is not in it is not there."""
 
 import ctypes
 import importlib.util
@@ -21,7 +23,7 @@ class Library:
         self.plan = plan
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 1)
+        return self.plan.get("abi", 2)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -60,6 +62,26 @@ class Library:
                 c.texts += text is not None
         return self.plan.get("answers", {}).get(key, 0)
 
+    def en_dk_places(self, game, number, types, take, context, count):
+        assert game.value == 1
+        time.sleep(self.plan.get("sleep", 0))
+        there = self.plan.get("maps", {}).get(str(number))
+        if there is None:
+            return 1
+        c = count._obj
+        c.version, c.parts, c.odd = 73, len(there["places"]) + 5, there.get("odd", 0)
+        for type_, model, entity, row, talk, *at in there["places"]:
+            if not types >> type_ & 1:
+                continue
+            place = self.place()
+            place.type, place.model, place.entity, place.character = type_, model, entity, row is not None
+            place.row, place.talk = row or 0, talk or 0
+            place.position[:] = at
+            if take(None, ctypes.addressof(place)):
+                return 10
+            c.given += 1
+        return there.get("answer", 0)
+
 
 def main() -> int:
     with open(sys.argv[2], encoding="utf-8") as f:
@@ -72,6 +94,7 @@ def main() -> int:
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     helper._load = lambda path: Library(plan)
+    Library.place = helper._Place
     return helper.main()
 
 

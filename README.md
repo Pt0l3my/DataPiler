@@ -283,6 +283,16 @@ row again.
 same as before. The reader opens the game's files to read them and never the running game, changes nothing, and saves no
 key. It runs in a process of its own, so if it fails, the row says why and DataPiler goes on.
 
+## Every character on every map, read from the game itself
+
+Extract's **Characters on maps** row reads which characters stand on each of the game's maps, and where, through the same
+reader and with the same settings (DP39). Smithbox isn't needed, and no map has to be loaded. The first reading takes a
+minute or two, since DataPiler asks for every number a map can have. The list is kept in `workspace\index`, and is made
+anew when the game's files or the reader change. Jobs use it through the step `index_places`.
+
+It holds numbers alone: the map, the character's row, its dialogue, its model and its place. The full list stays in the
+workspace, and `share\extract-map_characters.json` holds counts.
+
 ## EldenNet's derivation round R0 (EldenNet's devkit, with the game closed)
 
 EldenNet needs a few facts about your build of the game before it can run in it: where certain parts of the game's
@@ -315,7 +325,8 @@ shared then.
 - It reads data from your own game through Smithbox. It never bundles, downloads or redistributes Smithbox or any
   game file, and uses none of Smithbox's me3 features.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
-  (DP36), and the reader in Extract's Game text row (DP39). Each comes from the folder you set, only once it matches its
+  (DP36), and the reader in Extract's Game text and Characters on maps rows and in
+  a job's `index_places` step (DP39). Each comes from the folder you set, only once it matches its
   package's `SHA256SUMS`. DataPiler never bundles them.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts

@@ -12,7 +12,7 @@ from datapiler import VERSION, fields, jobs
 
 FIXTURES = os.path.join(_repo.ROOT, "tests", "fixtures", "job-files")
 PLANTED = "Quillon Marrowgate"
-OPS_LIST = "fetch_rows, check_fields, load_maps, read_placements, read_map_tiles, check_map_tiles, unpack_game_file, join_names, unused_names, check_names, filter, count, distinct, write_local, write_share, make_map_overview, probe_exe"
+OPS_LIST = "fetch_rows, check_fields, load_maps, read_placements, index_places, read_map_tiles, check_map_tiles, unpack_game_file, join_names, unused_names, check_names, filter, count, distinct, write_local, write_share, make_map_overview, probe_exe"
 
 # Each bad fixture gives exactly one refusal: (where, text).
 EXPECTED = {
@@ -85,7 +85,8 @@ class ExampleTest(unittest.TestCase):
         self.assertEqual(job.maps, 2)
         self.assertEqual(job.needs, "0.1")
         self.assertEqual([o["op"] for o in job.ops].count("count"), 2)
-        self.assertEqual(set(o["op"] for o in job.ops) | {"probe_exe"}, set(jobs.OPS))
+        # nor index_places, which needs a game folder and EldenNet's reader (test_index_places.py)
+        self.assertEqual(set(o["op"] for o in job.ops) | {"probe_exe", "index_places"}, set(jobs.OPS))
 
     def test_s98_the_r0_job_passes(self):
         job = check(fixture("good-probe-exe.json"))
@@ -243,7 +244,7 @@ class LineageTest(unittest.TestCase):
         got = self.refused_at([NPC, {"op": "count", "as": "c", "rows": "npc", "by": ["teamType"]},
                                {"op": "filter", "as": "f", "rows": "c", "ids": [1]}, share("f")])
         self.assertEqual(got, [("ops[2].ids", "`c` has no row-id column to pick by (`id` from fetch_rows, `entityId` "
-                                              "or `npcParamId` from read_placements) - a count or a distinct keeps "
+                                              "or `npcParamId` from read_placements and index_places) - a count or a distinct keeps "
                                               "none")])
         for bad, text in (([], "must be a list of 1 to 1,000 row ids (whole numbers)"),
                           (list(range(1001)), "must be a list of 1 to 1,000 row ids (whole numbers)"),

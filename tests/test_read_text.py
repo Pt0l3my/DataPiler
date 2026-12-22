@@ -200,7 +200,7 @@ class ReadTextTest(tr.RunnerBase):
         for plan, words in (({"open": 8}, "found no key to the game's archives"),
                             ({"open": 2}, "another program keeps the game's files to itself"),
                             ({"oodle": 9, "answers": {"0/2": 9}}, "the game's own Oodle library"),
-                            ({"abi": 2}, "do not fit together"),
+                            ({"abi": 1}, "do not fit together"),
                             ({}, "no text file for this language"),
                             ({"answers": {"0/2": 5}}, "is damaged"),
                             ({"tables": {"0/2": NAMES}, "answers": {"0/2": 4}}, "not in the form the devkit knows"),
@@ -218,7 +218,7 @@ class ReadTextTest(tr.RunnerBase):
             data = b"".join(struct.pack("<IiI", a, b, len(c)) + c for a, b, c in texts)
             return struct.pack("<cI", b"T", len(data)) + data
 
-        opened = j({"step": "library", "abi": 1}) + j({"step": "open", "answer": 0, "oodle": 0, "version": None,
+        opened = j({"step": "library", "abi": 2}) + j({"step": "open", "answer": 0, "oodle": 0, "version": None,
                                                        "archives": 1, "usable": 1})
         begun = opened + j({"step": "begin", "binder": 0, "layer": 2})
         end = {"step": "end", "binder": 0, "layer": 2, "answer": 0, "refused": 0, "numbers": 1}

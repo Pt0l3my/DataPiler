@@ -212,6 +212,8 @@ def fixed_words() -> frozenset[str]:
     words.update(c for c, _ in gamefiles.UNPACK_COLUMNS)    # S81: unpack_game_file's columns
     from . import devkit_text
     words.update(c for c, _ in devkit_text.COLUMNS)         # S101: read_text's columns
+    from . import places
+    words.update(c for c, _ in places.MORE)                 # S102: what index_places adds to the placements' columns
     return frozenset(words)
 
 

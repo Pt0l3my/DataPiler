@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, paths, textdb, textures
+from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, paths, places, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -33,9 +33,9 @@ FORMAT = "datapiler-job/1"
 MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
-OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-       "unpack_game_file", "join_names", "unused_names", "check_names", "filter", "count", "distinct", "write_local",
-       "write_share", "make_map_overview", "probe_exe")
+OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_map_tiles",
+       "check_map_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "filter", "count",
+       "distinct", "write_local", "write_share", "make_map_overview", "probe_exe")
 
 ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{2,63}")
 BUILTIN_ID_RX = re.compile(r"extract-[a-z][a-z0-9_]{0,55}")     # Extract's own jobs: extract-<row id>
@@ -96,11 +96,13 @@ ARGS: dict[str, dict[str, bool]] = {
     "write_share": {"name": True, "tables": True, "columns": True, "notes": False},
     # S98 (DP36): EldenNet's devkit tool on the game's executable, with the game closed; its report is the share file
     "probe_exe": {"name": True},
+    # S102 (DP39): every map's characters, from the game itself through EldenNet's devkit, kept in a local index
+    "index_places": {"as": True, "maps": True},
     "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-         "unpack_game_file", "probe_exe", "read_text")
+         "unpack_game_file", "probe_exe", "read_text", "index_places")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -110,6 +112,8 @@ WRITES = ("write_local", "write_share", "make_map_overview")
 # What read_placements and join_names make (build plan §4.6).
 PLACEMENT_COLUMNS: tuple[tuple[str, str], ...] = (("map", "int"), ("entityId", "int"), ("npcParamId", "int"),
                                                    ("talkId", "int"), ("model", "int"))
+INDEX_COLUMNS = PLACEMENT_COLUMNS + places.MORE          # index_places (S102)
+PLACES = ("read_placements", "index_places")             # the steps that read placed characters
 # The columns the operations make themselves (join_names's `named` and `layer`, count's `count`); `name` is local
 # text only. `layer` is the earliest layer that holds the name: 0 the base game, 1 DLC 1, 2 DLC 2, -1 none (S43).
 MADE_COLUMNS = ("named", "layer", "count")
@@ -125,8 +129,9 @@ NAME_CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("question", "int"), ("nameId
 # their bosses by habit (a lead, WHY§34).
 BOSS_SLOTS = (800, 899)
 # Each source's row-id column (the id column of DP8 and check 6), and the columns `ids` may pick rows by.
-ID_COLUMN = {"fetch_rows": "id", "read_placements": "entityId", "unused_names": "nameId"}
-PICK_COLUMNS = {"fetch_rows": ("id",), "read_placements": ("entityId", "npcParamId"), "unused_names": ("nameId",)}
+ID_COLUMN = {"fetch_rows": "id", "read_placements": "entityId", "index_places": "entityId", "unused_names": "nameId"}
+PICK_COLUMNS = {"fetch_rows": ("id",), "read_placements": ("entityId", "npcParamId"),
+                "index_places": ("entityId", "npcParamId"), "unused_names": ("nameId",)}
 # The placements' columns that hold other tables' ids (fields.REFERENCES holds the params'): a count of raw placements
 # by one of them stays raw (DP8, S18; build plan §10, P15).
 PLACEMENT_REFERENCES = ("npcParamId", "talkId", "model")
@@ -658,6 +663,15 @@ class _Checker:
             self.tables[as_] = list(PLACEMENT_COLUMNS)
             self.lineage[as_] = _source_lineage("read_placements", i, PLACEMENT_REFERENCES)
 
+    def op_index_places(self, place: str, i: int, o: dict) -> None:
+        # S102 (DP39): the same characters without Smithbox, so the same rule for a share file (DP8).
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if "maps" in o:
+            self.map_list(place + ".maps", o["maps"], i, all_ok=True)
+        if as_ is not None:
+            self.tables[as_] = list(INDEX_COLUMNS)
+            self.lineage[as_] = _source_lineage("index_places", i, PLACEMENT_REFERENCES)
+
     def op_read_map_tiles(self, place: str, i: int, o: dict) -> None:
         # S73 (DP25): the map tiles exported from Smithbox, anywhere in DataPiler's folder: numbers from their names
         # and their sizes from their headers. No game table's rows and no image: what files are, never what they hold.
@@ -830,10 +844,10 @@ class _Checker:
         if "slots" in o:
             if o["slots"] != "boss":
                 self.add(place + ".slots", "the only slots a filter knows are \"boss\"", i)
-            elif parent is None or parent.source_op != "read_placements" or r is None or r[1] is None or \
+            elif parent is None or parent.source_op not in PLACES or r is None or r[1] is None or \
                     "entityId" not in [c for c, _ in r[1]]:
                 self.add(place + ".slots", "boss slots pick placements by their entity id: filter a table of "
-                                           "read_placements that keeps `entityId`", i)
+                                           "read_placements or index_places that keeps `entityId`", i)
             else:
                 picked = True
         if as_ is not None:
@@ -864,7 +878,8 @@ class _Checker:
         picks = [c for c in parent.picks if c in dict(cols)]
         if not picks:
             self.add(place + ".ids", "`%s` has no row-id column to pick by (`id` from fetch_rows, `entityId` or "
-                                     "`npcParamId` from read_placements) - a count or a distinct keeps none" % table, i)
+                                     "`npcParamId` from read_placements and index_places) - a count or a distinct "
+                                     "keeps none" % table, i)
             return False
         key = o.get("key", picks[0])
         if "key" in o and (not isinstance(key, str) or key not in picks):
@@ -1148,6 +1163,7 @@ _CHECKS = {
     "make_map_overview": _Checker.op_make_map_overview,
     "probe_exe": _Checker.op_probe_exe,
     "read_text": _Checker.op_read_text,
+    "index_places": _Checker.op_index_places,
 }
 
 
@@ -1359,6 +1375,9 @@ def _line(o: dict) -> str:
     if op == "read_placements":
         of = "the loaded maps" if o["maps"] == "all" else _maps_words(o["maps"])
         return "placed characters of %s: entity, row, dialogue and model ids" % of
+    if op == "index_places":
+        return ("placed characters of %s, from your game's own files through EldenNet's devkit: entity, row, dialogue and "
+                "model ids, and where each stands") % ("every map" if o["maps"] == "all" else _maps_words(o["maps"]))
     if op == "read_map_tiles":
         return ("the map tiles exported from Smithbox, anywhere in DataPiler's folder: sheet, level, column, row, code "
                 "and size - no image is opened beyond its size")
@@ -1575,6 +1594,10 @@ def summary(job: Job) -> str:
             reads.append("the game's executable through EldenNet's devkit, with the game closed")
         elif op == "read_text":
             reads.append("the game's text through EldenNet's devkit")
+        elif op == "index_places":
+            reads.append("the placed characters of %s through EldenNet's devkit" % (
+                "every map" if any(o["maps"] == "all" for o in ops) else _maps_short(_once(m for o in ops
+                                                                                          for m in o["maps"]))))
     if files:
         reads.append(_files_words(files))     # last: its list of maps ends the sentence
     if reads:
@@ -1698,6 +1721,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
                 tables[o["as"]] = list(gamefiles.UNPACK_COLUMNS)
         elif op == "read_text":
             tables[o["as"]] = list(devkit_text.COLUMNS)
+        elif op == "index_places":
+            tables[o["as"]] = list(INDEX_COLUMNS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

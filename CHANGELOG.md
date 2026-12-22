@@ -13,6 +13,18 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.45 - 2026-12-22
+
+- New: Extract has a row **Characters on maps**. It reads who stands on every map, and where, straight from your game's own
+  files, with nothing to load in Smithbox and with the game open or closed (DP39, S102; design 0003, slice 2). The first
+  reading takes a minute or two. It is kept in `workspace\index` and read again only when the game's files or EldenNet's
+  reader change.
+- New: jobs have a step `index_places`, which gives the same table as `read_placements`, with where each character
+  stands and whether the game has it set aside. It takes the maps a job names or all of them. What may go into a share
+  file is as before: only rows a job picked (DP8).
+- Changed: this version needs the reader package that comes with it (`EldenNet-Devkit-Library.zip`, label
+  0.1.0-devkit.5 or later). With the one before it, both rows say that the two do not fit together.
+
 ## 0.2.44 - 2026-12-22
 
 - New: Extract has a row **Game text**. It reads all the names and texts straight from your game's own files, in a few

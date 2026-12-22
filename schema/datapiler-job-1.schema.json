@@ -57,6 +57,9 @@
             "$ref": "#/$defs/op_read_placements"
           },
           {
+            "$ref": "#/$defs/op_index_places"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -1231,6 +1234,34 @@
         }
       }
     },
+    "op_index_places": {
+      "type": "object",
+      "description": "The placed characters of the game's maps (\"all\": every map), read from the player's own game through EldenNet's devkit and kept in a local index; needs no Smithbox. Makes a table of map, entityId, npcParamId, talkId and model, as read_placements does, with aside (the game has the character set aside) and x, y and z (its place in the map, in metres).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "maps"
+      ],
+      "properties": {
+        "op": {
+          "const": "index_places"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "maps": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/map_list"
+            },
+            {
+              "const": "all"
+            }
+          ]
+        }
+      }
+    },
     "op_read_map_tiles": {
       "type": "object",
       "description": "The map tiles exported from Smithbox's Texture Viewer, found anywhere in DataPiler's folder (its environment, logs, update downloads and Deleted bin left out): one row per distinct tile and size, with sheet, level, x, y and code from the file's name, width and height from its header, and copies. No image is decoded. The table may go to a share file.",
@@ -1334,7 +1365,7 @@
     },
     "op_filter": {
       "type": "object",
-      "description": "Keeps the rows where every condition holds and, with `ids`, whose row id is one of those listed (an explicit list of ids narrows a table for a share file, DP8). Needs `where`, `ids`, `slots` or more than one; `slots: \"boss\"` keeps placements in boss slots (entity ids ending 800 to 899); `key` names the column `ids` picks by (default: the table's row-id column, `id` from fetch_rows or `entityId` from read_placements; `npcParamId` also picks placements).",
+      "description": "Keeps the rows where every condition holds and, with `ids`, whose row id is one of those listed (an explicit list of ids narrows a table for a share file, DP8). Needs `where`, `ids`, `slots` or more than one; `slots: \"boss\"` keeps placements in boss slots (entity ids ending 800 to 899); `key` names the column `ids` picks by (default: the table's row-id column, `id` from fetch_rows or `entityId` from read_placements and index_places; `npcParamId` also picks placements).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1368,7 +1399,7 @@
         },
         "slots": {
           "const": "boss",
-          "description": "Keeps placements whose entity id ends 800 to 899, the slots FromSoftware's maps give their bosses by habit; picks rows for a purpose (DP8), from a table of read_placements that keeps entityId."
+          "description": "Keeps placements whose entity id ends 800 to 899, the slots FromSoftware's maps give their bosses by habit; picks rows for a purpose (DP8), from a table of read_placements or index_places that keeps entityId."
         }
       },
       "anyOf": [
@@ -1401,7 +1432,7 @@
     },
     "op_count": {
       "type": "object",
-      "description": "Counts the rows (where every condition holds) per value of the `by` columns. Makes the `by` columns and count. A count of a table straight from fetch_rows or read_placements by its row id or by a column of other tables' ids (nameId, msgId; npcParamId, talkId, model) lists that column and never reaches a share file (DP8).",
+      "description": "Counts the rows (where every condition holds) per value of the `by` columns. Makes the `by` columns and count. A count of a table straight from fetch_rows, read_placements or index_places by its row id or by a column of other tables' ids (nameId, msgId; npcParamId, talkId, model) lists that column and never reaches a share file (DP8).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1490,7 +1521,7 @@
     },
     "op_write_share": {
       "type": "object",
-      "description": "Writes the tables and columns named (columns for every table) to share/<name>.json, through the guard. Each table must be narrowed (the named rows after join_names, or an explicit list of ids) or a count by columns that hold no ids (DP8): a table straight from fetch_rows or read_placements, or a filter or distinct of one, is refused.",
+      "description": "Writes the tables and columns named (columns for every table) to share/<name>.json, through the guard. Each table must be narrowed (the named rows after join_names, or an explicit list of ids) or a count by columns that hold no ids (DP8): a table straight from fetch_rows, read_placements or index_places, or a filter or distinct of one, is refused.",
       "additionalProperties": false,
       "required": [
         "op",

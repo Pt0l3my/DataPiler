@@ -22,18 +22,19 @@ dropped, the same file again recognised, a refused file becoming a card."""
 
 from __future__ import annotations
 
+import collections
 import json
 import math
 import os
+import sqlite3
 import threading
 import time
-from collections import deque
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs, logbook, sevenzip
-from . import paths as paths_mod, textures
+from . import paths as paths_mod, places, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -71,7 +72,8 @@ GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable 
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "make_map_overview": "tiles", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
-         "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files"}
+         "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
+         "index_places": "map numbers"}
 ACTIVE = ("queued", "waiting", "running")
 
 _extract_log = logbook.get("extract")
@@ -381,7 +383,7 @@ class Runner:
         self._cards: dict[str, _Card] = {}
         self._done_now: set[str] = set()   # S92: jobs whose run finished since DataPiler started
         self._order: list[str] = []                 # S74: the owner's order of the job cards
-        self._queue: deque[tuple[str, str]] = deque()
+        self._queue: collections.deque[tuple[str, str]] = collections.deque()
         self._current: tuple[str, str] | None = None
         self._stopping = False
         self._worker: threading.Thread | None = None
@@ -1206,9 +1208,9 @@ class Runner:
         chosen = [r for r in catalogue.ROWS if r.id in wanted]
         server = [r for r in chosen if "guided" not in r.sources]
         guided = [r for r in chosen if "guided" in r.sources]
-        if any("devkit" in r.sources for r in server) and not confirm_devkit and not self.textdb.has_source("game"):
+        if any("devkit" in r.sources for r in server) and not confirm_devkit and not self._devkit_told():
             return {"ok": False, "ask": {"devkit": True, "text": (
-                "Game text reads your game's own files through EldenNet's devkit.\n\n%s\n\nGo on?"
+                "This reads your game's own files through EldenNet's devkit.\n\n%s\n\nGo on?"
                 % devkit_text.DISCLOSURE)}}
         maps: list[str] | None = None
         if load_maps and any(r.needs_maps for r in server):
@@ -1807,7 +1809,8 @@ class Runner:
             with self._lock:
                 if st.state == "queued":
                     st.state, st.wait = "running", None
-                if state == "running" and unit in ("rows", "maps") and job.ops[i]["op"] in jobs.READS:
+                if state == "running" and unit in ("rows", "maps", UNITS["index_places"]) and \
+                        job.ops[i]["op"] in jobs.READS:
                     st.progress = {"done": done, "of": of, "unit": unit}
             events.emit("extract.row", row=own(row_id), state=own("running"), done=done, of=of)
 
@@ -1839,8 +1842,9 @@ class Runner:
                 assert fail is not None
                 st.state = "failed"
                 st.error = fail["why"]
-                if "devkit" in row.sources and fail["op"] > 0:       # S101: what failed is the counts' share file
-                    st.error = "the texts are read, but the file with their counts was not written: " + fail["why"]
+                if "devkit" in row.sources and catalogue.ops_for(row.id)[fail["op"]]["op"] == "write_share":     # S101
+                    st.error = "%s are read, but the file with their counts was not written: %s" % (
+                        "the texts" if row.id == "game_text" else "the characters", fail["why"])
                 _extract_log.error("%s failed at op %s (%s): %s", own(row.name), fail["op"],
                                    own(job.ops[fail["op"]]["op"]), own(fail["why"]))
             else:
@@ -1949,6 +1953,8 @@ class Runner:
             return self._probe_exe(ctx, i, o)
         if op == "read_text":
             return self._read_text(ctx, i, o)
+        if op == "index_places":
+            return self._index_places(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2155,6 +2161,88 @@ class Runner:
                      logbook.n(written[0]), logbook.n(written[1]))
         return written[0], written[0]      # S88: the files written, of the files to write
 
+    def _devkit_told(self) -> bool:
+        """Whether the owner has seen EldenNet's words on safe use: a reading they agreed to is there (S101, S102)."""
+        return self.textdb.has_source("game") or places.Index(self.paths.index).exists()
+
+    def _read_devkit(self, minutes: float, reading: Callable):
+        """`reading(library, executable)`, with what can stop it in a step's words."""
+        exe = game_mod.exe_path(self.game_dir() or "")
+        if exe is None:
+            raise _Fail(GAME_DIR_UNSET)
+        try:
+            return reading(devkit_text.locate(self.devkit_dir() or ""), exe)
+        except devkit.DevkitError as e:
+            raise _Fail(e.why) from None
+        except devkit.Stopped as e:
+            if e.reason == "cancelled":
+                raise _Cancelled() from None
+            raise _Fail("EldenNet's reader did not finish within %s minutes and was stopped"
+                        % logbook.n(int(minutes))) from None
+        except OSError as e:
+            raise _Fail("EldenNet's reader could not be started, or its files not read: %s" % logbook.why(e)) from None
+
+    def _index_places(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S102 (DP39): the placed characters of the maps named, or of all, from the local index; the index is made first
+        when there is none or the game's files or the reader changed. Numbers only."""
+        index = places.Index(self.paths.index)
+        ctx.on_op(i, "running", 0, None, None)
+
+        def made(library: devkit_text.Library, exe: Path) -> bool:
+            mark = places.fingerprint(exe, library.sha256)
+            if index.fits(mark):
+                return False
+            if not ctx.builtin and not self._devkit_told():
+                raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use, and "
+                            "then reads the maps this job needs")
+            asked = places.candidates()
+            ctx.log.info("op %s index_places: EldenNet's reader (sha256 %s) looks for the game's maps (%s numbers)", i,
+                         own(library.sha256[:12]), logbook.n(len(asked)))
+            got = places.read(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
+                              progress=lambda done: ctx.on_op(i, "running", done, len(asked), None))
+            ctx.log.info("op %s index_places: game version %s; %s of %s archives opened; %s maps, %s characters", i,
+                         own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                         logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.maps)),
+                         logbook.n(len(got.places)))
+            index.write(got, mark)
+            return True
+
+        try:
+            new = self._read_devkit(places.TIMEOUT // 60, made)
+        except sqlite3.Error:
+            raise _Fail("the list of placed characters could not be written into the workspace") from None
+        maps = index.maps()
+        refused = [m for m in maps if m.answer != devkit_text.OK]
+        odd = sum(m.odd for m in maps)
+        ctx.log.info("op %s index_places: %s: %s maps read, %s not, %s characters in a form of their own", i,
+                     own("read now" if new else "read before, and the game is the same"),
+                     logbook.n(len(maps) - len(refused)), logbook.n(len(refused)), logbook.n(odd))
+        for answer in sorted({m.answer for m in refused}):
+            ctx.log.info("op %s index_places: %s maps: %s", i, logbook.n(sum(m.answer == answer for m in refused)),
+                         devkit_text.words(answer))
+        there = [m.number for m in maps if m.answer == devkit_text.OK]
+        if o["maps"] != "all":
+            named = {link_mod.map_key(m) for m in o["maps"] if not jobs.MAP_FAMILY_RX.fullmatch(m)}
+            areas = {int(m[1:3]) for m in o["maps"] if jobs.MAP_FAMILY_RX.fullmatch(m)}
+            if named - set(there):
+                ctx.log.info("op %s index_places: %s of the maps named are not in the index", i,
+                             logbook.n(len(named - set(there))))
+            there = [n for n in there if n in named or n // 1_000_000 in areas]
+        rows = index.rows(there)
+        ctx.tables[o["as"]] = (list(jobs.INDEX_COLUMNS), rows)
+        # Check 6, as read_placements has it: the placements of every map the job read
+        count = collections.Counter(r[0] for r in rows)
+        for n in there:
+            key = "m%02d_%02d_%02d_%02d" % (n // 1_000_000, n // 10_000 % 100, n // 100 % 100, n % 100)
+            ctx.placed[key] = min(count[n], ctx.placed.get(key, count[n]))
+        ctx.sources[i] = _Source(PLACEMENTS, None, False)
+        if ctx.builtin:
+            ctx.fetched += len(rows)
+            ctx.unit = "characters"
+            if refused:
+                ctx.note = "%s maps could not be read; the log says why" % logbook.n(len(refused))
+        return len(there), len(there)
+
     def _read_text(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S101 (DP39): the game's text in Settings' language, read whole through EldenNet's devkit, with the game open
         or closed; then each container goes into the text database. One that Smithbox's export filled is replaced only
@@ -2162,25 +2250,15 @@ class Runner:
         holds counts, never a text; no path and no text reaches a log line."""
         of = len(devkit_text.CONTAINERS)
         ctx.on_op(i, "running", 0, of, None)
-        exe = game_mod.exe_path(self.game_dir() or "")
-        if exe is None:
-            raise _Fail(GAME_DIR_UNSET)
         language = self.language()
-        try:
-            library = devkit_text.locate(self.devkit_dir() or "")
+
+        def read(library: devkit_text.Library, exe: Path) -> devkit_text.Reading:
             ctx.log.info("op %s read_text: EldenNet's reader (sha256 %s) reads the game's text (%s)", i,
                          own(library.sha256[:12]), own(language))
-            reading = devkit_text.read(library, exe, language, cancel=ctx.cancel, launch=self.devkit_helper,
-                                       progress=lambda done: ctx.on_op(i, "running", done, of, None))
-        except devkit.DevkitError as e:
-            raise _Fail(e.why) from None
-        except devkit.Stopped as e:
-            if e.reason == "cancelled":
-                raise _Cancelled() from None
-            raise _Fail("EldenNet's reader did not finish within %s minutes and was stopped"
-                        % logbook.n(int(devkit_text.TIMEOUT // 60))) from None
-        except OSError as e:
-            raise _Fail("the process that loads EldenNet's reader could not be started: %s" % logbook.why(e)) from None
+            return devkit_text.read(library, exe, language, cancel=ctx.cancel, launch=self.devkit_helper,
+                                    progress=lambda done: ctx.on_op(i, "running", done, of, None))
+
+        reading = self._read_devkit(devkit_text.TIMEOUT // 60, read)
         ctx.log.info("op %s read_text: game version %s; %s of %s archives opened", i,
                      own("v" + ".".join(str(x) for x in reading.version) if reading.version else "not known"),
                      logbook.n(reading.usable), logbook.n(reading.archives))

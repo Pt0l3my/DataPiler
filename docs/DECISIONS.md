@@ -825,3 +825,30 @@ leave the PC doesn't change.
 **Later note, 2026-12-22 (0.2.44, S101).** The text is built: Extract's Game text row. An import from Smithbox gives way
 only when every text in it is the same, so the first run on the owner's PC is also the check that design 0003 §5 asks for.
 EldenNet's disclosure (its O75) is shown once, before the first reading.
+
+**Later note, 2026-12-22 (0.2.45, S102).** The placed characters are built: Extract's Characters on maps row and the job
+step `index_places`. The rule for share files (DP8) stands for them as for Smithbox's.
+
+## DP40
+
+**Characters a job picks by where they stand, in a share file** · *2026-12-22 · Open*
+
+**Why.** `index_places` (S102) knows every character on every map. A share file may hold ids and places only for rows a job
+picked for a purpose: named rows, or an explicit list of ids (DP8). EldenNet's roster work has questions that neither
+reaches, because the numbers are what it asks for: who in the game can talk but has no name number, and who stands on a
+map where a story scene plays.
+
+**Options.**
+(a) Two more ways to pick for `filter`, each capped: `speakers` (a dialogue number above 0; at most 1,000 rows) and `maps`
+(up to ten maps the job names; at most 1,000 rows). A pick that goes over its cap fails, and is never cut short. The
+share file gets what a picked row gets today: map, entity, row, dialogue, model and place.
+(b) As now: only named rows and listed ids. EldenNet may ask about numbers it already knows. A list of every number a map
+could use would be (a) by another way, so no job does that before the answer.
+(c) The answers shown on DataPiler's page only.
+
+**The bounds of (a).** Numbers only, never a name or a text. The guard's checks stand, check 6 among them (no table that
+covers more than half of what was read). The job file says which maps and why.
+
+**Recommendation.** (a).
+
+**Follows from.** DP8 and DP39; EldenNet's questions on the roster's unnamed speakers.

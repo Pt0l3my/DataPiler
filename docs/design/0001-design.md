@@ -348,6 +348,7 @@ The closed set, each operation's arguments fixed:
 | `fetch_rows` | a param's rows through the server (`vanilla = true`), only the named fields, numbers only | a working table |
 | `load_maps` | loads maps in Smithbox (`OpenResource`, map resources only) - `maps`: a list of map ids, or `"all"` | nothing |
 | `read_placements` | the placed characters of loaded maps (`SearchObjects`, `BatchGetObjects`): entity id, character row id, dialogue id, model number | a working table |
+| `index_places` (0.2.45, DP39) | the same for any of the game's maps, from the game itself through EldenNet's devkit, with each one's place; needs no server and no loaded map | a working table |
 | `join_names` | joins a table with the local text database by a name number; the names stay in the workspace, and the table gains `named` (true/false) | a working table, local |
 | `check_names` (0.2.43, DP38) | whether the names with given numbers hold the job's own words: yes, no or no text, as numbers; the names stay in the workspace | a working table |
 | `filter`, `count`, `distinct` | on working tables: `where` on numbers and booleans, `by` on fields | a working table |

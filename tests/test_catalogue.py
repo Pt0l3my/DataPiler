@@ -17,16 +17,19 @@ def builtin(row_id: str) -> jobs.Job:
 
 
 SERVER = [r.id for r in catalogue.ROWS if "server" in r.sources]
+DEVKIT = ["game_text", "map_characters"]
 GUIDED = [r.id for r in catalogue.ROWS if "guided" in r.sources]
 
 
 class CatalogueTest(unittest.TestCase):
     def test_the_rows(self):
         self.assertEqual([r.id for r in catalogue.ROWS], ["character_rows", "character_names", "dialogue_links",
-                                                          "map_placements", "places", "place_names", "game_text"])
+                                                          "map_placements", "places", "place_names", "game_text",
+                                                          "map_characters"])
         self.assertEqual(SERVER, ["character_rows", "dialogue_links", "map_placements", "places"])
         self.assertEqual(GUIDED, ["character_names", "place_names"])
-        self.assertEqual(catalogue.row("game_text").sources, ("devkit",))                             # S101
+        for r in DEVKIT:                                                                              # S101, S102
+            self.assertEqual(catalogue.row(r).sources, ("devkit",))
         for r in catalogue.ROWS:
             # DP8: Extract writes the workspace, and at most a counts-only summary share file
             self.assertEqual(r.goes_to, "workspace" if "guided" in r.sources else "workspace+counts")
@@ -81,7 +84,7 @@ class CatalogueTest(unittest.TestCase):
         self.assertNotIn("teamName", catalogue.ops_for("character_rows")[0]["fields"])
 
     def test_share_names(self):
-        self.assertEqual(catalogue.share_names(), {"extract-" + r: "extract-" + r for r in SERVER + ["game_text"]})
+        self.assertEqual(catalogue.share_names(), {"extract-" + r: "extract-" + r for r in SERVER + DEVKIT})
 
     def test_public(self):
         pub = catalogue.public()

@@ -34,6 +34,7 @@ class Paths:
     imported: Path
     local: Path
     textdb: Path
+    index: Path             # the placed characters read through EldenNet's devkit (S102); made anew when it is gone
     share_counts: Path      # the row counts of the share files written (check 6's input, kept local; DP8)
     bin: Path               # the Deleted bin (DP22, S70): what a removal moved out, until the owner erases it
     packed: Path            # S87 (DP30): 7z archives of finished jobs' files, packed to upload
@@ -69,6 +70,7 @@ def resolve(root: Path, workspace_dir: str, share_dir: str) -> Paths:
         imported=workspace / "imported",
         local=workspace / "local",
         textdb=workspace / "textdb.sqlite",
+        index=workspace / "index" / "places.sqlite",
         share_counts=workspace / "share-counts.json",
         bin=workspace / "bin",
         packed=workspace / "packed",

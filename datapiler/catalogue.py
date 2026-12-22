@@ -77,6 +77,10 @@ ROWS: tuple[Row, ...] = (
         "All the names and texts, read straight from your game through EldenNet's reader, with no export to make. The "
         "texts stay in the workspace. An import you made from Smithbox is replaced only when every text in it is the "
         "same", ("devkit",), "names and texts, local only", COUNTS, (), (), False),
+    Row("map_characters", "Characters on maps",
+        "Who stands on every map of the game, and where, read straight from your game through EldenNet's reader, with "
+        "nothing to load in Smithbox. The first reading takes a minute or two; it is kept until the game is updated",
+        ("devkit",), "entity, row, dialogue and model ids, and places", COUNTS, (), (), False),
 )
 
 BUNDLES: dict[str, tuple[str, ...]] = {
@@ -130,6 +134,15 @@ _OPS: dict[str, list[dict]] = {
         {"op": "read_text", "as": "text_tables"},
         {"op": "write_share", "name": "extract-game_text", "tables": ["text_tables"],
          "columns": {"text_tables": [c for c, _ in devkit_text.COLUMNS]}, "notes": ["summary"]},
+    ],
+    "map_characters": [
+        {"op": "index_places", "as": "placed", "maps": "all"},
+        {"op": "write_local", "name": "map_characters", "tables": ["placed"]},
+        {"op": "count", "as": "characters_total", "rows": "placed", "by": ["aside"]},
+        {"op": "distinct", "as": "maps_seen", "rows": "placed", "by": ["map"]},
+        {"op": "count", "as": "maps_total", "rows": "maps_seen"},
+        {"op": "write_share", "name": "extract-map_characters", "tables": ["characters_total", "maps_total"],
+         "columns": {"characters_total": ["aside", "count"], "maps_total": ["count"]}, "notes": ["summary"]},
     ],
 }
 

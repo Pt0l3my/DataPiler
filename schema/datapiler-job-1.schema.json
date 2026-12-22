@@ -1365,7 +1365,7 @@
     },
     "op_filter": {
       "type": "object",
-      "description": "Keeps the rows where every condition holds and, with `ids`, whose row id is one of those listed (an explicit list of ids narrows a table for a share file, DP8). Needs `where`, `ids`, `slots` or more than one; `slots: \"boss\"` keeps placements in boss slots (entity ids ending 800 to 899); `key` names the column `ids` picks by (default: the table's row-id column, `id` from fetch_rows or `entityId` from read_placements and index_places; `npcParamId` also picks placements).",
+      "description": "Keeps the rows where every condition holds and, with `ids`, whose row id is one of those listed (an explicit list of ids narrows a table for a share file, DP8). Needs `where`, `ids`, `slots`, `speakers`, `maps` or more than one; `slots: \"boss\"` keeps placements in boss slots (entity ids ending 800 to 899); `key` names the column `ids` picks by (default: the table's row-id column, `id` from fetch_rows or `entityId` from read_placements and index_places; `npcParamId` also picks placements).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1400,6 +1400,20 @@
         "slots": {
           "const": "boss",
           "description": "Keeps placements whose entity id ends 800 to 899, the slots FromSoftware's maps give their bosses by habit; picks rows for a purpose (DP8), from a table of read_placements or index_places that keeps entityId."
+        },
+        "speakers": {
+          "const": true,
+          "description": "Keeps placed characters with a dialogue number above 0; picks rows for a purpose (DP40), from a table of read_placements or index_places that keeps talkId. A job picks 1,000 characters at most this way, all its filters together: with more it fails, and nothing is cut short."
+        },
+        "maps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/map_id"
+          },
+          "description": "Keeps placed characters on the maps named, no family; picks rows for a purpose (DP40), from a table of read_placements or index_places that keeps map. A job names 10 maps and picks 1,000 characters at most this way, all its filters together: with more it fails, and nothing is cut short."
         }
       },
       "anyOf": [
@@ -1416,6 +1430,16 @@
         {
           "required": [
             "slots"
+          ]
+        },
+        {
+          "required": [
+            "speakers"
+          ]
+        },
+        {
+          "required": [
+            "maps"
           ]
         }
       ],

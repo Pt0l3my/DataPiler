@@ -331,7 +331,8 @@ shared then.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
   and its own labels only, and ids only for rows a job picked for a purpose: the named characters, matched with their
-  names on your PC, or an explicit list of ids. A job is refused when you drop it if it would share a table straight
+  names on your PC, an explicit list of ids, or at most 1,000 characters who can talk or who stand on up to ten maps the
+  job names (DP40). A job is refused when you drop it if it would share a table straight
   from Smithbox, a filter or distinct of one, or a count of one by a column of ids (a row id, a name number, a message
   id, a placement's character, dialogue or model id); a count by other columns is a summary. The guard, which checks
   every share file before it is written, then refuses a file whose tables from one game table cover, together, more

@@ -58,6 +58,7 @@ MAX_BY = 8
 MAX_WHERE = 16
 MAX_IN = 1_000
 MAX_PICK = 1_000                         # filter's `ids`: an explicit list of row ids (DP8)
+MAX_PICK_MAPS = 10                       # DP40: the maps a job may name to pick characters by, all its filters together
 MAX_LOCAL_TABLES = 16
 MAX_QUESTIONS = 128                      # check_names, over the whole job (DP38)
 MAX_ASKS = 2                             # how often a job asks about one number, each time with other words (DP38)
@@ -84,7 +85,8 @@ ARGS: dict[str, dict[str, bool]] = {
     "check_map_tiles": {"as": True, "sheet": True, "level": True},
     "unpack_game_file": {"file": True, "as": False},
     "join_names": {"as": True, "rows": True, "key": True, "text": True},
-    "filter": {"as": True, "rows": True, "where": False, "ids": False, "key": False, "slots": False},
+    "filter": {"as": True, "rows": True, "where": False, "ids": False, "key": False, "slots": False,
+               "speakers": False, "maps": False},
     "unused_names": {"as": True, "rows": True, "key": True, "text": True},
     # S100 (DP38): whether the names with given numbers hold given words; the job's own words, never the names
     "check_names": {"as": True, "rows": True, "key": True, "text": True, "questions": True},
@@ -128,6 +130,11 @@ NAME_CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("question", "int"), ("nameId
 # filter's `slots: "boss"` (S46): placements whose entity id ends 800 to 899, the slots FromSoftware's maps give
 # their bosses by habit (a lead, WHY§34).
 BOSS_SLOTS = (800, 899)
+# DP40: filter's two other picks of placed characters, `speakers` (a dialogue number above 0) and `maps` (up to
+# MAX_PICK_MAPS maps the job names), with the column each reads. By either, a job picks MAX_PICK characters at most, all
+# its filters together; the runner refuses more and never cuts a pick short.
+PICKS = {"speakers": "talkId", "maps": "map"}
+PICK_WORDS = {"speakers": "because they can talk", "maps": "by map"}
 # Each source's row-id column (the id column of DP8 and check 6), and the columns `ids` may pick rows by.
 ID_COLUMN = {"fetch_rows": "id", "read_placements": "entityId", "index_places": "entityId", "unused_names": "nameId"}
 PICK_COLUMNS = {"fetch_rows": ("id",), "read_placements": ("entityId", "npcParamId"),
@@ -267,6 +274,10 @@ def _and(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def _or(items: list[str]) -> str:
+    return " or ".join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
+
+
 def version_tuple(v: str) -> tuple[int, ...]:
     t = tuple(int(x) for x in v.split("."))
     return t + (0,) * (3 - len(t))
@@ -337,6 +348,7 @@ class _Checker:
         self.tables: dict[str, list[tuple[str, str]] | None] = {}
         self.lineage: dict[str, Lineage | None] = {}
         self.pick_keys: dict[int, str] = {}
+        self.pick_maps: set[str] = set()             # DP40: the maps the job's filters pick characters by
         self.later: dict[str, int] = {}
         self.local_names: set[str] = set()
         self.share_at: int | None = None
@@ -831,8 +843,8 @@ class _Checker:
     def op_filter(self, place: str, i: int, o: dict) -> None:
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
         r = self.ref(place + ".rows", o["rows"], i) if "rows" in o else None
-        if "where" not in o and "ids" not in o and "slots" not in o:
-            self.add(place, "a filter needs `where`, `ids`, `slots` or more than one", i)
+        if not any(k in o for k in ("where", "ids", "slots", *PICKS)):
+            self.add(place, "a filter needs `where`, `ids`, `slots`, `speakers`, `maps` or more than one", i)
         if "where" in o:
             self.where(place + ".where", o["where"], r[0] if r else "its table", r[1] if r else None, i)
         parent = self.lineage.get(r[0]) if r is not None else None
@@ -850,6 +862,8 @@ class _Checker:
                                            "read_placements or index_places that keeps `entityId`", i)
             else:
                 picked = True
+        if self.pick_placed(place, o, r, parent, i):
+            picked = True
         if as_ is not None:
             self.tables[as_] = list(r[1]) if r is not None and r[1] is not None else None
             if parent is not None and r is not None and r[1] is not None:
@@ -857,6 +871,35 @@ class _Checker:
                 self.lineage[as_] = _after_filter(parent, i, picked=picked, named=named)
             else:
                 self.lineage[as_] = None
+
+    def pick_placed(self, place: str, o: dict, r, parent: Lineage | None, i: int) -> bool:
+        """filter's `speakers` and `maps` (DP40): placed characters picked because they can talk, or by up to
+        MAX_PICK_MAPS maps the job names one by one. True when the filter has one of them and all of them are usable."""
+        given = [k for k in PICKS if k in o]
+        ok = bool(given)
+        if "speakers" in o and o["speakers"] is not True:
+            self.add(place + ".speakers", "must be true, or left out", i)
+            ok = False
+        if "maps" in o:
+            v = o["maps"]
+            if not isinstance(v, list) or not 1 <= len(v) <= MAX_PICK_MAPS or len(set(map(str, v))) != len(v) or \
+                    not all(isinstance(m, str) and MAP_RX.fullmatch(m) for m in v):
+                self.add(place + ".maps", "must be a list of 1 to %d different map ids of the form m00_00_00_00, with no "
+                                          "family" % MAX_PICK_MAPS, i)
+                ok = False
+            elif len(self.pick_maps | set(v)) > MAX_PICK_MAPS:
+                self.add(place + ".maps", "a job picks characters by %d maps at most, all its filters together"
+                         % MAX_PICK_MAPS, i)
+                ok = False
+            else:
+                self.pick_maps |= set(v)
+        for k in given:
+            if parent is None or parent.source_op not in PLACES or r is None or r[1] is None or \
+                    PICKS[k] not in dict(r[1]):
+                self.add("%s.%s" % (place, k), "`%s` picks placed characters: filter a table of read_placements or "
+                                               "index_places that keeps `%s`" % (k, PICKS[k]), i)
+                ok = False
+        return ok
 
     def pick(self, place: str, o: dict, r, parent: Lineage | None, i: int) -> bool:
         """filter's `ids` and `key`: an explicit list of 1 to 1,000 row ids, matched against the table's row-id
@@ -1407,6 +1450,10 @@ def _line(o: dict) -> str:
                                                           _plural(len(set(o["ids"])), "id", "ids")))
         if o.get("slots") == "boss":
             parts.append("whose entity id is a boss slot (ending %d to %d)" % BOSS_SLOTS)
+        if o.get("speakers"):
+            parts.append("that can talk (a dialogue number above 0), %s at most" % f"{MAX_PICK:,}")
+        if o.get("maps"):
+            parts.append("that stand on %s, %s at most" % (_or(o["maps"]), f"{MAX_PICK:,}"))
         if o.get("where"):
             parts.append("where %s" % conditions(o["where"]))
         return "keeps the rows of %s %s" % (o["rows"], " and ".join(parts))

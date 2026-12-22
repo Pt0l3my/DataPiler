@@ -181,6 +181,7 @@ class _Ctx:
     share: tuple | None = None
     fetched: int = 0
     unit: str = "rows"
+    by_pick: dict = field(default_factory=dict)      # DP40: a pick of filter's -> the characters picked by it so far
     note: str | None = None                           # S101: what an Extract row that is done has to add
     card: "_Card | None" = None                       # the job's card (None for an Extract row)
     vprov: dict | None = None                         # DP23 (S71): the provenance at the run's start
@@ -2005,6 +2006,18 @@ class Runner:
                 out = [r for r in rows if r[j] in picked and keep(r)]
             else:
                 out = [r for r in rows if keep(r)]
+            if o.get("maps"):
+                j, on = [c for c, _ in cols].index(jobs.PICKS["maps"]), {link_mod.map_key(m) for m in o["maps"]}
+                out = [r for r in out if r[j] in on]
+            if o.get("speakers"):
+                j = [c for c, _ in cols].index(jobs.PICKS["speakers"])
+                out = [r for r in out if isinstance(r[j], int) and r[j] > 0]
+            for k in jobs.PICKS:
+                if o.get(k):
+                    n = ctx.by_pick[k] = ctx.by_pick.get(k, 0) + len(out)
+                    if n > jobs.MAX_PICK:
+                        raise _Fail("this job picks %s characters %s, and %s is the most (DP40): it has to ask for fewer"
+                                    % (logbook.n(n), jobs.PICK_WORDS[k], logbook.n(jobs.MAX_PICK)))
             ctx.tables[o["as"]] = (list(cols), out)
             return len(out), len(rows)
         if op == "count":

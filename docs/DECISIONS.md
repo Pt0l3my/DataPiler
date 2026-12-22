@@ -831,7 +831,7 @@ step `index_places`. The rule for share files (DP8) stands for them as for Smith
 
 ## DP40
 
-**Characters a job picks by where they stand, in a share file** · *2026-12-22 · Open*
+**Characters a job picks by where they stand, in a share file** · *2026-12-22 · Decided by the owner, as recommended*
 
 **Why.** `index_places` (S102) knows every character on every map. A share file may hold ids and places only for rows a job
 picked for a purpose: named rows, or an explicit list of ids (DP8). EldenNet's roster work has questions that neither
@@ -851,4 +851,9 @@ covers more than half of what was read). The job file says which maps and why.
 
 **Recommendation.** (a).
 
-**Follows from.** DP8 and DP39; EldenNet's questions on the roster's unnamed speakers.
+**Decision.** (a), within its bounds. Both caps count a whole job: all its filters together pick at most 1,000 characters
+who can talk, and at most 1,000 on at most ten maps.
+
+**Owner's words.** "Allow both picks".
+
+**Follows from.** DP8 and DP39; EldenNet's questions on the roster's unnamed speakers. Built in 0.2.46 (S103).

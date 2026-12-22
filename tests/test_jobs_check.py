@@ -232,7 +232,7 @@ class LineageTest(unittest.TestCase):
 
     def test_ids_rules(self):
         self.assertEqual(self.refused_at([NPC, {"op": "filter", "as": "f", "rows": "npc"}, share("f")])[0],
-                         ("ops[1]", "a filter needs `where`, `ids`, `slots` or more than one"))
+                         ("ops[1]", "a filter needs `where`, `ids`, `slots`, `speakers`, `maps` or more than one"))
         self.assertEqual(self.refused_at([NPC, {"op": "filter", "as": "f", "rows": "npc", "key": "id",
                                                 "where": {"teamType": 1}},
                                           {"op": "count", "as": "c", "rows": "f"}, share("c", cols={"c": ["count"]})]),
@@ -494,6 +494,36 @@ class BossOpsTest(unittest.TestCase):
         self.assertEqual(self.refused_at([PLACED, dict(slots, slots="all"), share("b", cols={"b": ["map"]})])[0][0],
                          "ops[1].slots")
         self.assertEqual(self.refused_at([NPC, dict(slots, rows="npc"), share("b")])[0][0], "ops[1].slots")
+
+    def test_dp40_characters_who_can_talk_and_by_map(self):
+        cols = {"b": ["map", "entityId", "npcParamId", "talkId", "model"]}
+        maps = ["m99_00_00_%02d" % n for n in range(10)]
+        for pick, said in (({"speakers": True}, "that can talk"), ({"maps": maps[:2]}, "stand on m99_00_00_00 or m99_00_00_01")):
+            f = dict({"op": "filter", "as": "b", "rows": "placed"}, **pick)
+            j = check(job([PLACED, f, share("b", cols=cols)]))
+            self.assertEqual(j.lineage["b"].kind, "narrowed")
+            self.assertIn(said, jobs.preview(j)["computes"][0])
+            self.assertIn("1,000 at most", jobs.preview(j)["computes"][0])
+            key = "ops[1]." + next(iter(pick))
+            self.assertEqual(self.refused_at([NPC, dict(f, rows="npc"), share("b")])[0][0], key)
+            self.assertEqual(self.refused_at([PLACED, {"op": "distinct", "as": "d", "rows": "placed", "by": ["model"]},
+                                              dict(f, rows="d"), share("b", cols={"b": ["model"]})])[0][0],
+                             key.replace("1", "2"))
+        by_map = {"op": "filter", "as": "b", "rows": "placed"}
+        for bad in ([], "all", ["m99_*"], maps + ["m98_00_00_00"], maps[:1] * 2, [99000000], [["m99_00_00_00"]]):
+            self.assertEqual(self.refused_at([PLACED, dict(by_map, maps=bad), share("b", cols=cols)])[0][0], "ops[1].maps")
+        for bad in (False, 1, "yes", None):
+            self.assertEqual(self.refused_at([PLACED, dict(by_map, speakers=bad), share("b", cols=cols)])[0][0],
+                             "ops[1].speakers")
+
+    def test_dp40_ten_maps_are_the_whole_job_s(self):
+        maps = ["m99_00_00_%02d" % n for n in range(11)]
+        ops = [PLACED, {"op": "filter", "as": "a", "rows": "placed", "maps": maps[:6]},
+               {"op": "filter", "as": "b", "rows": "placed", "maps": maps[5:10]}]
+        check(job([*ops, {"op": "write_local", "name": "x", "tables": ["a", "b"]}]))
+        ops[2]["maps"] = maps[5:]
+        got = self.refused_at([*ops, {"op": "write_local", "name": "x", "tables": ["a", "b"]}])
+        self.assertEqual(got, [("ops[2].maps", "a job picks characters by 10 maps at most, all its filters together")])
 
 
 class CheckFieldsTest(unittest.TestCase):

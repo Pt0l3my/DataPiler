@@ -149,6 +149,35 @@ class IndexPlacesTest(tt.ReadTextTest):
             local = json.loads((self.p.local / name / "seen.json").read_text("utf-8"))
             self.assertEqual([tuple(r) for r in local["tables"][0]["rows"]], want)
 
+    def test_dp40_a_job_shares_who_can_talk_and_who_stands_on_a_map_it_names(self):
+        self.run_row()
+        place = {"op": "index_places", "as": "placed", "maps": "all"}
+        write = {"op": "write_share", "name": "picked", "tables": ["b"], "columns": {"b": SHARED}}
+        for name, pick, want in (("en-0904-talk", {"speakers": True}, [r for r in ROWS if r[3] > 0]),
+                                 ("en-0904-map", {"maps": ["m31_05_00_00"]}, [r for r in ROWS if r[0] == CAVE]),
+                                 ("en-0904-both", {"speakers": True, "maps": ["m31_05_00_00", "m12_00_00_00"]},
+                                  [r for r in ROWS if r[0] == CAVE and r[3] > 0])):
+            self.assertTrue(0 < len(want) <= len(ROWS) // 2, name)       # check 6: at most half of what was read
+            self.job(place, dict({"op": "filter", "as": "b", "rows": "placed"}, **pick), dict(write, name=name), name=name)
+            doc = json.loads((self.p.share / (name + ".json")).read_text("utf-8"))
+            self.assertEqual([tuple(r) for r in doc["tables"][0]["rows"]], want)
+
+    def test_dp40_a_pick_over_its_cap_fails_and_is_not_cut_short(self):
+        self.run_row()
+        place = {"op": "index_places", "as": "placed", "maps": "all"}
+        half = [{"op": "filter", "as": n, "rows": "placed", "speakers": True, "where": {"talkId": w}}
+                for n, w in (("low", {"lt": 200000000}), ("high", {"ge": 200000000}))]
+        speakers = sum(r[3] > 0 for r in ROWS)
+        self.assertGreater(speakers, 1)
+        write = {"op": "write_local", "name": "seen", "tables": ["low", "high"]}
+        with mock.patch.object(jobs, "MAX_PICK", speakers):
+            self.job(place, *half, write, name="en-0905-fits")
+        with mock.patch.object(jobs, "MAX_PICK", speakers - 1):         # two picks, each within it, count together
+            card = self.job(place, *half, write, name="en-0905-over", state="failed")
+        self.assertIn("this job picks %d characters because they can talk, and %d is the most (DP40)"
+                      % (speakers, speakers - 1), json.dumps(card))
+        self.assertFalse((self.p.local / "en-0905-over").exists())
+
     def test_the_card_says_what_the_step_does(self):
         doc = {"format": jobs.FORMAT, "id": "en-0903-card", "title": "x",
                "ops": [{"op": "index_places", "as": "placed", "maps": ["m31_*", "m60_43_39_00"]}, PICK,

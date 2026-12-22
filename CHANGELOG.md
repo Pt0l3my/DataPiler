@@ -13,6 +13,13 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.46 - 2026-12-22
+
+- New: a job's `filter` can pick placed characters in two more ways (DP40, S103): `speakers` keeps those who can talk (a
+  dialogue number above 0), and `maps` keeps those on up to ten maps the job names. Their numbers and places may then go
+  into a share file, as with named characters. A job picks 1,000 characters at most each way, all its filters
+  together. With more it fails and says how many there are: nothing is cut short.
+
 ## 0.2.45 - 2026-12-22
 
 - New: Extract has a row **Characters on maps**. It reads who stands on every map, and where, straight from your game's own

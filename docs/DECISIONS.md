@@ -35,7 +35,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   (DataPiler as the workbench and the replay harness, reading the game through EldenNet's devkit), decided as
   recommended. DP36 (EldenNet's derivation round offline as a DataPiler job, and EldenNet's in-game numbers compared
   with Smithbox's reading of the files), the owner's request (EldenNet O89).
-- **Open.** None.
+- **Open.** DP37 (a job step that asks whether a name holds given words, answered yes or no).
 
 ## DP1
 
@@ -726,3 +726,30 @@ a feature to analyse presence of data in smithbox as well to compare."; then "Ye
 (Recommended)".
 
 **Follows from.** EldenNet O48, O73 to O75 and O89; DP4, DP35. EldenNet's roadmap S7.11.h and i.
+
+## DP37
+
+**A job step that asks whether a name holds given words, answered yes or no** · *2026-12-22 · Open*
+
+**Question.** EldenNet's profiles have to be tied to the game's characters by number. DataPiler's jobs already share
+which rows carry which name number; what is not proved is which number is which person. EldenNet has a list of its own:
+78 profiles and 102 name numbers, each with one or two words that the name should hold, in EldenNet's own spelling. A
+new job step would look each number up in the names imported on this PC and answer yes, no or no text. No share file has
+said anything about a game text before, so this is the owner's to decide. **Options:**
+(a) **Yes, within the bounds below** (recommended): one short job, sent with a run the owner does anyway, ties up to 78
+of EldenNet's 125 named characters at once; its design plans about 30 hours of captures in play for that. It gives up
+this: a yes confirms outside the PC that a name holds words we sent.
+(b) The same job, its answers shown on DataPiler's page only: nothing about a text leaves the PC, but the owner has to
+read out or copy about a hundred answers by hand.
+(c) No: the numbers are tied by the captures in play.
+
+**The bounds of (a).**
+- The words come from the job's file only: one to three a question, each of three letters or more. All of them must
+  stand in the name for a yes.
+- Whole words are compared, without case or accents, split at anything that is no letter.
+- At most 128 questions a job, and a number at most twice in it, with different words.
+- The share file and the log give the number, yes, no or no text, and how many rows carry the number. The name itself
+  stays in the local text database, and is not shown for a no either.
+- The guard's six checks stand as they are.
+
+**Recommendation.** (a).

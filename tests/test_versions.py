@@ -531,7 +531,7 @@ class PageTest(unittest.TestCase):
     def test_s93_the_update_pop_up_has_its_drop_box_in_every_state(self):
         js = (server.PAGE_DIR / "update.js").read_text(encoding="utf-8")
         paint = js[js.index("  function paint(v) {"):js.index("  function paintNewer(")]
-        self.assertIn("add(body, fileZone());", paint)
+        self.assertIn("add(body, fileZone(), kitZone());", paint)
         self.assertNotIn('"up_to_date", "older", "none", "not_installable", "newer", "failed"].indexOf(s) >= 0) add(body, fileZone', paint)
         zone = js[js.index("  function fileZone() {"):js.index("  function giveFile(")]
         self.assertIn('"Drop a DataPiler update here "', zone)

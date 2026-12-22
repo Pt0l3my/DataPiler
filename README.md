@@ -73,6 +73,13 @@ and what changed in [CHANGELOG.md](CHANGELOG.md).
   inside, never older than the one running), and the pop-up shows its sha256 in full: compare it with the one given
   with the file before you press **Install and restart**, which then works as above. No release vouches for a file
   given by hand.
+- **EldenNet's reader from a file:** the pop-up's second box, **Drop an EldenNet devkit update here**, takes
+  `EldenNet-Devkit-Library.zip` and puts it into the **EldenNet devkit folder** set in Settings, so nothing has to be
+  unzipped by hand (DP41). DataPiler checks every file in it against the package's own list, and shows its version, the
+  one you have, and the zip's sha256. **Update the devkit** then writes the package's files over the old ones, and
+  touches nothing else in that folder. If a file can't be written, for example while another program uses it, the old
+  files are put back. If the folder has no reader yet, the package gets a folder of its own inside it. No restart is
+  needed.
 - **At each start** DataPiler checks its own files against the release's manifest and says in the log which differ.
   It repairs nothing. A copy from the repository has no manifest: it can check for a release, but installs one only by
   hand.
@@ -270,6 +277,7 @@ It takes a few seconds, the game may be open or closed, and Smithbox isn't neede
 1. Unzip `EldenNet-Devkit-Library.zip` into a folder of your own, outside the game's folder. Leave its files as they
    are: DataPiler checks the reader, `eldennet-devkit.dll`, against the package's `SHA256SUMS` before it loads it.
 2. In Settings, choose that folder as the **EldenNet devkit folder** and press Save. The game folder must be set too.
+   From then on, a newer package goes in through **Update…** (see "Updating").
 3. In Extract, tick **Game text** and press **Run**. The first time, DataPiler shows EldenNet's words on safe use and
    asks whether to go on.
 
@@ -374,7 +382,8 @@ shared then.
   elsewhere. Its logs show your folders as placeholders (`<GAME>`, `<SMITHBOX>`, `<PROJECT>`, `<DEVKIT>`,
   `<WORKSPACE>`).
 - Jobs are data, never code: a closed set of operations, checked when they are dropped, run only on Start.
-- It writes only inside its own folder, and into the workspace and share folders if you move them in Settings. Its
+- It writes only inside its own folder, into the workspace and share folders if you move them in Settings, and into the
+  EldenNet devkit folder when you press **Update the devkit**. Its
   one use of the internet after the first start is the Update… button, when you press it, and pip after your Y when
   an update changes the Python libraries.
 - It is not a Smithbox plugin and is not affiliated with Smithbox, FromSoftware or Bandai Namco.

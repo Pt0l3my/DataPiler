@@ -67,11 +67,13 @@ class UpdateJs(unittest.TestCase):
         # and, from 0.2.36 (DP32, S91), the fourth: a release zip given by hand goes to /api/update/file
         strings = re.findall(r"\"(/[^\"]*)\"", CODE)
         self.assertTrue(strings)
-        self.assertLessEqual(set(strings), {"/api/update", "/api/update-result", "/api/update/file", "/"}, strings)
+        # and, from 0.2.48 (DP41, S105), the devkit box's two
+        own = {"/api/update", "/api/update-result", "/api/update/file", "/api/devkit", "/api/devkit/file"}
+        self.assertLessEqual(set(strings), own | {"/"}, strings)
         fetched = re.findall(r"\bfetch\(([^,)]*)", CODE)
         self.assertEqual(fetched, ['"/"'])
         for first in re.findall(r"\bapi\(([^,)]*)", CODE):
-            self.assertIn(first, ('"/api/update"', '"/api/update-result"', '"/api/update/file"'))
+            self.assertIn(first.strip('"'), own)
         self.assertNotRegex(CODE, r"https?://")
         self.assertNotIn("XMLHttpRequest", CODE)
         self.assertNotIn("WebSocket", CODE)
@@ -137,6 +139,14 @@ class UpdateJs(unittest.TestCase):
         self.assertLessEqual(used - own, SHARED_CLASSES, used - own)
         defined = set(re.findall(r"\.(up-[a-z0-9-]+)", CSS))
         self.assertLessEqual(own - {"up-lt"}, defined, own - defined)
+
+
+    def test_the_devkits_box(self):
+        self.assertIn("add(body, fileZone(), kitZone());", CODE)              # in every state of the pop-up
+        for action in ("install", "discard"):
+            self.assertIn('pressKit("%s")' % action, CODE)
+        self.assertIn('"Update the devkit"', CODE)
+        self.assertIn('el("div", "mono up-sha", v.file.sha256)', CODE)        # in full, before the press
 
 
 class UpdateCss(unittest.TestCase):

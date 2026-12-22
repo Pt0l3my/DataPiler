@@ -886,6 +886,17 @@ class FoldersApiTest(ApiBase):
         self.api.close()
         self.assertTrue(self.updates.closed and self.folders.closed)
 
+    def test_the_devkits_box(self):
+        """DP41 (S105): the routes reach the folder in Settings; the page's file is checked there."""
+        self.assertEqual(self.get("/api/devkit")["folder"], "")
+        code, r, after = self.post("/api/devkit/file", {"name": "a.zip", "data": "AAAA"})
+        self.assertEqual((code, after, r["file"]), (200, None, None))
+        self.assertIn("not a zip", r["failed"])
+        self.assertEqual(self.post("/api/devkit", {"action": "discard"})[0], 200)
+        self.assertEqual(self.post("/api/devkit", {"action": "install"})[0], 400)
+        self.live.settings = settings.with_values(self.live.settings, devkit_dir=str(self.base / "kit"))
+        self.assertEqual(self.get("/api/devkit")["folder"], str(self.base / "kit"))
+
     def test_settings_view(self):
         old = self.base / "Old" / "Smithbox"
         self.live.settings = settings.with_values(self.live.settings, smithbox_dir=str(self.sb),

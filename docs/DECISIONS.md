@@ -41,6 +41,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   recommended.
   DP39 (how DataPiler reads through the devkit: a small library that hands over what a reader made of a file, never
   a file), decided under DP35 and EldenNet O75, with no new question.
+  DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
 - **Open.** None.
 
 ## DP1
@@ -865,3 +866,27 @@ who can talk, and at most 1,000 on at most ten maps.
 **Owner's words.** "Allow both picks".
 
 **Follows from.** DP8 and DP39; EldenNet's questions on the roster's unnamed speakers. Built in 0.2.46 (S103).
+
+## DP41
+
+**EldenNet's reader updated from a file dropped on the Update pop-up** · *2026-12-22 · The owner's request*
+
+**The owner's request.** "can you also add a feature for datapiler to update the devkit (whatever folder is set, updates
+files there), could be a second dropzone in the update UI."
+
+**Decision.** As asked, in 0.2.48 (S105). The Update pop-up has a second box, which takes `EldenNet-Devkit-Library.zip`.
+DataPiler checks the zip as it checks a release given by hand (DP32): its size, its shape, and every file against the
+package's own `SHA256SUMS`. It shows the version, the one that is there, and the zip's sha256 in full. On **Update the
+devkit** it writes the package's files into the folder set in Settings, and puts the old ones back if one can't be
+written.
+
+**What this changes.** Until now DataPiler wrote only inside its own folder, the workspace and the share folder. It now
+also writes into the EldenNet devkit folder, on that press alone, and only the package's own files. It refuses a devkit
+folder inside the game's folder.
+
+**Bounds.** The box takes the reader's package alone. EldenNet's other packages, such as DP36's tool, are unzipped by hand
+as before. DataPiler still bundles nothing of the devkit, and doesn't look for a newer one on the internet.
+
+**Owner's words.** As above.
+
+**Follows from.** DP32 and DP39.

@@ -13,6 +13,14 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.48 - 2026-12-22
+
+- New: the Update pop-up has a second box, **Drop an EldenNet devkit update here** (DP41, S105). It takes
+  `EldenNet-Devkit-Library.zip`, checks every file in it, shows its version and sha256, and on **Update the devkit** puts
+  its files into the devkit folder set in Settings. If one can't be written, the old files are put back. DataPiler
+  doesn't restart for it.
+- Changed: a file dropped anywhere on the pop-up goes to the box its name belongs to.
+
 ## 0.2.47 - 2026-12-22
 
 - New: **Save logs** on the Terminal tab. It packs DataPiler's own log with its older parts, the update's log, every job's

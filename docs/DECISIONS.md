@@ -197,6 +197,9 @@ the notices. 0.1.0's draft stays as it was built.
 **Owner's words.** "alright" (to the exe's explanation), then: "let's do both then (in future releases), as separate
 doc in github release and inside zip."
 
+*Later (2026-12-23):* an update made for the owner holds EldenNet's reader too (DP45). For a release made on GitHub that is
+still open (DP46).
+
 ## DP10
 
 **The zip's folder has no version** · *2026-11-08 · Decided by the owner*
@@ -1042,14 +1045,16 @@ in Settings.
 **How a release made on GitHub gets EldenNet's reader** · *2026-12-23 · Open*
 
 **Question.** The release workflow builds DataPiler's zip on GitHub, where the reader's package isn't. A release without it,
-installed over a copy that has it, would take the reader away. The packages made so far are test builds for the owner alone. How
-should a public release get the reader?
+installed over a copy that has it, would take the reader away. The packages made so far are test builds for the owner alone, and
+DP39 keeps this library out of EldenNet's package for players, because it hands data to any program that loads it. Should a
+public release hold the reader, and how does it get it?
 
 **Options.**
-(a) **The workflow builds it from EldenNet's public source, at a commit that DataPiler names** (recommended). Anyone can then see
-what it was made from, as with `DataPiler.exe`.
+(a) **Yes: the workflow builds it from EldenNet's public source, at a commit that DataPiler names** (recommended). Anyone can
+then see what it was made from, as with `DataPiler.exe`. The source is public already, so this gives nobody a new power, but it
+is the first time that the library is handed out ready to use.
 (b) The owner attaches the package to the draft release by hand.
-(c) Public releases go without it, and say so.
+(c) No: public releases go without it, say so, and leave a reader that is there where it is.
 
 **Until then** the workflow stops at its first step, and updates are made with `tools/release.sh`.
 

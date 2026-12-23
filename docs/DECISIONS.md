@@ -44,6 +44,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
 - **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484. DP43 (a): the
   great fights' numbers read from the game's event scripts, from EldenNet's K496.
+- **Open since 2026-12-23.** DP44: every place in the event scripts that sets one of EldenNet's own flags, from a question
+  of the Lore session's.
 
 ## DP1
 
@@ -977,3 +979,28 @@ and the flags of one fall stand in the order in which the event sets them (since
 Nothing else of the bounds changes: numbers only, and of no other step.
 
 **Follows from.** DP3, DP8, DP21, DP35 and DP39; EldenNet's O48, O59 and K496.
+
+## DP44
+
+**Where the event scripts set a flag that EldenNet reads** · *2026-12-23 · Open*
+
+**Question.** EldenNet's characters say that a great foe has fallen when the foe's flag is set. DP43's file showed that this can
+go wrong: Morgott's fall sets Margit's flags too. DP43 covers what is set as a foe falls and no other step of a script, so
+it can't show a flag that something else sets, such as a quest's end or the capital's burning. May DataPiler look through the
+event scripts for every place that sets or takes back a flag that EldenNet names?
+
+**Options.**
+(a) **Yes, for flags that the job names** (recommended), within the bounds below.
+(b) No: EldenNet goes by DP43's file, and a flag that something else sets shows only when a line turns out wrong in play.
+
+**The bounds of (a).** The job lists the flags, at most 200, each one EldenNet already uses. For each place in an event script
+that sets or takes back one of them there is one row: the flag, the map, the event's number, and which of the two it does.
+Numbers only: no text, no name, no script, no flag that wasn't asked about and no other step. The share file is for research.
+
+**The work.** A small addition to the reader and one more step in DataPiler. For the owner it is a new version of both
+packages and one run of under a minute, put together with the next run that is needed anyway. What it can't see: flags set by
+the game's program itself or by the characters' talk scripts.
+
+**Recommendation.** (a). It is no hurry.
+
+**Follows from.** DP43; EldenNet's O48 and O51.

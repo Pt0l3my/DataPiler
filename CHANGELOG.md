@@ -3,6 +3,16 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.63 - 2026-12-23
+
+- New: a job can ask which item goes with a flag that it names, or which flag with an item, and whether the item's name holds
+  words of the job's own (`check_items`, DP47, S121). The answers are yes, no or no text, and the numbers of the lot, the flag,
+  the item and its kind. The name stays on your PC. At most 128 questions a job.
+- DataPiler can read the game's item lots (`ItemLotParam_map` and `ItemLotParam_enemy`). Nothing of them goes into a share file
+  but what such a question picks.
+- The flag search (`read_flags`) also gives the first and the last flag of the range that a step takes (DP48).
+- Holds the reader devkit.16 (interface 11).
+
 ## 0.2.62 - 2026-12-23
 
 - New: DataPiler's update holds EldenNet's reader too (DP45, S120). There is one file to drop from now on, and a newer

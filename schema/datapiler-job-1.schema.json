@@ -87,6 +87,9 @@
             "$ref": "#/$defs/op_check_names"
           },
           {
+            "$ref": "#/$defs/op_check_items"
+          },
+          {
             "$ref": "#/$defs/op_filter"
           },
           {
@@ -291,7 +294,9 @@
             "KeyAssignParam_TypeA",
             "KeyAssignParam_TypeB",
             "KeyAssignParam_TypeC",
-            "KeyAssignMenuItemParam"
+            "KeyAssignMenuItemParam",
+            "ItemLotParam_map",
+            "ItemLotParam_enemy"
           ]
         },
         "fields": {
@@ -1209,6 +1214,68 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "ItemLotParam_map"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "ItemLotParam_enemy"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -1255,7 +1322,9 @@
             "KeyAssignParam_TypeA",
             "KeyAssignParam_TypeB",
             "KeyAssignParam_TypeC",
-            "KeyAssignMenuItemParam"
+            "KeyAssignMenuItemParam",
+            "ItemLotParam_map",
+            "ItemLotParam_enemy"
           ]
         },
         "fields": {
@@ -1368,7 +1437,7 @@
     },
     "op_read_flags": {
       "type": "object",
-      "description": "Where the event scripts of the player's own game set a flag that the job names, or take it back, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each place: flag, map (0 for the script that belongs to none), event and sets (true: sets it, false: takes it back). A flag without a row is set by no script that was read; the game's own program or a character's talk script may still set it. At most 200 flags a job. It may go to a share file for research only, with the label script_flags (DP44).",
+      "description": "Where the event scripts of the player's own game set a flag that the job names, or take it back, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each place: flag, map (0 for the script that belongs to none), event, sets (true: sets it, false: takes it back), and first and last, the range of flags that the step takes (the flag itself, twice, for a step that takes it alone; DP48). A flag without a row is set by no script that was read; the game's own program or a character's talk script may still set it. At most 200 flags a job. It may go to a share file for research only, with the label script_flags (DP44).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1857,6 +1926,87 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "op_check_items": {
+      "type": "object",
+      "description": "Which item goes with a flag that the job names, or which flag with an item, and whether the item's name holds given words (0.2.63, DP47). rows: the game's item lots (ItemLotParam_map or ItemLotParam_enemy) as fetch_rows of the same job read them, with getItemFlagId and lotItemId01, lotItemCategory01 and getItemFlagId01 (to 08), after a check_fields that names them. Each question names a flag or an item's number, and 1 to 3 words of the job's own, each one word of letters alone; all must stand in the name as whole words, without case or accents. The table holds numbers only, a row for each item of a lot that a question picks: question (its place in the list, from 0), row (the lot's number; -1 when the number asked about stands in no lot), flag, item, kind (1 goods, 2 weapon, 3 armour, 4 talisman, 5 ash of war: a lead) and holds (1 yes, 0 no, -1 no text to compare). At most 128 questions a job, those of check_names included, and a number at most twice, each time with other words. Neither a name nor a word leaves the PC in an answer. No other table made of the item lots reaches a share file.",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "rows",
+        "questions"
+      ],
+      "properties": {
+        "op": {
+          "const": "check_items"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "rows": {
+          "$ref": "#/$defs/table"
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "flag",
+                  "words"
+                ],
+                "properties": {
+                  "flag": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "words": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 32
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "item",
+                  "words"
+                ],
+                "properties": {
+                  "item": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "words": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 32
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }

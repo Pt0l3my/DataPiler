@@ -12,7 +12,7 @@ A binder and layer that is not in "tables" is not there.
 "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with null for a row and a talk that the part doesn't have; a
 map that is not in it is not there.
 "scripts": {"<map's number>": {"answer", "amiss", "shared": numbers; "header": numbers; "fights": [[what, kind, event,
-entity, number, after], ...], "flags": [[flag, event, sets, how, kind], ...], "ranges", "odd_ranges": numbers}},
+entity, number, after], ...], "flags": [[flag, event, sets, how, kind, first, last], ...], "ranges", "odd_ranges": numbers}},
 likewise; of its flags those are handed over that were asked for.
 "masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
@@ -62,7 +62,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 10)
+        return self.plan.get("abi", 11)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole

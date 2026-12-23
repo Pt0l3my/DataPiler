@@ -27,7 +27,7 @@ import struct
 import sys
 import time
 
-ABI = 10                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 11                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -127,7 +127,7 @@ class _Cave(ctypes.Structure):
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakePlace = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 class _Flag(ctypes.Structure):
-    _fields_ = [(name, ctypes.c_uint32) for name in ("flag", "event", "sets", "how", "kind")]
+    _fields_ = [(name, ctypes.c_uint32) for name in ("flag", "event", "sets", "how", "kind", "first", "last")]
 
 
 class _FlagCount(ctypes.Structure):

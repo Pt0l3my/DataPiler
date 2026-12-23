@@ -46,10 +46,10 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   great fights' numbers read from the game's event scripts, from EldenNet's K496. DP44 (a): every place in the event
   scripts that sets one of EldenNet's own flags, from a question of the Lore session's.
   DP45 (EldenNet's reader inside DataPiler's update, one zip from now on), the owner's request; it supersedes DP41.
+  DP47 (a): the names check for items' names too, by the flags they set. DP48 (a): the flag search for numbers that
+  EldenNet holds as leads, with the range a step takes. Both from EldenNet's K538.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
-  DP47 (the names check for items' names too) and DP48 (the flag search for numbers that EldenNet holds as leads, with the
-  range a step covers), both from EldenNet's K538 and both recommended.
 
 ## DP1
 
@@ -1020,6 +1020,9 @@ the game's program itself or by the characters' talk scripts.
 the job names within its range, and only while these steps are laid out as ranges over all the scripts. A place that the same
 event holds twice is one row.
 
+*Later (2026-12-23):* DP48 widens two of these bounds. A job may also name a flag that EldenNet holds as a written lead, and a
+row gives the first and the last flag of the range.
+
 **Follows from.** DP43; EldenNet's O48 and O51.
 
 ## DP45
@@ -1064,7 +1067,7 @@ is the first time that the library is handed out ready to use.
 
 ## DP47
 
-**The names check for items' names too** · *2026-12-23 · Open*
+**The names check for items' names too** · *2026-12-23 · Decided by the owner, as recommended*
 
 **Question.** EldenNet matched 49 steps of the characters' quests with numbers from its own notes. Twenty-one of them are flags
 that the game sets as a character hands an item over, and nobody has checked which item each belongs to. A wrong number would
@@ -1087,11 +1090,20 @@ yes, no or no text. The name stays on the PC.
 
 **Recommendation.** (a).
 
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow both checks" (this one and DP48).
+
+**As built, 2026-12-23 (S121).** A question names a flag or an item's number, so the 128 questions of DP38 are the bound that
+counts, and a flag may be asked about twice, as a name number may. A lot can hold several items: each one that carries the flag
+is a row. Only the table of the lots that are handed over or picked up is read (`ItemLotParam_map`). It is read row by row, so the
+run takes a few minutes and not under one.
+
 **Follows from.** DP3, DP8, DP38 and DP42; EldenNet's K538 and its log's y1.60.
 
 ## DP48
 
-**The flag search for numbers that EldenNet holds as leads** · *2026-12-23 · Open*
+**The flag search for numbers that EldenNet holds as leads** · *2026-12-23 · Decided by the owner, as recommended*
 
 **Question.** DP44 lets a job look through the event scripts for flags that it names, "each one EldenNet already uses", and shares
 nothing of "a flag that wasn't asked about". Two things that EldenNet now asks for go past that. First, the 49 steps' numbers are
@@ -1111,5 +1123,12 @@ last number. At most 200 flags a job, as before; numbers only; the share file is
 DP47's.
 
 **Recommendation.** (a).
+
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow both checks" (this one and DP47).
+
+**As built, 2026-12-23 (S121).** Each row has two more numbers, the first and the last flag of the step's range; they are the flag
+itself for a step that takes it alone. Two ranges in one event are two rows.
 
 **Follows from.** DP44; EldenNet's K538.

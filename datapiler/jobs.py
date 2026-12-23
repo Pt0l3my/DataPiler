@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
 from . import VERSION, conversion, devkit_text, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
-from . import places, textdb, textures
+from . import items, places, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -35,7 +35,8 @@ MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
-       "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "filter",
+       "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
+       "check_items", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
 
@@ -62,7 +63,7 @@ MAX_IN = 1_000
 MAX_PICK = 1_000                         # filter's `ids`: an explicit list of row ids (DP8)
 MAX_PICK_MAPS = 10                       # DP40: the maps a job may name to pick characters by, all its filters together
 MAX_LOCAL_TABLES = 16
-MAX_QUESTIONS = 128                      # check_names, over the whole job (DP38)
+MAX_QUESTIONS = 128                      # check_names and check_items, over the whole job (DP38, DP47)
 MAX_ASKS = 2                             # how often a job asks about one number, each time with other words (DP38)
 MAX_WORDS = 3                            # the words of one question (DP38)
 WORD_LETTERS = (3, 32)                   # the letters of one word (DP38)
@@ -95,6 +96,8 @@ ARGS: dict[str, dict[str, bool]] = {
     "unused_names": {"as": True, "rows": True, "key": True, "text": True},
     # S100 (DP38): whether the names with given numbers hold given words; the job's own words, never the names
     "check_names": {"as": True, "rows": True, "key": True, "text": True, "questions": True},
+    # S121 (DP47): which item goes with a flag the job names, or the reverse, and whether its name holds the job's words
+    "check_items": {"as": True, "rows": True, "questions": True},
     "count": {"as": True, "rows": True, "by": False, "where": False},
     "distinct": {"as": True, "rows": True, "by": True},
     "write_local": {"name": True, "tables": True, "columns": False},
@@ -121,7 +124,7 @@ READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
-COMPUTES = ("join_names", "unused_names", "check_names", "filter", "count", "distinct")
+COMPUTES = ("join_names", "unused_names", "check_names", "check_items", "filter", "count", "distinct")
 IMAGES = ("make_map_overview", "draw_heights", "draw_floor")
 WRITES = ("write_local", "write_share", *IMAGES)
 
@@ -169,6 +172,8 @@ RESEARCH_LABELS: dict[str, tuple[str, ...]] = {MAP_COORDS: fields.MAP_PARAMS, KE
 DP8_RULE = ("a share file holds ids and numbers only for rows a job picked for a purpose (DP8): keep the named rows "
             "(a filter on named after join_names), pick an explicit list of ids (a filter with ids), or count them by "
             "columns that hold no ids")
+ITEMS_RULE = ("of the game's item lots a share file holds only what check_items picks, by the flags or the item numbers "
+              "that a job names (DP47)")
 FIGHTS_RULE = ("what the game's event scripts say of its great fights goes into a share file for research alone, marked with "
                "the note `great_fights` (DP43)")
 FLAGS_RULE = ("where the game's event scripts set a flag goes into a share file for research alone, marked with the note "
@@ -179,7 +184,11 @@ TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true 
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
               "weapon_names": "the weapon names", "protector_names": "the armour names",
-              "area_names": "the names of the graces' areas"}
+              "area_names": "the names of the graces' areas", "goods_names": "the names of goods",
+              "accessory_names": "the talisman names", "gem_names": "the names of the ashes of war"}
+
+# What a question names its number with: a name number for check_names, a flag or an item's number for check_items.
+_ASKED = {"id": "a name number", "flag": "a flag's number", "item": "an item's number"}
 
 _PARAM_LIST = ", ".join(fields.PARAMS)
 _OP_LIST = ", ".join(OPS)
@@ -381,9 +390,9 @@ class _Checker:
         self.maps: set[str] = set()
         self.families: set[str] = set()
         self.source_param: dict[int, str] = {}      # ops[i] -> the param its fetch_rows reads (DP21)
-        self.questions = 0                           # of every check_names so far (DP38)
+        self.questions = 0                           # of every check_names and check_items so far (DP38, DP47)
         self.flags = 0                               # of every read_flags so far (DP44)
-        self.asked: dict[int, list[frozenset[str]]] = {}     # name number -> the words of each question about it
+        self.asked: dict[tuple[str, int], list[frozenset[str]]] = {}   # what a question names -> the words of each about it
         self.checked: dict[str, set[str]] = {}       # param -> the fields an earlier check_fields names (DP24)
 
     def add(self, where: str, text: str, op: int | None = None) -> None:
@@ -869,10 +878,35 @@ class _Checker:
             self.lineage[as_] = Lineage("narrowed", i, "check_names", "nameId", ("nameId",), True, False, "", ()) \
                 if ok else None
 
-    def question_list(self, place: str, v: object, i: int) -> None:
-        """DP38's bounds. A refusal names the place and never quotes a word."""
+    def op_check_items(self, place: str, i: int, o: dict) -> None:
+        """S121 (DP47): the lots' places that the questions' flags or item numbers pick, one by one, so the table is narrowed
+        from the start; check 6 measures it against all of the lots."""
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        r = self.ref(place + ".rows", o["rows"], i) if "rows" in o else None
+        if "questions" in o:
+            self.question_list(place + ".questions", o["questions"], i, ("flag", "item"))
+        if r is not None and r[1] is not None:
+            lin, names = self.lineage.get(r[0]), [c for c, _ in r[1]]
+            lots = lin is not None and lin.source_op == "fetch_rows" and lin.per_row and \
+                self.source_param.get(lin.source) in fields.LOT_PARAMS
+            if not lots or "id" not in names or not items.slots(names):
+                self.add(place + ".rows", "check_items reads the rows of %s as fetch_rows made them, with the item and the "
+                                          "kind of one place at least (`lotItemId01` and `lotItemCategory01`)"
+                         % " or ".join(fields.LOT_PARAMS), i)
+            elif not items.has_flags(names) and isinstance(o.get("questions"), list) and \
+                    any(isinstance(q, dict) and "flag" in q for q in o["questions"]):
+                self.add(place + ".rows", "a question asks about a flag, and these rows have none (`%s`)"
+                         % items.ROW_FLAG, i)
+        if as_ is not None:
+            self.tables[as_] = list(items.COLUMNS)
+            self.lineage[as_] = Lineage("narrowed", i, "check_items", None, (), True, False, "")
+
+    def question_list(self, place: str, v: object, i: int, by: tuple[str, ...] = ("id",)) -> None:
+        """DP38's bounds, and DP47's. `by`: the keys a question may name its number with, one of them in each. A refusal names
+        the place and never quotes a word."""
+        form = " or ".join("{\"%s\": %s, \"words\": [its words]}" % (k, _ASKED[k]) for k in by)
         if not isinstance(v, list) or not v:
-            self.add(place, "must be a list of questions, each {\"id\": a name number, \"words\": [its words]}", i)
+            self.add(place, "must be a list of questions, each %s" % form, i)
             return
         self.questions += len(v)
         if self.questions > MAX_QUESTIONS:
@@ -880,11 +914,13 @@ class _Checker:
             return
         for j, q in enumerate(v):
             at = "%s[%d]" % (place, j)
-            if not isinstance(q, dict) or set(q) != {"id", "words"} or _dups(q):
-                self.add(at, "a question is {\"id\": a name number, \"words\": [its words]}, with no other key", i)
+            key = next((k for k in by if isinstance(q, dict) and set(q) == {k, "words"}), None)
+            if key is None or _dups(q):
+                self.add(at, "a question is %s, with no other key" % form, i)
                 continue
-            if not _is_int(q["id"], 0, INT32[1]):
-                self.add(at + ".id", "not a name number (a whole number, 0 or above)", i)
+            low = 0 if key == "id" else 1
+            if not _is_int(q[key], low, INT32[1]):
+                self.add("%s.%s" % (at, key), "not %s (a whole number, %d or above)" % (_ASKED[key], low), i)
                 continue
             words = q["words"]
             if not isinstance(words, list) or not 1 <= len(words) <= MAX_WORDS:
@@ -901,11 +937,11 @@ class _Checker:
             if len(folded) != len(words):
                 self.add(at + ".words", "a word is given twice", i)
                 continue
-            before = self.asked.setdefault(q["id"], [])
+            before = self.asked.setdefault((key, q[key]), [])
             if folded in before:
                 self.add(at, "the same question is asked twice", i)
             elif len(before) >= MAX_ASKS:
-                self.add(at + ".id", "a job asks about one number %d times at most" % MAX_ASKS, i)
+                self.add("%s.%s" % (at, key), "a job asks about one number %d times at most" % MAX_ASKS, i)
             else:
                 before.append(folded)
 
@@ -1187,6 +1223,10 @@ class _Checker:
                 if lin.kind != "aggregate" and not (isinstance(o.get("notes"), list) and label in o["notes"]):
                     self.add("%s.tables[%d]" % (place, j), "`%s` - %s" % (t, rule), i)
                 continue
+            if lin is not None and lin.source_op == "fetch_rows" and lin.kind != "aggregate" and \
+                    self.source_param.get(lin.source) in fields.LOT_PARAMS:
+                self.add("%s.tables[%d]" % (place, j), "`%s` - %s" % (t, ITEMS_RULE), i)
+                continue
             if lin is not None and lin.kind == "raw":
                 if research_rows(lin, self.source_param, research):
                     continue                    # DP21, DP37: its label's table's rows, for research, never committed
@@ -1319,6 +1359,7 @@ _CHECKS = {
     "join_names": _Checker.op_join_names,
     "unused_names": _Checker.op_unused_names,
     "check_names": _Checker.op_check_names,
+    "check_items": _Checker.op_check_items,
     "filter": _Checker.op_filter,
     "count": _Checker.op_count,
     "distinct": _Checker.op_distinct,
@@ -1576,6 +1617,11 @@ def _line(o: dict) -> str:
                 "many rows of %s carry it - the names stay on this PC"
                 % (_plural(len({q["id"] for q in o["questions"]}), "number", "numbers"), TEXT_WORDS[o["text"]],
                    o["rows"]))
+    if op == "check_items":
+        flags_, items_ = (len({q[k] for q in o["questions"] if k in q}) for k in ("flag", "item"))
+        return ("which rows of %s carry %s that the job names, with the items' numbers and kinds, and whether an item's name "
+                "holds the words the job gives: yes, no or no text - the names stay on this PC" % (o["rows"], _and(
+                    [_plural(n, *w) for n, w in ((flags_, ("flag", "flags")), (items_, ("item", "items"))) if n])))
     if op == "join_names":
         return "join %s with %s - local" % (o["rows"], TEXT_WORDS[o["text"]])
     if op == "filter":
@@ -1818,6 +1864,9 @@ def summary(job: Job) -> str:
         elif op == "check_names":
             computes.append("the answers to %s about names, yes or no"
                             % _plural(sum(len(o["questions"]) for o in ops), "question", "questions"))
+        elif op == "check_items":
+            computes.append("the answers to %s about items' names, yes or no"
+                            % _plural(sum(len(o["questions"]) for o in ops), "question", "questions"))
         elif op == "filter":
             computes.append(_plural(n, "filter", "filters"))
         elif op == "count":
@@ -1941,6 +1990,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(UNUSED_COLUMNS)
         elif op == "check_names":
             tables[o["as"]] = list(NAME_CHECK_COLUMNS)
+        elif op == "check_items":
+            tables[o["as"]] = list(items.COLUMNS)
         elif op == "filter":
             tables[o["as"]] = list(tables[o["rows"]])
         elif op == "count":

@@ -379,13 +379,14 @@ shared then.
   `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37), one marked `great_fights` the numbers
   that the game's event scripts hold of its great fights: whose name is on a health bar and which flags are set when the
   foe falls (`read_fights`, DP43), and one marked `script_flags` where those scripts set a flag that the job names, or
-  take it back, for 200 flags at most (`read_flags`, DP44). Nothing else of a script is read. Each label lets through only
-  its own
-  tables. Extract's own share files hold counts only.
-- **One step says something about a name, and only yes or no** (`check_names`, DP38, DP42): a job may ask whether the
+  take it back, with the range of flags that the step takes, for 200 flags at most (`read_flags`, DP44, DP48). Nothing else of
+  a script is read. Each label lets through only its own tables. Extract's own share files hold counts only.
+- **Two steps say something about a name, and only yes or no** (`check_names`, DP38, DP42, and `check_items`, DP47): a job may ask whether the
   names of characters or places with given numbers hold words that the job itself gives, one to three a question and at most 128 questions. The
   answers, yes, no or no text, go into its share file as numbers. The name stays on your PC and is never shown, in
-  the file, on the page or in the log.
+  the file, on the page or in the log. `check_items` asks the same about items: the job names a flag, or an item's number, and
+  its share file gets the numbers of the item lots that carry it, with the item's number and kind. Nothing else of the item
+  lots is shared.
 - **Settings asks you one thing about your game:** whether its expansion is installed. Share files record your answer,
   and wait until you have given it. Detect reads Steam's app manifest and shows the DLC app ids it lists; as a DLC app
   may be an artbook or a soundtrack, it offers Yes and No and you choose. It is saved only when you press Use.

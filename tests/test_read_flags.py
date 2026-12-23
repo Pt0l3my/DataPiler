@@ -1,4 +1,4 @@
-"""read_flags (DP44, settled S119): where the game's event scripts set a flag that a job names, or take it back, through
+"""read_flags (DP44 and DP48, settled S119 and S121): where the game's event scripts set a flag that a job names, or take it back, through
 EldenNet's reader. The helper process is DataPiler's own; the library in it is a stand-in (reader_standin.py) with invented
 numbers. Covered: the job's list and its bounds, what is kept, the counts in the log, and the label a share file needs."""
 
@@ -20,13 +20,16 @@ READ = {"op": "read_flags", "as": "places", "flags": ASKED}
 ALL = [c for c, _ in flags.COLUMNS]
 WRITE = {"op": "write_share", "name": "set", "tables": ["places"], "columns": {"places": ALL}, "notes": ["script_flags"]}
 SCRIPTS = {
-    # flag, event, sets, how, kind
-    str(CASTLE): {"flags": [[9101, 10002800, 1, ALONE, 66], [9101, 10002900, 1, ALONE, 69], [9101, 10002900, 1, RANGE, 22],
-                            [77, 10002900, 1, ALONE, 66], [310, 5, 1, ALONE, 50]]},
-    str(CAVE): {"flags": [[9101, 90005300, 1, ALONE, 66]]},
-    str(NONE): {"flags": [[310, 900, 0, RANGE, 22], [118, 900, 0, ALONE, 66]]}}
-ROWS = [(118, 0, 900, False), (310, 0, 900, False), (9101, CASTLE, 10002800, True), (9101, CASTLE, 10002900, True),
-        (9101, CAVE, 90005300, True)]
+    # flag, event, sets, how, kind, first, last
+    str(CASTLE): {"flags": [[9101, 10002800, 1, ALONE, 66, 9101, 9101], [9101, 10002900, 1, ALONE, 69, 9101, 9101],
+                            [9101, 10002900, 1, RANGE, 22, 9101, 9101], [77, 10002900, 1, ALONE, 66, 77, 77],
+                            [310, 5, 1, ALONE, 50, 310, 310]]},
+    str(CAVE): {"flags": [[9101, 90005300, 1, ALONE, 66, 9101, 9101]]},
+    str(NONE): {"flags": [[310, 900, 0, RANGE, 22, 300, 319], [310, 900, 0, RANGE, 22, 310, 330],
+                          [118, 900, 0, ALONE, 66, 118, 118]]}}
+ROWS = [(118, 0, 900, False, 118, 118), (310, 0, 900, False, 300, 319), (310, 0, 900, False, 310, 330),
+        (9101, CASTLE, 10002800, True, 9101, 9101), (9101, CASTLE, 10002900, True, 9101, 9101),
+        (9101, CAVE, 90005300, True, 9101, 9101)]
 
 
 def reading(rows, ranges=0, odd=0):
@@ -36,22 +39,27 @@ def reading(rows, ranges=0, odd=0):
 
 class SettleTest(unittest.TestCase):
     def test_the_helper_hands_over_the_library_s_own_flag(self):
-        self.assertEqual(struct.calcsize("<5I") + 4, flags.RECORD.layout.size)
+        self.assertEqual(struct.calcsize("<7I") + 4, flags.RECORD.layout.size)
         self.assertEqual([n for n, _ in devkit_helper._FlagCount._fields_], [*flags.COUNTS, "header"])
+        self.assertEqual([n for n, _ in devkit_helper._Flag._fields_][-2:], ["first", "last"])
+        good = (CAVE, 5, 1, 1, RANGE, 22, 4, 6)
+        self.assertTrue(flags.RECORD.right(good))
+        for first, last in ((6, 9), (1, 4)):                  # a range that doesn't hold the flag is no answer
+            self.assertFalse(flags.RECORD.right((*good[:6], first, last)))
 
     def test_a_kind_of_step_that_isn_t_known_is_left_out(self):
-        got, kinds = flags.settle(reading([(CAVE, 5, 1, 1, ALONE, 66), (CAVE, 5, 2, 1, ALONE, 50), (CAVE, 5, 1, 1, ALONE, 69),
-                                           (NONE, 5, 1, 0, ALONE, 2)]))
-        self.assertEqual(got, [(5, 0, 1, False), (5, CAVE, 1, True)])
+        got, kinds = flags.settle(reading([(CAVE, 5, 1, 1, ALONE, 66, 5, 5), (CAVE, 5, 2, 1, ALONE, 50, 5, 5),
+                                           (CAVE, 5, 1, 1, ALONE, 69, 5, 5), (NONE, 5, 1, 0, ALONE, 2, 5, 5)]))
+        self.assertEqual(got, [(5, 0, 1, False, 5, 5), (5, CAVE, 1, True, 5, 5)])
         self.assertEqual(kinds, [flags.Kind(2, 1, True), flags.Kind(50, 1, False), flags.Kind(66, 1, True),
                                  flags.Kind(69, 1, True)])
         self.assertEqual(flags.settle(reading([])), ([], []))
 
     def test_ranges_are_believed_when_their_steps_are_laid_out_as_ranges(self):
-        rows = [(CAVE, 5, 1, 1, RANGE, 22), (CAVE, 5, 2, 0, ONE, 17), (CAVE, 5, 3, 1, ALONE, 66)]
+        rows = [(CAVE, 5, 1, 1, RANGE, 22, 1, 9), (CAVE, 5, 2, 0, ONE, 17, 5, 6), (CAVE, 5, 3, 1, ALONE, 66, 5, 5)]
         self.assertEqual(len(flags.settle(reading(rows, 40, 2))[0]), 3)
         got, kinds = flags.settle(reading(rows, 40, 3))
-        self.assertEqual(got, [(5, CAVE, 3, True)])
+        self.assertEqual(got, [(5, CAVE, 3, True, 5, 5)])
         self.assertEqual([k.kept for k in kinds], [True, False, False])
 
     def test_what_the_log_says_of_them(self):
@@ -131,15 +139,15 @@ class ReadFlagsTest(tt.ReaderBase):
         for words in ("3 scripts read, 0 not", "21 steps set one flag or take it back, 6 do it to a range, 0 of the ranges' "
                       "kinds are laid out otherwise; 3 events have the number of a flag asked about",
                       "steps of kind 50 gave 1 places: left out", "steps of kind 66 gave 3 places: kept",
-                      "5 places for 4 flags asked about; 1 are set, 1 of them in more than one place, 2 are taken back, 3 are "
+                      "6 places for 4 flags asked about; 1 are set, 1 of them in more than one place, 2 are taken back, 3 are "
                       "set by no script that was read"):
             self.assertIn(words, said)
-        for word in ("9101", "9410", "10002800", str(self.p.root)):
+        for word in ("9101", "9410", "10002800", "330", str(self.p.root)):
             self.assertNotIn(word, said)
 
     def test_a_flag_nobody_asked_about_is_never_handed_on(self):
         self.run_it(dict(READ, flags=[77]), dict(WRITE, name="en-0921-dp44"), name="en-0921-dp44")
-        self.assertEqual([tuple(r) for r in self.shared("en-0921-dp44")["tables"][0]["rows"]], [(77, CASTLE, 10002900, True)])
+        self.assertEqual([tuple(r) for r in self.shared("en-0921-dp44")["tables"][0]["rows"]], [(77, CASTLE, 10002900, True, 77, 77)])
 
     def test_flags_that_no_script_sets_give_an_empty_table(self):
         self.run_it(dict(READ, flags=[5]), dict(WRITE, name="en-0922-dp44"), name="en-0922-dp44")

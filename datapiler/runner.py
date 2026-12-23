@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, flags, heights, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, textures
+from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -73,7 +73,8 @@ GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable 
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
          "make_map_overview": "tiles", "draw_heights": "tiles", "draw_floor": "cells", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
-         "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
+         "join_names": "rows", "unused_names": "names", "check_names": "names", "check_items": "questions",
+         "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
@@ -2066,6 +2067,8 @@ class Runner:
             return self._join_names(ctx, i, o)
         if op == "check_names":
             return self._check_names(ctx, i, o)
+        if op == "check_items":
+            return self._check_items(ctx, i, o)
         if op == "filter":
             cols, rows = ctx.tables[o["rows"]]
             keep = _predicate(o.get("where"), cols)
@@ -3109,10 +3112,10 @@ class Runner:
                    for c in textdb_mod.IN_CONTAINERS.get(text) or dict.fromkeys(c for c, _ in pairs)):
             raise _Fail(_not_imported(text))
 
-    def _verified_ids(self, ctx: _Ctx, i: int, op: str, text: str, numbers: set[int]) -> set[int]:
+    def _verified_ids(self, ctx: _Ctx, i: int, op: str, text: str, numbers: set[int], *, must: bool = True) -> set[int]:
         """The entries of a text set, once its wrappers are verified with the owner's own data: P3's leads (ER01's) are
         used only when at least half of the rows' name numbers resolve in them. The share that did goes into the share
-        file's provenance."""
+        file's provenance. When they don't, the step stops, or without `must` goes on with none of the set's entries."""
         from . import textdb as textdb_mod
         words = jobs.TEXT_WORDS[text]
         pairs = textdb_mod.TEXT_SETS.get(text) or ()
@@ -3130,6 +3133,10 @@ class Runner:
             tables = "; ".join("%d %d" % x for x in self.textdb.standing(numbers, lang)[:8]) or "none"
             ctx.log.info("op %s %s: of the %s name numbers, these text tables hold: %s", i, own(op),
                          logbook.n(len(numbers)), own(tables))
+        if resolved * 2 < len(numbers) and not must:
+            ctx.log.warn("op %s %s: %s of %s numbers have a text in %s, too few to believe that it names them: it is left out",
+                         i, own(op), logbook.n(resolved), logbook.n(len(numbers)), own(text))
+            return set()
         if resolved * 2 < len(numbers):
             raise _Fail("only %s%% of the rows' name numbers (%s of %s) resolve in the wrappers %s of %s: at least "
                         "half must, so the leads do not hold for this data and %s stops"
@@ -3183,6 +3190,34 @@ class Runner:
                      "number without a text", i, logbook.n(len(out)), own(text), logbook.n(said[0]), logbook.n(said[1]),
                      logbook.n(said[2]))
         return len(out), len(out)
+
+    def _check_items(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S121 (DP47): the places of the game's item lots that the job's flags or item numbers pick, and whether each item's
+        name holds the job's words. Which text set names a kind of item is a lead, borne out by all of the lots' items of that
+        kind. It makes numbers alone, as check_names does."""
+        cols, rows = ctx.tables[o["rows"]]
+        used = [(c, t) for c, t in cols if c == "id" or c.startswith(("lotItem", items.ROW_FLAG))]
+        if any(t != "int" for _, t in used):
+            raise _Fail("a field of the item lots does not hold whole numbers, so check_items cannot read them")
+        found = items.places([c for c, _ in cols], rows)
+        names: dict[int, dict[int, str]] = {}
+        for kind, numbers in sorted(items.of_kind(found).items()):
+            text = items.KINDS.get(kind)
+            ctx.log.info("op %s check_items: %s items of kind %s stand in the lots, named by %s", i, logbook.n(len(numbers)),
+                         logbook.n(kind), own(text or "no text that DataPiler knows"))
+            if text is not None and self._verified_ids(ctx, i, "check_items", text, numbers, must=False):
+                names[kind] = self.textdb.names(text, self.language())
+        out = items.answer(found, o["questions"], names, textdb_mod.words_of)
+        ctx.tables[o["as"]] = (list(items.COLUMNS), out)
+        lots = ctx.sources.get(ctx.job.lineage[o["rows"]].source)
+        if lots is not None:
+            ctx.sources[i] = _Source(lots.table, lots.of, False)
+        c = items.told(out, len(o["questions"]))
+        ctx.log.info("op %s check_items: of %s questions, %s are answered yes, %s no, and %s have no text to compare; %s of the "
+                     "numbers asked about stand in no lot; %s lots picked of %s", i, logbook.n(c["asked"]),
+                     logbook.n(c["yes"]), logbook.n(c["no"]), logbook.n(c["without"]), logbook.n(c["nowhere"]),
+                     logbook.n(c["lots"]), logbook.n(len(rows)))
+        return len(o["questions"]), len(o["questions"])
 
     def _count(self, ctx: _Ctx, o: dict) -> tuple[int, int | None]:
         cols, rows = ctx.tables[o["rows"]]

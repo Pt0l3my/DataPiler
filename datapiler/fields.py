@@ -69,6 +69,8 @@ PARAMS: dict[str, dict[str, str]] = {
     "KeyAssignParam_TypeB": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
     "KeyAssignParam_TypeC": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
     "KeyAssignMenuItemParam": {"id": "int"},      # S99: fields read after a same-job check (S72, DP24)
+    "ItemLotParam_map": {"id": "int"},            # S121: fields read after a same-job check (S72, DP24)
+    "ItemLotParam_enemy": {"id": "int"},          # S121: fields read after a same-job check (S72, DP24)
 }
 
 # The fields that hold ids of other tables' rows (a name number, a message id), each param's apart from its own row id.
@@ -101,6 +103,8 @@ REFERENCES: dict[str, tuple[str, ...]] = {
     "KeyAssignParam_TypeB": (),
     "KeyAssignParam_TypeC": (),
     "KeyAssignMenuItemParam": (),
+    "ItemLotParam_map": (),
+    "ItemLotParam_enemy": (),
 }
 
 # The game's map tables (S69, DP21): their fields above were verified on the owner's PC by check_fields (en-0015,
@@ -124,6 +128,11 @@ MAP_PARAMS = ("BonfireWarpParam", "WorldMapPointParam", "WorldMapPlaceNameParam"
 # `KeyAssignParam` itself; all four are listed, so a job may name whichever the owner's Smithbox has.
 KEY_PARAMS = ("KeyAssignParam", "KeyAssignParam_TypeA", "KeyAssignParam_TypeB", "KeyAssignParam_TypeC",
               "KeyAssignMenuItemParam")
+
+# The game's item lots (S121, DP47): which items are handed over together, and the flag set as they are. By DP47 their rows
+# leave the PC only as check_items picks them, by the flags or the item numbers a job names, so no other table made of them
+# reaches a share file. The names are leads (the paramdefs') until a job reads them on the owner's PC.
+LOT_PARAMS = ("ItemLotParam_map", "ItemLotParam_enemy")
 
 # S72 (DP24): the column type a field read after a check_fields of the same job gets, from the type the server named.
 # A text type is never read.

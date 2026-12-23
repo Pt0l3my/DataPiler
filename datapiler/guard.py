@@ -61,8 +61,10 @@ WORDS = {1: "the share file's shape", 2: "a value that is not a number, a flag o
          6: "a table covering, alone or with the file's other tables from the same game table, more than half of "
             "that game table's rows, or one without its row counts (a derivation report: without its record)"}
 
-# The text sets join_names knows (jobs.TEXTS is this tuple), each a key of provenance.names.
+# The text sets join_names knows (jobs.TEXTS is this tuple), and those that check_items alone reads as well (S121), each a
+# key of provenance.names.
 NAME_SETS = ("character_names", "place_names", "weapon_names", "protector_names", "area_names")
+ITEM_SETS = ("goods_names", "accessory_names", "gem_names")
 # Who said whether the expansion is installed: the owner, in Settings (P2). A file check is a hint on Status only.
 EXPANSION_SOURCES = ("owner",)
 
@@ -73,7 +75,7 @@ PROVENANCE_KEYS = ("game_version", "regulation_sha256", "expansion", "expansion_
 NAMES_KEYS = ("wrappers", "verified", "resolved")      # provenance.names.<set>: the leads verified at join time (P3)
 TABLE_KEYS = ("name", "columns", "rows")
 COLUMN_KEYS = ("name", "type")
-FORMAT_KEYS = frozenset(TOP_KEYS + JOB_KEYS + PROVENANCE_KEYS + NAME_SETS + NAMES_KEYS + TABLE_KEYS + COLUMN_KEYS)
+FORMAT_KEYS = frozenset(TOP_KEYS + JOB_KEYS + PROVENANCE_KEYS + NAME_SETS + ITEM_SETS + NAMES_KEYS + TABLE_KEYS + COLUMN_KEYS)
 COLUMN_TYPES = ("int", "number", "bool", "label")
 MAX_WRAPPERS = 16
 VERIFY_SHARE = 0.5                                      # textdb.VERIFY_SHARE: at least half must resolve
@@ -218,6 +220,8 @@ def fixed_words() -> frozenset[str]:
     words.update(c for c, _ in fights.COLUMNS)              # S118: read_fights's columns
     from . import flags
     words.update(c for c, _ in flags.COLUMNS)               # S119: read_flags's columns
+    from . import items
+    words.update(c for c, _ in items.COLUMNS)               # S121: check_items's columns
     from . import maptiles
     words.update(c for c, _ in maptiles.COLUMNS)            # S107: check_game_tiles's columns
     return frozenset(words)
@@ -297,7 +301,7 @@ def _check_shape(doc: object, declared: Mapping[str, Sequence[str]]) -> str | No
 def _check_names(names: object) -> str | None:
     """provenance.names: for each text set a job joined, the wrapper leads verified with the owner's own numbers and
     the share of them that resolved (P3); {} when the job joined no names."""
-    if not isinstance(names, dict) or getattr(names, "dups", False) or not set(names) <= set(NAME_SETS):
+    if not isinstance(names, dict) or getattr(names, "dups", False) or not set(names) <= set(NAME_SETS + ITEM_SETS):
         return "provenance.names"
     for key, v in names.items():
         place = "provenance.names." + key

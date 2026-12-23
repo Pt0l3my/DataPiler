@@ -42,6 +42,11 @@ LEADS: dict[str, tuple[int, ...]] = {
     "weapon_names": (421, 321, 11),
     "protector_names": (422, 322, 12),
     "area_names": (468, 368, 200),
+    # S121 (0.2.63, DP47): the names of goods, talismans and ashes of war, for check_items alone (jobs.TEXTS has no such
+    # set): the base game's tables and the expansion's by the same pattern, checked as every set's.
+    "goods_names": (420, 320, 10),
+    "accessory_names": (423, 323, 13),
+    "gem_names": (445, 345, 35),
 }
 # S117 (0.2.58, DP42): the names of the areas the graces are sorted into. BonfireWarpSubCategoryParam gives each a text
 # number, and en-0064 found the 55 to be 241300 to 241354. That they stand among the menus' texts is a lead (200, and

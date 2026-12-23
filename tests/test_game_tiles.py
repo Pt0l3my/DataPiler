@@ -187,7 +187,7 @@ class GameTilesTest(tt.ReaderBase):
                            (dict(PLAN, tiles={}), "none of the pictures"),
                            (dict(PLAN, tiles={k: 4 for k in TILES}), "not in the form the devkit knows"),
                            (dict(PLAN, side=600), "larger than the devkit reads"),
-                           (dict(PLAN, abi=2), "take the newest of both"),
+                           (dict(PLAN, abi=2), "take the newest DataPiler update"),
                            ({"raw": ""}, "stopped before it was done")):
             self.plan(plan)
             card = self.job(CHECK, state="failed", name="en-0907-" + format(hash(want) & 0xFFFF, "04x"))

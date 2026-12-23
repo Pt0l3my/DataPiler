@@ -272,6 +272,25 @@ class ReadTextTest(ReaderBase):
         self.assertIsNone(devkit_text.there("a/relative/folder"))
         self.assertIsNone(devkit_text.there(""))
 
+    def test_the_reader_that_came_with_datapiler_is_the_one_used(self):
+        own = self.p.root / "reader" / devkit_text.FOLDER                # DP45 (S120)
+        with mock.patch.object(devkit_text, "OWN", own):
+            self.assertEqual(devkit_text.there(str(self.kit)), self.kit / devkit_text.LIBRARY)       # none came with it
+            self.assertIsNone(devkit_text.version(str(self.kit)))
+            own.mkdir(parents=True)
+            self.put_library(own, b"MZ the one of the update")
+            (own / devkit_text.README).write_bytes(b"The reader (package 0.1.0-devkit.15)\n====\n")
+            self.assertEqual(devkit_text.locate(str(self.kit)).path, own / devkit_text.LIBRARY)
+            self.assertEqual(devkit_text.locate("").path, own / devkit_text.LIBRARY)                 # no folder needed
+            self.assertEqual(devkit_text.version(""), "0.1.0-devkit.15")
+            self.run_row()
+            # Taken away, it is said to be gone; an old one in the folder set isn't used in its place.
+            (own / devkit_text.LIBRARY).unlink()
+            self.assertEqual(self.row()["grey"], devkit_text.GONE)
+            with self.assertRaises(devkit.DevkitError) as e:
+                devkit_text.locate(str(self.kit))
+            self.assertEqual(e.exception.why, devkit_text.GONE)
+
     def test_the_disclosure_is_asked_before_the_first_reading(self):
         r = self.r.run_extract(["game_text"])
         self.assertFalse(r["ok"])

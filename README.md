@@ -73,13 +73,10 @@ and what changed in [CHANGELOG.md](CHANGELOG.md).
   inside, never older than the one running), and the pop-up shows its sha256 in full: compare it with the one given
   with the file before you press **Install and restart**, which then works as above. No release vouches for a file
   given by hand.
-- **EldenNet's reader from a file:** the pop-up's second box, **Drop an EldenNet devkit update here**, takes
-  `EldenNet-Devkit-Library.zip` and puts it into the **EldenNet devkit folder** set in Settings, so nothing has to be
-  unzipped by hand (DP41). DataPiler checks every file in it against the package's own list, and shows its version, the
-  one you have, and the zip's sha256. **Update the devkit** then writes the package's files over the old ones, and
-  touches nothing else in that folder. If a file can't be written, for example while another program uses it, the old
-  files are put back. If the folder has no reader yet, the package gets a folder of its own inside it. No restart is
-  needed.
+- **EldenNet's reader comes with it** (DP45). A DataPiler update made for you holds the reader that DataPiler reads your
+  game's files with, in the folder `reader`, so there is nothing else to download or unpack. The pop-up says which version
+  of it the update holds and which one you have. **R** takes back the reader too. A release made on GitHub holds none yet,
+  and the pop-up says so before you install it.
 - **At each start** DataPiler checks its own files against the release's manifest and says in the log which differ.
   It repairs nothing. A copy from the repository has no manifest: it can check for a release, but installs one only by
   hand.
@@ -240,8 +237,8 @@ image. The container also holds tiles of an older layout. Once a job has unpacke
 `unpack_game_file` job of `71_maptile.mtmskbnd.dcx`, see below), an overview draws each level exactly as the game
 does, from the masks, and leaves the older layout's tiles out; `check_map_tiles` marks them with `in_mask`.
 
-None of this export is needed any more for an overview. With EldenNet's devkit folder set (see "The game's text, read
-from the game itself"), `"from": "game"` makes the same image from the game's own files: its masks say which variant
+None of this export is needed any more for an overview. With EldenNet's reader (see "The game's text, read from the game
+itself"), `"from": "game"` makes the same image from the game's own files: its masks say which variant
 each place has. A job with `check_game_tiles` measures a level's tiles in numbers: whether each was read, how well
 neighbours meet, and, where an export of the same tile is found, whether every pixel is the same.
 
@@ -298,10 +295,10 @@ parts, the browser may ask once whether this page may download more than one fil
 Extract's **Game text** row reads all the names and texts from your game's own files, through EldenNet's reader (DP39).
 It takes a few seconds, the game may be open or closed, and Smithbox isn't needed.
 
-1. Unzip `EldenNet-Devkit-Library.zip` into a folder of your own, outside the game's folder. Leave its files as they
-   are: DataPiler checks the reader, `eldennet-devkit.dll`, against the package's `SHA256SUMS` before it loads it.
-2. In Settings, choose that folder as the **EldenNet devkit folder** and press Save. The game folder must be set too.
-   From then on, a newer package goes in through **Update…** (see "Updating").
+1. The reader, `eldennet-devkit.dll`, comes with DataPiler's update (see "Updating"). Leave its files as they are: DataPiler
+   checks the reader against its package's `SHA256SUMS` before it loads it. A copy of DataPiler that came without it takes
+   it from the **EldenNet devkit folder** in Settings.
+2. The game folder must be set in Settings.
 3. In Extract, tick **Game text** and press **Run**. The first time, DataPiler shows EldenNet's words on safe use and
    asks whether to go on.
 
@@ -366,8 +363,8 @@ shared then.
   game file, and uses none of Smithbox's me3 features.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
-  a job's `index_places`, `read_fights` and `read_flags` steps (DP39, DP43, DP44). Each comes from the folder you set, only
-  once it matches its package's `SHA256SUMS`. DataPiler never bundles them.
+  a job's `index_places`, `read_fights` and `read_flags` steps (DP39, DP43, DP44). The tool comes from the folder you set. The reader comes with DataPiler's update
+  (DP45). Each runs only once it matches its package's `SHA256SUMS`.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
   and its own labels only, and ids only for rows a job picked for a purpose: the named characters, matched with their
@@ -410,8 +407,7 @@ shared then.
   elsewhere. Its logs show your folders as placeholders (`<GAME>`, `<SMITHBOX>`, `<PROJECT>`, `<DEVKIT>`,
   `<WORKSPACE>`).
 - Jobs are data, never code: a closed set of operations, checked when they are dropped, run only on Start.
-- It writes only inside its own folder, into the workspace and share folders if you move them in Settings, and into the
-  EldenNet devkit folder when you press **Update the devkit**. Its
+- It writes only inside its own folder, and into the workspace and share folders if you move them in Settings. Its
   one use of the internet after the first start is the Update… button, when you press it, and pip after your Y when
   an update changes the Python libraries.
 - It is not a Smithbox plugin and is not affiliated with Smithbox, FromSoftware or Bandai Namco.

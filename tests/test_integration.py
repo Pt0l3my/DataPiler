@@ -255,7 +255,10 @@ class UpdateTheWholeWay(unittest.TestCase):
         (base / "Smithbox" / "Smithbox.exe").write_bytes(b"")
         self.game = base / "Game"
         save(root / "settings.json", Settings(game_dir=str(base / "Game"), smithbox_dir=str(base / "Smithbox")))
-        self.new = invented_app("0.3.0", **{"datapiler/added.py": b"# new in the invented 0.3.0\n"})
+        reader = "reader/EldenNet-Devkit-Library/"              # DP45 (S120): an update holds EldenNet's reader too
+        self.new = invented_app("0.3.0", **{
+            "datapiler/added.py": b"# new in the invented 0.3.0\n", reader + "eldennet-devkit.dll": b"MZ invented",
+            reader + "README-LIBRARY.txt": b"The reader for DataPiler (package 0.1.0-devkit.15)\n"})
         z = release_zip(Path(self.tmp.name) / "built.zip", self.new).read_bytes()
         name = "DataPiler-0.3.0.zip"
         gh = self.gh = FakeGitHub()
@@ -321,7 +324,8 @@ class UpdateTheWholeWay(unittest.TestCase):
             self.api(port, "/api/update", {"action": "download"})
             v = self.view_until(port, "ready")
             self.assertTrue(all(c["ok"] is True for c in v["checks"]), v["checks"])
-            self.assertEqual(v["plan"]["add"], 1)
+            self.assertEqual(v["checks"][-1]["text"], "with EldenNet's reader 0.1.0-devkit.15")
+            self.assertEqual(v["plan"]["add"], 3)
             self.assertEqual(self.api(port, "/api/settings")["settings"]["game_dir"], str(self.game))
         except BaseException:
             self.api(port, "/api/quit", {"cancel_running": True})
@@ -346,7 +350,7 @@ class UpdateTheWholeWay(unittest.TestCase):
             r = wait_for(lambda: (lambda x: x if x["state"] else None)(self.api(port2, "/api/update-result")), 10)
             self.assertEqual((r["state"], r["from"], r["to"], r["backup"]), ("updated", "0.2.0", "0.3.0",
                                                                               "update\\backup-0.2.0"))
-            self.assertEqual(r["counts"]["added"], 1)
+            self.assertEqual(r["counts"]["added"], 3)
             self.assertEqual(r["check"], {"files": len(self.new), "differ": 0, "manifest": True})
             self.assertEqual(self.api(port2, "/api/update-result"), {"state": None})
             self.assertFalse((self.root / "update" / "pending.json").exists())

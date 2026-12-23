@@ -37,7 +37,7 @@ Then check it:
   `PE32+ executable (GUI) x86-64 ...` and file 5.46 or later `PE32+ executable for MS Windows <version> (GUI),
   x86-64, ...`; `file -b DataPiler.exe | grep -Eq '^PE32\+ executable .*\(GUI\).*x86-64'` checks both, as the
   release workflow does.
-- `strings -a -el DataPiler.exe | grep 0.2.61.0` finds its version, which is `VERSION` in `datapiler/__init__.py`.
+- `strings -a -el DataPiler.exe | grep 0.2.62.0` finds its version, which is `VERSION` in `datapiler/__init__.py`.
 - `x86_64-w64-mingw32-objdump -p DataPiler.exe | grep "DLL Name"` lists only `KERNEL32.dll`, `msvcrt.dll`,
   `SHELL32.dll` and `USER32.dll`: no socket library.
 
@@ -48,7 +48,24 @@ Put `DataPiler.exe` in DataPiler's folder, beside `DataPiler.ps1`.
 The tests answer such calls with a stand-in. `tools/realcheck.py` runs whole jobs with the reader as compiled, on an
 invented game (Linux; its head says how). Run it on the job that goes with the release, and on the last one before.
 
+## An update with EldenNet's reader in it
+
+An update for the owner holds EldenNet's reader too (DP45). Build the reader's package in an EldenNet checkout
+(`tools/spikepkg/build.py library`), commit DataPiler's work, then run:
+
+```
+tools/release.sh EldenNet-Devkit-Library.zip OUTPUT-FOLDER
+```
+
+It builds the exe as above, takes the committed source, puts the package's files into `reader` (`tools/reader.py`, which
+refuses a package that isn't whole or whose interface this DataPiler doesn't know), writes the manifest over all of it and
+checks the zip as the Update... button does. The reader itself is never committed.
+
 ## The release workflow
+
+It doesn't put the reader in yet, so it stops at its first step until DP46 is decided. Installed over a copy that has the
+reader, a release without it would take the reader away.
+
 
 `.github/workflows/release.yml` runs when the owner pushes a version tag (`v0.1.0` for 0.1.0), or when the owner
 presses **Run workflow** on the workflow's page under GitHub's Actions tab, choosing the branch to release. The button

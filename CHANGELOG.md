@@ -3,6 +3,17 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.62 - 2026-12-23
+
+- New: DataPiler's update holds EldenNet's reader too (DP45, S120). There is one file to drop from now on, and a newer
+  reader comes with it whenever there is one. The two always fit together, and going back to the version before takes the
+  reader back as well.
+- The Update pop-up says which reader an update holds, and which one you have.
+- The second box of the Update pop-up is gone. The **EldenNet devkit folder** in Settings is only for EldenNet's other tools
+  now; you can leave it as it is.
+- If a protection program takes the reader out of DataPiler's folder, DataPiler says so. It doesn't use an older one instead.
+- Holds the reader devkit.15 (interface 10), which reads as devkit.14 does.
+
 ## 0.2.61 - 2026-12-23
 
 - New: a job can look through the game's own event scripts for every place that sets one of the flags it names, or takes it

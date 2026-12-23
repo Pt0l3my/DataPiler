@@ -2,8 +2,8 @@
 
 It fails a tree that holds:
 
-- **run-time files**: a file under the top-level `workspace/`, `share/`, `logs/`, `jobs/`, `exports/` or `update/`
-  folder, or DataPiler's local state at the top (`settings.json`, `datapiler.port`, `datapiler.lock`,
+- **run-time files**: a file under the top-level `workspace/`, `share/`, `logs/`, `jobs/`, `exports/`, `update/` or
+  `reader/` folder (EldenNet's reader, which only a release holds), or DataPiler's local state at the top (`settings.json`, `datapiler.port`, `datapiler.lock`,
   `datapiler-start.log`, `manifest.sha256`, which only a release's zip carries, `.venv/`, `.venv.new/`,
   `.venv.prev/`), or a `.dpnew` file the update helper writes while it swaps. The same names deeper down, such as a
   test's fixtures, are not run-time folders and pass;
@@ -49,7 +49,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-RUNTIME_DIRS = {"workspace", "share", "logs", "jobs", "exports", ".venv", "update", ".venv.new", ".venv.prev"}
+RUNTIME_DIRS = {"workspace", "share", "logs", "jobs", "exports", ".venv", "update", ".venv.new", ".venv.prev",
+                "reader"}               # EldenNet's reader, which a release holds and the repository never does (DP45)
 RUNTIME_FILES = {"settings.json", "datapiler.port", "datapiler.lock", "datapiler-start.log", "manifest.sha256"}
 GAME_PATTERNS = ("*.csv", "*.fmg", "*.fmg.xml", "*.dcx", "*.bnd", "*.bdt", "*.bhd", "*.sl2", "regulation.bin",
                  "oo2core*.dll")

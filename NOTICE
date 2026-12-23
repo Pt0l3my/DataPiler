@@ -52,6 +52,14 @@ as fetched, is soapstone/LICENSE:
 Smithbox itself is not part of DataPiler and is never bundled, downloaded or redistributed by it.
 
 
+EldenNet's reader (eldennet-devkit.dll): in an update made for the owner
+-------------------------------------------------------------------------
+
+The repository doesn't hold it. An update that tools/release.sh makes holds it in reader/EldenNet-Devkit-Library, with
+its README and its licence (MIT, LICENSE.txt in that folder). The reader is EldenNet's own code and holds Microsoft's C
+and C++ runtime, as every program built that way does. It holds nothing of the game.
+
+
 3. The server link's libraries: downloaded, never shipped
 ----------------------------------------------------------
 

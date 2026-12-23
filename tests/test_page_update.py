@@ -67,8 +67,7 @@ class UpdateJs(unittest.TestCase):
         # and, from 0.2.36 (DP32, S91), the fourth: a release zip given by hand goes to /api/update/file
         strings = re.findall(r"\"(/[^\"]*)\"", CODE)
         self.assertTrue(strings)
-        # and, from 0.2.48 (DP41, S105), the devkit box's two
-        own = {"/api/update", "/api/update-result", "/api/update/file", "/api/devkit", "/api/devkit/file"}
+        own = {"/api/update", "/api/update-result", "/api/update/file"}
         self.assertLessEqual(set(strings), own | {"/"}, strings)
         fetched = re.findall(r"\bfetch\(([^,)]*)", CODE)
         self.assertEqual(fetched, ['"/"'])
@@ -140,13 +139,9 @@ class UpdateJs(unittest.TestCase):
         defined = set(re.findall(r"\.(up-[a-z0-9-]+)", CSS))
         self.assertLessEqual(own - {"up-lt"}, defined, own - defined)
 
-
-    def test_the_devkits_box(self):
-        self.assertIn("add(body, fileZone(), kitZone());", CODE)              # in every state of the pop-up
-        for action in ("install", "discard"):
-            self.assertIn('pressKit("%s")' % action, CODE)
-        self.assertIn('"Update the devkit"', CODE)
-        self.assertIn('el("div", "mono up-sha", v.file.sha256)', CODE)        # in full, before the press
+    def test_one_box_takes_every_update(self):
+        self.assertIn("add(body, fileZone());", CODE)                         # in every state of the pop-up
+        self.assertNotIn("Devkit", CODE)                                      # DP45 (S120): the reader comes with it
 
 
 class UpdateCss(unittest.TestCase):

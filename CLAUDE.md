@@ -39,6 +39,8 @@ Smithbox, for EldenNet's research (EldenNet O54 to O57). Its decisions are in [d
 ## Licences
 
 - DataPiler is MIT. Write our own code. Read a dependency's licence before adopting it and list it in `NOTICE`.
+- EldenNet's reader comes inside DataPiler's update (DP45, the owner's request): one zip, made with `tools/release.sh`, and
+  never two packages. The reader's files are never committed here.
 - Smithbox is MIT and is never bundled. SoapstoneLib's definitions (MIT) may be used to generate the gRPC client, with
   its notice in `NOTICE`.
 - Untrusted copies (clones, downloads) go in their own folder outside the repository and are never built or run.

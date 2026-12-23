@@ -1,8 +1,8 @@
 """The game's text, read through EldenNet's devkit (design 0003, slice 1; DP39, settled S101).
 
-The reader is EldenNet's library, `eldennet-devkit.dll`. DataPiler never bundles it: the owner unpacks its package into
-a folder of their own and names it in Settings (`devkit_dir`), and the library must match its line in the package's
-SHA256SUMS before anything loads it (`locate`). It is loaded in a second process, `devkit_helper.py`, which hands over
+The reader is EldenNet's library, `eldennet-devkit.dll`. DataPiler's update holds its package, in `reader`, so the two
+come and go together (DP45, S120). A copy without one, such as a checkout, takes it from the folder named in Settings
+(`devkit_dir`). The library must match its line in the package's SHA256SUMS before anything loads it (`locate`). It is loaded in a second process, `devkit_helper.py`, which hands over
 each text with its table and number through a pipe, in memory (`read`). If the library fails, that process ends and
 DataPiler goes on.
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -30,6 +31,9 @@ from .logbook import Own, own
 
 LIBRARY = "eldennet-devkit.dll"
 FOLDER = "EldenNet-Devkit-Library"       # the package's own folder, found inside the one Settings names too
+OWN = Path(__file__).resolve().parents[1] / "reader" / FOLDER       # where DataPiler's update puts it
+README = "README-LIBRARY.txt"            # its title states the package's version
+README_MAX = 64 * 1024
 HELPER = Path(__file__).with_name("devkit_helper.py")
 LIBRARY_MAX = 64 * 1024 * 1024
 TIMEOUT = 300.0                          # seconds; the reading takes a few
@@ -65,9 +69,9 @@ WORDS: dict[int, str] = {
     4: "a file of the game is not in the form the devkit knows",
     5: "a file of the game is damaged: let Steam check the game's files",
     6: "a file of the game is larger than the devkit reads",
-    7: "the game's files have a form this devkit does not know yet: take a newer devkit package",
+    7: "the game's files have a form this devkit does not know yet: take a newer DataPiler update",
     8: "the devkit found no key to the game's archives in eldenring.exe: check that the game is whole, or take a "
-       "newer devkit package",
+       "newer DataPiler update",
     9: "the game's own Oodle library, which unpacks its files, was not found in the game folder",
     101: "the devkit had too little memory",
 }
@@ -110,12 +114,11 @@ class Reading:
 
 
 def there(devkit_dir: str) -> Path | None:
-    """The library in the folder Settings names, or in the package's folder inside it; None when it isn't there.
-    Looks only, for the page: `locate` checks it."""
+    """The library in DataPiler's own folder; for a copy that came without one, in the folder Settings names, or in the
+    package's folder inside it. None when it isn't there. Looks only, for the page: `locate` checks it."""
     d = (devkit_dir or "").strip()
-    if not d or not os.path.isabs(d):
-        return None
-    for folder in (Path(d), Path(d) / FOLDER):
+    folders = (OWN,) if OWN.is_dir() else (Path(d), Path(d) / FOLDER) if os.path.isabs(d) else ()
+    for folder in folders:
         try:
             if (folder / LIBRARY).is_file():
                 return folder / LIBRARY
@@ -133,20 +136,43 @@ DISCLOSURE = (
     "commercially; leaking unreleased content; cheating, or any use online or against other players; getting round "
     "anti-cheat; using a copy of the game you do not own. The devkit is not built for any of these, and we will not help "
     "with them.")
-MISSING = ("this needs EldenNet's reader: unzip EldenNet-Devkit-Library.zip, then choose its folder as the EldenNet "
-           "devkit folder in Settings")
-NOT_LOADED = ("this PC did not load EldenNet's reader, eldennet-devkit.dll: unzip its package again, and see whether a "
-              "protection program holds it back")
+MISSING = ("this needs EldenNet's reader, which this copy of DataPiler came without: install a DataPiler update that "
+           "holds it, or choose the folder it is in as the EldenNet devkit folder in Settings")
+GONE = ("EldenNet's reader, eldennet-devkit.dll, is gone from DataPiler's folder: see whether a protection program took "
+        "it, then give the DataPiler update again")
+NOT_LOADED = ("this PC did not load EldenNet's reader, eldennet-devkit.dll: see whether a protection program holds it "
+              "back, then give the DataPiler update again")
+_VERSION_RX = re.compile(rb"\(package (\d{1,4}\.\d{1,4}\.\d{1,4}(?:-devkit\.\d{1,6})?)\)")
+
+
+def missing() -> str:
+    """Why there is no reader."""
+    return GONE if OWN.is_dir() else MISSING
+
+
+def package_version(readme: bytes) -> str | None:
+    """The version that a package's README states in its title."""
+    m = _VERSION_RX.search(readme[:1000])
+    return m.group(1).decode("ascii") if m else None
+
+
+def version(devkit_dir: str) -> str | None:
+    """The version of the reader that is there, by the README beside it."""
+    path = there(devkit_dir)
+    try:
+        return package_version(fileio.read_limited(path.with_name(README), README_MAX)) if path else None
+    except (OSError, fileio.TooLarge):
+        return None
 
 
 def locate(devkit_dir: str) -> Library:
     """The library, whole by its package's SHA256SUMS. Raises DevkitError."""
     path = there(devkit_dir)
     if path is None or path.is_symlink():
-        raise DevkitError(MISSING)
+        raise DevkitError(missing())
     listed = path.with_name(SUMS)
     if not listed.is_file() or listed.is_symlink():
-        raise DevkitError("%s is not beside %s: unzip the whole package again" % (SUMS, LIBRARY))
+        raise DevkitError("%s is not beside %s: give the DataPiler update again" % (SUMS, LIBRARY))
     try:
         table = devkit.sums(fileio.read_limited(listed, SUMS_MAX))
         if path.stat().st_size > LIBRARY_MAX:
@@ -157,7 +183,7 @@ def locate(devkit_dir: str) -> Library:
     except OSError:
         raise DevkitError("the files of EldenNet's reader could not be read") from None
     if table.get(LIBRARY) != sha:
-        raise DevkitError("%s does not match its line in %s: unzip the package again" % (LIBRARY, SUMS))
+        raise DevkitError("%s does not match its line in %s: give the DataPiler update again" % (LIBRARY, SUMS))
     return Library(path, sha)
 
 
@@ -264,7 +290,7 @@ def steps(stream, kinds: Sequence[bytes], most: int = BYTES_MAX) -> Iterator[tup
         if name == "library":
             loaded = True
             if step["abi"] != ABI:
-                raise DevkitError("this EldenNet reader and this DataPiler do not fit together: take the newest of both")
+                raise DevkitError("this EldenNet reader and this DataPiler do not fit together: take the newest DataPiler update")
         elif name == "open":
             if step["answer"] != OK:
                 raise DevkitError(words(int(step["answer"])))

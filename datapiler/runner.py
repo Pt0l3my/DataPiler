@@ -1330,7 +1330,7 @@ class Runner:
             return st.wait
         if "devkit" in row.sources:
             if devkit_text.there(self.devkit_dir() or "") is None:
-                return devkit_text.MISSING
+                return devkit_text.missing()
             return None if self.game_dir() else GAME_DIR_UNSET
         reason = LINK_WAITS.get(getattr(self.link, "state", "off"))
         if reason:

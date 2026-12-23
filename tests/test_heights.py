@@ -303,7 +303,7 @@ class HeightsTest(tt.ReaderBase):
                 (HEIGHTS, dict(PLAN, land={}), "the devkit does not"),
                 (HEIGHTS, dict(PLAN, land={"0": 9}), "Oodle library"),
                 (HEIGHTS, dict(PLAN, side=128), "are not of one size"),
-                (HEIGHTS, dict(PLAN, abi=5), "take the newest of both"),
+                (HEIGHTS, dict(PLAN, abi=5), "take the newest DataPiler update"),
                 (HEIGHTS, {"raw": ""}, "stopped before it was done"),
                 (HEIGHTS, dict(PLAN, land={"0": 1}), "no ground for that sheet"),
                 (FLOOR, {"tables": {}}, "the game has no map of that number")):

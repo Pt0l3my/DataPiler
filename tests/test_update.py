@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from datapiler import install, logbook, update
+from datapiler import devkit_text, install, logbook, update
 from datapiler.update import ASSET_PREFIX, LATEST, PAGE_PREFIX, Answer
 from test_archive import invented_app, manifest_of, release_zip, sha
 
@@ -510,7 +510,10 @@ class Download(Base):
                                                                                                            h[-4:])},
             {"id": "digest", "ok": True, "text": "and matches GitHub's digest for the file"},
             {"id": "shape", "ok": True, "text": "one folder, DataPiler, 7 files - nothing outside it, no links"},
-            {"id": "manifest", "ok": True, "text": "its manifest: every file's sha256 checked; version inside: 0.3.0"}])
+            {"id": "manifest", "ok": True, "text": "its manifest: every file's sha256 checked; version inside: 0.3.0"},
+            {"id": "reader", "ok": "warn", "text": "it holds no EldenNet reader: after it, DataPiler reads your game's "
+                                                   "files only through a reader in the EldenNet devkit folder set in "
+                                                   "Settings"}])
         self.assertEqual(v["plan"], {"write": 3, "add": 0, "remove": 0, "same": 4, "edited": 0, "files": 7,
                                      "libs": True})
         self.assertEqual(self.update_files(), ["update/0.3.0/DataPiler-0.3.0.zip"])
@@ -747,7 +750,7 @@ class GivenFile(Base):
         self.assertEqual((code, v["state"]), (200, "ready"), v)
         self.assertEqual(v["file"], {"name": "DataPiler-0.3.0.zip", "version": "0.3.0", "size": len(raw),
                                      "sha256": sha(raw)})
-        self.assertEqual([c["id"] for c in v["checks"]], ["given", "version", "shape", "manifest"])
+        self.assertEqual([c["id"] for c in v["checks"]], ["given", "version", "shape", "manifest", "reader"])
         self.assertEqual(v["checks"][0]["ok"], "warn")
         self.assertIn(sha(raw), v["checks"][0]["text"])
         self.assertTrue(v["plan"]["libs"])
@@ -802,6 +805,31 @@ class GivenFile(Base):
                      {"name": "a.zip", "data": 5}):
             code, answer = self.u.from_file(body)
             self.assertEqual(code, 400, body)
+
+    def test_the_reader_that_comes_with_it_is_told(self):
+        """DP45 (S120): an update holds EldenNet's reader, and goes and comes with it."""
+        inside, own = "reader/%s/" % devkit_text.FOLDER, self.root / "reader" / devkit_text.FOLDER
+        readme = b"EldenNet's devkit, the reader for DataPiler (package %s)\n===\n"
+
+        def given(label: bytes) -> dict:
+            files = {**invented_app("0.3.0"), inside + devkit_text.LIBRARY: b"MZ " + label,
+                     inside + devkit_text.README: readme % label}
+            v = self.give(files)[0][1]
+            self.assertEqual(v["state"], "ready", v)
+            return v["checks"][-1]
+
+        with mock.patch.object(devkit_text, "OWN", own):
+            self.assertEqual(given(b"0.1.0-devkit.15"), {
+                "id": "reader", "ok": True, "text": "with EldenNet's reader 0.1.0-devkit.15"})
+            own.mkdir(parents=True)
+            (own / devkit_text.LIBRARY).write_bytes(b"MZ")
+            (own / devkit_text.README).write_bytes(readme % b"0.1.0-devkit.15")
+            self.assertEqual(given(b"0.1.0-devkit.15")["text"],
+                             "with EldenNet's reader 0.1.0-devkit.15, the one you have")
+            self.assertEqual(given(b"0.1.0-devkit.16")["text"],
+                             "with EldenNet's reader 0.1.0-devkit.16, in place of 0.1.0-devkit.15")
+            self.assertEqual(given(b"none")["text"], "with EldenNet's reader (its version is not stated), in place of "
+                                                     "0.1.0-devkit.15")
 
     def test_discarding_a_file_goes_back_to_what_the_check_said(self):
         self.release()

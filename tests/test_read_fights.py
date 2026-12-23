@@ -177,7 +177,7 @@ class ReadFightsTest(tt.ReaderBase):
 
     def test_a_reader_of_another_interface_is_refused(self):
         self.plan({"abi": 9, "tables": {}, "scripts": SCRIPTS})
-        self.assertIn("take the newest of both", json.dumps(self.run_it(state="failed")))
+        self.assertIn("take the newest DataPiler update", json.dumps(self.run_it(state="failed")))
 
 
 if __name__ == "__main__":

@@ -33,6 +33,10 @@ settings.local.*
 *.dpnew
 **/__pycache__/
 
+# EldenNet's reader, which a release holds and the repository never does (DP45)
+/reader/
+eldennet-devkit.dll
+
 # Build output
 /build/
 /dist/

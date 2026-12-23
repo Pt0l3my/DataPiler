@@ -45,6 +45,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484. DP43 (a): the
   great fights' numbers read from the game's event scripts, from EldenNet's K496. DP44 (a): every place in the event
   scripts that sets one of EldenNet's own flags, from a question of the Lore session's.
+  DP45 (EldenNet's reader inside DataPiler's update, one zip from now on), the owner's request; it supersedes DP41.
+- **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
+  source at a named commit.
 
 ## DP1
 
@@ -907,6 +910,8 @@ as before. DataPiler still bundles nothing of the devkit, and doesn't look for a
 
 **Follows from.** DP32 and DP39.
 
+*Later (2026-12-23):* superseded by DP45. The reader comes inside DataPiler's update, and the second box is gone.
+
 ## DP42
 
 **The names check for place names too** · *2026-12-23 · Decided by the owner, as recommended*
@@ -1011,3 +1016,41 @@ the job names within its range, and only while these steps are laid out as range
 event holds twice is one row.
 
 **Follows from.** DP43; EldenNet's O48 and O51.
+
+## DP45
+
+**EldenNet's reader inside DataPiler's update** · *2026-12-23 · The owner's request*
+
+**The owner's request.** "can we make the datapiler updated have the devkit packs merged instead of being separate? if the
+devkit needs updating it will just do it along the datapiler update. From now on that is."
+
+**Decision.** As asked, from 0.2.62 (S120). An update is one zip. It holds the reader's package in a folder of DataPiler's own,
+`reader`, and is installed, checked and taken back as one. The second box of the Update pop-up (DP41) goes.
+
+**What this changes.** Until now DataPiler bundled nothing of the devkit (DP39, DP41). It now holds EldenNet's reader, which is
+EldenNet's own code under the MIT licence, with its README, its licence and its checksums. The reader still holds no key and
+nothing of the game, and DataPiler still checks it before each use. The repository never holds it: it is put in when an update
+is made.
+
+**Bounds.** The reader alone. EldenNet's other packages, such as DP36's tool, are unzipped by hand as before, into the folder set
+in Settings.
+
+**Follows from.** DP39 and DP41.
+
+## DP46
+
+**How a release made on GitHub gets EldenNet's reader** · *2026-12-23 · Open*
+
+**Question.** The release workflow builds DataPiler's zip on GitHub, where the reader's package isn't. A release without it,
+installed over a copy that has it, would take the reader away. The packages made so far are test builds for the owner alone. How
+should a public release get the reader?
+
+**Options.**
+(a) **The workflow builds it from EldenNet's public source, at a commit that DataPiler names** (recommended). Anyone can then see
+what it was made from, as with `DataPiler.exe`.
+(b) The owner attaches the package to the draft release by hand.
+(c) Public releases go without it, and say so.
+
+**Until then** the workflow stops at its first step, and updates are made with `tools/release.sh`.
+
+**Recommendation.** (a), when the next public release is wanted. The last one was 0.2.41.

@@ -52,7 +52,7 @@ class Settings:
     work_cores: int = 0                 # DP29 (S83): worker processes for the image steps; 0: every core but one
     work_memory_mb: int = 0             # DP29 (S83): memory for decoded tiles; 0: a quarter of the free memory
     link_auto: bool = False             # DP31 (S90): the server link switched on by itself once Smithbox's server answers
-    devkit_dir: str = ""                # DP36 (S98): the folder where the owner unpacked EldenNet's devkit package
+    devkit_dir: str = ""                # DP36 (S98): the folder of EldenNet's other devkit tools
     recent: dict = field(default_factory=_no_recent, compare=True, hash=False)   # key -> tuple, newest first
 
     def as_dict(self) -> dict:

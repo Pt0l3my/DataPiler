@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, Callable, Mapping
 
-from . import fileio, install, logbook
+from . import devkit_text, fileio, install, logbook
 from .logbook import own
 
 REPO = "Pt0l3my/DataPiler"
@@ -731,6 +731,7 @@ class Updater:
             return checks, None, "it did not pass its checks (%s)" % e.text
         line("shape", True, "one folder, DataPiler, %s files - nothing outside it, no links" % logbook.n(arch.files))
         line("manifest", True, "its manifest: every file's sha256 checked; version inside: %s" % arch.version)
+        line("reader", *self._reader_in(part, arch.manifest))
         final_dir = self.root / install.UPDATE_DIR / version
         final = final_dir / ("DataPiler-%s.zip" % version)
         try:
@@ -745,6 +746,23 @@ class Updater:
             return checks, None, "the file could not be kept in update\\ (%s)" % logbook.why(e)
         return checks, _Staged(zip=final, sha256=got, size=size, version=version, manifest=dict(arch.manifest),
                                given=name), ""      # its name is shown on the page only, never logged
+
+    @staticmethod
+    def _reader_in(zip_path: Path, manifest: Mapping[str, str]) -> tuple[object, str]:
+        """DP45 (S120): the line on EldenNet's reader, which an update holds: its version beside the one that is there.
+        The zip has passed its checks."""
+        inside = "reader/%s/" % devkit_text.FOLDER
+        if inside + devkit_text.LIBRARY not in manifest:
+            return "warn", ("it holds no EldenNet reader: after it, DataPiler reads your game's files only through a "
+                            "reader in the EldenNet devkit folder set in Settings")
+        try:
+            with zipfile.ZipFile(zip_path) as zf, zf.open("DataPiler/%s%s" % (inside, devkit_text.README)) as f:
+                new = devkit_text.package_version(f.read(devkit_text.README_MAX))
+        except (KeyError, OSError, zipfile.BadZipFile):
+            new = None
+        now = devkit_text.version("")
+        return True, "with EldenNet's reader %s%s" % (new or "(its version is not stated)", "" if now is None else
+                                                      ", the one you have" if now == new else ", in place of %s" % now)
 
     @staticmethod
     def _version_in(zip_path: Path) -> str:
@@ -1103,6 +1121,7 @@ class Updater:
             return checks, None
         line("shape", True, "one folder, DataPiler, %s files - nothing outside it, no links" % logbook.n(arch.files))
         line("manifest", True, "its manifest: every file's sha256 checked; version inside: %s" % arch.version)
+        line("reader", *self._reader_in(part, arch.manifest))
         return checks, arch
 
     def _discard(self) -> None:

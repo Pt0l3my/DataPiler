@@ -1,7 +1,6 @@
 // The Update... pop-up (design 0002 §2.1, its mock; build plan 0.2 §4.7). It talks to DataPiler only: GET
 // /api/update every 0.5 s while it is open, POST /api/update for each press, GET /api/update-result once after the
-// page reloads, and, while DataPiler restarts, GET / on this page's own address; its second box, for EldenNet's
-// devkit (DP41, S105), GET /api/devkit once and POST for each press. The page never talks to GitHub, and
+// page reloads, and, while DataPiler restarts, GET / on this page's own address. The page never talks to GitHub, and
 // nothing from GitHub is HTML here: the release notes come as a tree of text (§4.4), built with createElement and
 // textContent; a link in them shows its address and does not open. The one way out is Open the release page, a plain
 // link to the address the app checked. One IIFE, defining nothing global; it uses app.js's shared functions.
@@ -20,7 +19,6 @@
   let KEY = "";           // its key: a poll that changes nothing repaints nothing
   let BUSY = false;       // a press on its way
   let LEAVING = false;    // Install answered: DataPiler is restarting
-  let KIT = null;         // the last answer about the devkit folder (DP41, S105)
 
   // ---- small helpers
   function date(iso) {
@@ -150,7 +148,7 @@
       }
       add(foot, close, again);
     }
-    add(body, fileZone(), kitZone());         // S93, S105: in every state, from the moment the pop-up opens
+    add(body, fileZone());                    // S93: in every state, from the moment the pop-up opens
     add(body, el("div", "up-err"));
     const pri = foot.querySelector("button.pri") || foot.querySelector("button:last-child");
     if (pri) setTimeout(() => { if (H && H.box.contains(pri)) pri.focus(); }, 0);
@@ -193,28 +191,23 @@
     const q = el("span", "qm", "?");
     q.title = "A DataPiler release zip, such as one sent to you. DataPiler checks its shape and every file in it " +
       "against the zip's own manifest, never takes an older version than this one, and shows the zip's sha256 to " +
-      "compare with the one given with it. Nothing changes until you press Install and restart.";
+      "compare with the one given with it. EldenNet's reader comes with it. Nothing changes until you press Install " +
+      "and restart.";
     add(title, q);
     add(z, title, add(el("div", "up-drop-act"), btn("Add file", null, () => input.click())), input);
     input.addEventListener("change", () => { giveFile(input.files && input.files[0]); input.value = ""; });
     return z;
   }
-  // A file dropped anywhere on the pop-up counts: one that carries either package's own name goes to its box wherever
-  // it lands, any other to the box it lands on, or to DataPiler's.
+  // A file dropped anywhere on the pop-up counts.
   function dropTarget(box) {
-    const kitAt = (e) => !!(e.target && e.target.closest && e.target.closest(".up-kit"));
-    const light = (at) => box.querySelectorAll(".up-drop").forEach((z) =>
-      z.classList.toggle("up-over", at !== null && z.classList.contains("up-kit") === at));
-    box.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); light(kitAt(e)); });
-    box.addEventListener("dragleave", (e) => { if (!box.contains(e.relatedTarget)) light(null); });
+    const light = (on) => box.querySelectorAll(".up-drop").forEach((z) => z.classList.toggle("up-over", on));
+    box.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); light(true); });
+    box.addEventListener("dragleave", (e) => { if (!box.contains(e.relatedTarget)) light(false); });
     box.addEventListener("drop", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      light(null);
-      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      const name = String((f && f.name) || "");
-      const kit = /^EldenNet-Devkit/i.test(name) || (kitAt(e) && !/^DataPiler-\d/i.test(name));
-      if (kit) giveKit(f); else giveFile(f);
+      light(false);
+      giveFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
     });
   }
   function base64(f) {
@@ -235,71 +228,6 @@
       BUSY = false;
       show(v);
     }).catch((e) => { BUSY = false; problem((e && e.message) || "The file could not be read."); });
-  }
-
-  // DP41 (S105): EldenNet's reader package, for the devkit folder in Settings. DataPiler checks the zip, shows its
-  // version and sha256, and writes its files there on Update the devkit; it doesn't restart.
-  const KIT_MAX = 16 * 1048576;
-  function kitZone() {
-    const z = el("div", "up-drop up-kit"), v = KIT;
-    const input = el("input");
-    input.type = "file";
-    input.accept = ".zip";
-    input.hidden = true;
-    input.addEventListener("change", () => { giveKit(input.files && input.files[0]); input.value = ""; });
-    const title = el("div", "up-drop-title", "Drop an EldenNet devkit update here ");
-    const q = el("span", "qm", "?");
-    q.title = "EldenNet-Devkit-Library.zip, EldenNet's reader. DataPiler checks every file in it against the package's " +
-      "own list and shows the zip's sha256 to compare with the one given with it. Nothing changes until you press " +
-      "Update the devkit; then its files go into the EldenNet devkit folder set in Settings.";
-    add(title, q);
-    add(z, title);
-    if (v) add(z, el("div", "mute up-small", !v.folder ? "No EldenNet devkit folder is set in Settings yet." :
-      (v.there ? "Now " + (v.now || "a version its README does not state") + (v.whole ? "" : " (its files are not whole)") :
-        "No reader yet") + " · " + v.folder));
-    if (v && v.file) {
-      const p = el("div", "up-kit-in");
-      add(p, kv([["From a file", el("span", "mono", v.file.name)], ["Version", v.file.version || "not stated"],
-                 ["Size", mib(v.file.size) + " (" + mb(v.file.size) + ")"],
-                 ["sha256", el("div", "mono up-sha", v.file.sha256)]]), checkLines(v.checks));
-      if (v.failed) add(p, box("err", v.failed));
-      add(p, box("warn", "Compare its sha256 above with the one given with the file before you go on: DataPiler loads " +
-        "this reader."));
-      add(z, p, add(el("div", "up-drop-act"), btn("Discard the file", null, () => pressKit("discard")), " ",
-                    btn("Update the devkit", "pri", () => pressKit("install"))));
-    } else {
-      if (v && (v.done || v.failed)) add(z, el("div", "up-kit-in"));
-      if (v && v.done) add(z.lastChild, box("ok", "✓ " + v.done));
-      if (v && v.failed) add(z.lastChild, box("err", v.failed));
-      add(z, add(el("div", "up-drop-act"), btn("Add file", null, () => input.click())));
-    }
-    add(z, el("div", "up-err"), input);
-    return z;
-  }
-  function showKit(v) {
-    KIT = v;
-    const old = H && H.body.querySelector(".up-kit");
-    if (old) old.replaceWith(kitZone());
-  }
-  function kitProblem(text) {
-    const line = H && H.body.querySelector(".up-kit .up-err");
-    if (line) line.textContent = String(text || "DataPiler did not answer.");
-  }
-  function pressKit(action) {
-    if (BUSY || LEAVING) return;
-    BUSY = true;
-    api("/api/devkit", { action: action }).then((v) => { BUSY = false; showKit(v); })
-      .catch((e) => { BUSY = false; kitProblem(e && e.message); });
-  }
-  function giveKit(f) {
-    if (!f || BUSY || LEAVING) return;
-    if (!/\.zip$/i.test(f.name)) { kitProblem("Give a .zip file: EldenNet-Devkit-Library.zip."); return; }
-    if (f.size > KIT_MAX) { kitProblem("That file is larger than the devkit package can be (16 MiB)."); return; }
-    BUSY = true;
-    kitProblem("Checking " + f.name + "…");
-    base64(f).then((data) => api("/api/devkit/file", { name: f.name, data: data }))
-      .then((v) => { BUSY = false; showKit(v); })
-      .catch((e) => { BUSY = false; kitProblem((e && e.message) || "The file could not be read."); });
   }
 
   function progressText(p) {
@@ -378,7 +306,7 @@
     paint(v);
   }
   function problem(text) {
-    const line = H && H.body.lastElementChild;      // the pop-up's own line: the devkit box has one of its own
+    const line = H && H.body.lastElementChild;
     if (line) line.textContent = String(text || "DataPiler did not answer.");
   }
 
@@ -398,12 +326,10 @@
     if (H) return;
     SHOWN = { state: "checking" };
     KEY = "";
-    KIT = null;
     H = overlay("Update DataPiler", { opener: $("btn-update"), onClose: closed });
     dropTarget(H.box);
     paint({ state: "checking" });
     press({ action: "check", fresh: false });
-    api("/api/devkit").then((v) => { if (!KIT) showKit(v); }).catch(() => {});
     TIMER = setInterval(tick, 500);
   }
   function closed() {

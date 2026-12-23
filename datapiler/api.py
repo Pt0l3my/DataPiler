@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
-from . import (NAME, VERSION, deleted, detect as detect_mod, devkit_text, devkit_update, dirs as dirs_mod, events,
+from . import (NAME, VERSION, deleted, detect as detect_mod, devkit_text, dirs as dirs_mod, events,
                fileio, link as link_mod, logbook, logpack, paths as paths_mod, places, sevenzip, settings as
                settings_mod, winapi)
 from .logbook import own
@@ -164,7 +164,6 @@ class Api:
         self.status = status
         self.link = link
         self.runner = runner
-        self.devkit = devkit_update.DevkitFolder(lambda: live.settings, getattr(runner, "busy", lambda: None))
         self.textdb = textdb
         self.guard = guard
         self.inbox = inbox
@@ -241,8 +240,6 @@ class Api:
             if self.updates is None:
                 return 404, {"error": "not found"}
             return 200, self.updates.result()
-        if path == "/api/devkit":                       # DP41 (S105): the Update pop-up's second box
-            return 200, self.devkit.view()
         return 404, {"error": "not found"}
 
     def state(self) -> dict:
@@ -438,9 +435,6 @@ class Api:
             if self.updates is None:
                 return 404, {"error": "not found"}, None
             code, answer = self.updates.from_file(body)
-            return code, answer, None
-        if path in ("/api/devkit", "/api/devkit/file"):  # DP41 (S105): a devkit package given by hand
-            code, answer = (self.devkit.press if path == "/api/devkit" else self.devkit.from_file)(body)
             return code, answer, None
         handler = self._posts().get(path)
         if handler is None:
@@ -1099,7 +1093,8 @@ class Api:
 
         def reader() -> Iterable[str]:
             path = devkit_text.there(self.live.settings.devkit_dir)
-            yield "EldenNet's reader: %s" % ("sha256 " + fileio.sha256_file(path) if path is not None else "none")
+            yield "EldenNet's reader: %s" % ("none" if path is None else "%s, sha256 %s" % (
+                devkit_text.version(self.live.settings.devkit_dir) or "no version stated", fileio.sha256_file(path)))
 
         def texts() -> Iterable[str]:
             for c in self.textdb.containers():

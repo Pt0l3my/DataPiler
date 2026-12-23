@@ -48,6 +48,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP45 (EldenNet's reader inside DataPiler's update, one zip from now on), the owner's request; it supersedes DP41.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
+  DP47 (the names check for items' names too) and DP48 (the flag search for numbers that EldenNet holds as leads, with the
+  range a step covers), both from EldenNet's K538 and both recommended.
 
 ## DP1
 
@@ -1059,3 +1061,55 @@ is the first time that the library is handed out ready to use.
 **Until then** the workflow stops at its first step, and updates are made with `tools/release.sh`.
 
 **Recommendation.** (a), when the next public release is wanted. The last one was 0.2.41.
+
+## DP47
+
+**The names check for items' names too** · *2026-12-23 · Open*
+
+**Question.** EldenNet matched 49 steps of the characters' quests with numbers from its own notes. Twenty-one of them are flags
+that the game sets as a character hands an item over, and nobody has checked which item each belongs to. A wrong number would
+make a line come up at the wrong time. DP38 and DP42 let a job ask whether the name of a character or a place holds a word or
+two that EldenNet expects. May a job ask the same about the names of items?
+
+**Options.**
+(a) **Yes, within the bounds below** (recommended): one short job settles all of them.
+(b) No: each is settled in play, by reaching that step of the quest while EldenNet watches.
+
+**The bounds of (a).** The job names the flags, or the items' numbers, at most 200 together. For each it reads the rows of the
+game's item lots that carry it: the row's number, the flag, and the item's number and kind. No other row leaves the PC. Then
+DP38's bounds, word for word, with "an item's name" for "a character's": the words come from the job's file alone, one to three
+a question, whole words of three letters or more; at most 128 questions a job and a number at most twice in it; the answers are
+yes, no or no text. The name stays on the PC.
+
+**What it gives up.** What DP38 did: a yes confirms outside the PC that a name holds words we sent.
+
+**The work.** A small version of DataPiler, no change to EldenNet's reader, and one run of under a minute with Smithbox open.
+
+**Recommendation.** (a).
+
+**Follows from.** DP3, DP8, DP38 and DP42; EldenNet's K538 and its log's y1.60.
+
+## DP48
+
+**The flag search for numbers that EldenNet holds as leads** · *2026-12-23 · Open*
+
+**Question.** DP44 lets a job look through the event scripts for flags that it names, "each one EldenNet already uses", and shares
+nothing of "a flag that wasn't asked about". Two things that EldenNet now asks for go past that. First, the 49 steps' numbers are
+leads, and not all of them are in use yet. Second, many steps are taken back as part of a range of flags, and EldenNet wants to
+know the range, because it tells which steps can't be read any more later on. May the search do both?
+
+**Options.**
+(a) **Yes, both** (recommended).
+(b) The leads only, without the ranges.
+(c) No: DP44 stays as it is, and only what EldenNet uses already is searched for.
+
+**The bounds of (a).** DP44's stand but for two things. A job may also name a flag that EldenNet holds as a written lead for a step
+of its own. Where a step of a script sets or takes back a range that holds a named flag, the row also gives the range's first and
+last number. At most 200 flags a job, as before; numbers only; the share file is for research and never committed.
+
+**The work.** The reader finds the ranges already; it would hand over their two ends (a new interface). The run is the same one as
+DP47's.
+
+**Recommendation.** (a).
+
+**Follows from.** DP44; EldenNet's K538.

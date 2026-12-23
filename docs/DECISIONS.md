@@ -50,6 +50,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   EldenNet holds as leads, with the range a step takes. Both from EldenNet's K538.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
+  DP49 (an item looked up by the words of its name), from EldenNet's log y1.62, recommended.
 
 ## DP1
 
@@ -1132,3 +1133,31 @@ DP47's.
 itself for a step that takes it alone. Two ranges in one event are two rows.
 
 **Follows from.** DP44; EldenNet's K538.
+
+## DP49
+
+**An item looked up by the words of its name** · *2026-12-23 · Open*
+
+**Question.** DP47's run showed that 9 of the 21 numbers EldenNet had for its quests' steps are right and 12 aren't. For 6 of the 12
+the right number still isn't known, and 20 more steps wait for an item whose number nobody has. DP47 lets a job ask about flags and
+item numbers that it names itself. Where neither is known, that means guessing long rows of numbers. May a job name the words
+alone, and be told which item's name holds them?
+
+**Options.**
+(a) **Yes, within the bounds below** (recommended): one job with about 30 questions, each for one item.
+(b) No: EldenNet guesses numbers within DP47, up to 128 a job. That hands on more rows that have nothing to do with a step, and an
+item that isn't found may still be there.
+
+**The bounds of (a).** DP47's stand, the 128 questions and the rules for words among them. A question may leave out the number and
+give its words alone. The answer is then the rows of the item lots whose item's name holds all of the words: the row's number, the
+flag, and the item's number and kind. When more than four different items hold them, no item is told, only that they are too many, so
+that a common word can't list the game's items. The names stay on the PC.
+
+**What it gives up.** What DP47 does: outside the PC it is known that an item with a certain number has a name that holds the words
+we sent.
+
+**The work.** A small version of DataPiler, no change to EldenNet's reader, and one run of a minute or two with Smithbox open.
+
+**Recommendation.** (a).
+
+**Follows from.** DP38 and DP47; EldenNet's log y1.62 and its review sheet B59.

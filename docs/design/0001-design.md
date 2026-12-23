@@ -351,7 +351,7 @@ The closed set, each operation's arguments fixed:
 | `index_places` (0.2.45, DP39) | the same for any of the game's maps, from the game itself through EldenNet's devkit, with each one's place; needs no server and no loaded map | a working table |
 | `join_names` | joins a table with the local text database by a name number; the names stay in the workspace, and the table gains `named` (true/false) | a working table, local |
 | `check_names` (0.2.43, DP38) | whether the names with given numbers hold the job's own words: yes, no or no text, as numbers; the names stay in the workspace | a working table |
-| `check_items` (0.2.63, DP47) | which rows of the game's item lots carry a flag or an item that the job names, and whether the item's name holds the job's own words: numbers only; the names stay in the workspace | a working table |
+| `check_items` (0.2.63, DP47; 0.2.64, DP49) | which rows of the game's item lots carry a flag or an item that the job names, and whether the item's name holds the job's own words; or which items' names hold them: numbers only; the names stay in the workspace | a working table |
 | `filter`, `count`, `distinct` | on working tables: `where` on numbers and booleans, `by` on fields; a filter also picks rows by `ids`, `slots`, `speakers` and `maps` (DP8, DP40) | a working table |
 | `write_local` | a working table to the workspace, names allowed | a workspace file |
 | `write_share` | the tables and columns named, through the guard | one share file |

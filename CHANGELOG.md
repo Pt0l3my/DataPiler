@@ -3,6 +3,12 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.64 - 2026-12-23
+
+- New: a question of `check_items` may give its words alone, and is told which items' names hold them (DP49, S122): the numbers
+  of the lot, the flag, the item and its kind. When more than four items do, none is told. The names stay on your PC.
+- Holds the reader devkit.16, as 0.2.63 does.
+
 ## 0.2.63 - 2026-12-23
 
 - New: a job can ask which item goes with a flag that it names, or which flag with an item, and whether the item's name holds

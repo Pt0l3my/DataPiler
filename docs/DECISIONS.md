@@ -48,9 +48,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP45 (EldenNet's reader inside DataPiler's update, one zip from now on), the owner's request; it supersedes DP41.
   DP47 (a): the names check for items' names too, by the flags they set. DP48 (a): the flag search for numbers that
   EldenNet holds as leads, with the range a step takes. Both from EldenNet's K538.
+  DP49 (a): an item looked up by the words of its name, from EldenNet's log y1.62.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
-  DP49 (an item looked up by the words of its name), from EldenNet's log y1.62, recommended.
 
 ## DP1
 
@@ -1136,7 +1136,7 @@ itself for a step that takes it alone. Two ranges in one event are two rows.
 
 ## DP49
 
-**An item looked up by the words of its name** · *2026-12-23 · Open*
+**An item looked up by the words of its name** · *2026-12-23 · Decided by the owner, as recommended*
 
 **Question.** DP47's run showed that 9 of the 21 numbers EldenNet had for its quests' steps are right and 12 aren't. For 6 of the 12
 the right number still isn't known, and 20 more steps wait for an item whose number nobody has. DP47 lets a job ask about flags and
@@ -1159,5 +1159,12 @@ we sent.
 **The work.** A small version of DataPiler, no change to EldenNet's reader, and one run of a minute or two with Smithbox open.
 
 **Recommendation.** (a).
+
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "sure, I see no issue with it".
+
+**As built, 2026-12-23 (S122).** A question with nothing but its words, in `check_items`. The same words may be asked once of each
+table of item lots.
 
 **Follows from.** DP38 and DP47; EldenNet's log y1.62 and its review sheet B59.

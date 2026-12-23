@@ -3,6 +3,12 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.60 - 2026-12-23
+
+- Changed: where an event sets several flags as a foe falls, `read_fights` lists them in the order in which the event sets
+  them. 0.2.59 sorted them by number, so which came first was lost.
+- Works with the devkit package of 0.2.59 (devkit.13, interface 9).
+
 ## 0.2.59 - 2026-12-23
 
 - New: a job can read the great fights out of the game's own event scripts (`read_fights`, DP43, S118): whose name stands on

@@ -28,7 +28,7 @@ SCRIPTS = {
     str(NONE): {"fights": [[F, 0, 900, 777, 0, 0]]}}
 ROWS = [(B, CASTLE, 10002810, 10000800, 9000001, False), (B, CAVE, 31052810, 31050800, 9000002, False),
         (B, CAVE, 31052811, 31050801, 9000002, False), (F, 0, 900, 777, 0, False),
-        (F, CASTLE, 10002800, 10000800, 9101, True), (F, CASTLE, 10002800, 10000800, 10000800, True),
+        (F, CASTLE, 10002800, 10000800, 10000800, True), (F, CASTLE, 10002800, 10000800, 9101, True),
         (F, CAVE, 90005300, 31050800, 0, False)]
 
 
@@ -43,12 +43,19 @@ class SettleTest(unittest.TestCase):
         got, kinds = fights.settle(rows)
         self.assertEqual(kinds, [fights.Kind(50, 2, 0, False), fights.Kind(66, 1, 0, True), fights.Kind(70, 2, 1, True)])
         self.assertEqual(got, [(B, CAVE, 4, 800, 5, False), (F, CAVE, 1, 800, 0, False), (F, CAVE, 2, 801, 32, True),
-                               (F, CAVE, 3, 802, 33, False), (F, CAVE, 3, 802, 802, True)])
+                               (F, CAVE, 3, 802, 802, True), (F, CAVE, 3, 802, 33, False)])
         self.assertEqual(fights.settle([]), ([], []))
 
     def test_a_flag_that_two_kinds_set_is_one_row(self):
         self.assertEqual(fights.settle([(CAVE, F, 66, 1, 800, 31, 1), (CAVE, F, 69, 1, 800, 31, 1)])[0],
                          [(F, CAVE, 1, 800, 31, True)])
+
+    def test_the_flags_of_one_fall_stay_in_the_order_the_event_sets_them(self):
+        rows = [(CAVE, F, 66, 2, 801, 7, 0), (CAVE, F, 69, 1, 800, 90, 0), (CAVE, F, 66, 1, 800, 30, 1),
+                (CAVE, F, 69, 1, 800, 800, 1), (CAVE, F, 66, 1, 800, 5, 1), (CASTLE, F, 66, 3, 800, 6, 1)]
+        self.assertEqual([r[1:5] for r in fights.settle(rows)[0]],
+                         [(CASTLE, 3, 800, 6), (CAVE, 1, 800, 90), (CAVE, 1, 800, 30), (CAVE, 1, 800, 800),
+                          (CAVE, 1, 800, 5), (CAVE, 2, 801, 7)])
 
     def test_where_the_characters_stand(self):
         rows = [(B, CAVE, 1, 800, 5, False), (B, CAVE, 2, 800, 5, False), (B, CASTLE, 1, 800, 5, False),

@@ -33,7 +33,8 @@ MOST = 200_000                           # rows; the game's scripts give a few t
 
 # What read_fights makes, a row each: `what` is 1 for a bar and 2 for a fall. A bar's `number` is the number of the
 # name on it. A fall's is a flag the event sets, 0 when it sets none, and `after` says that it is set after the step
-# that settles the death. The bar and the fall of one foe often stand in two events of the same map.
+# that settles the death. The bar and the fall of one foe often stand in two events of the same map. The flags one event
+# sets for one character stand in the order in which it sets them.
 COLUMNS: tuple[tuple[str, str], ...] = (("what", "int"), ("map", "int"), ("event", "int"), ("entityId", "int"),
                                         ("number", "int"), ("after", "bool"))
 COUNTS = ("version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
@@ -143,7 +144,7 @@ def settle(rows: Iterable[tuple]) -> tuple[list[tuple], list[Kind]]:
         out[what, 0 if map_ == NO_MAP else map_, event, entity, number, bool(after)] = None
     for map_, event, entity in left:
         out[FALL, 0 if map_ == NO_MAP else map_, event, entity, 0, False] = None
-    return sorted(out), kinds
+    return sorted(out, key=lambda r: r[:4]), kinds       # by all but the number: those of one event stay in its order
 
 
 def where(rows: Iterable[tuple], stands: Iterable[tuple[int, int]]) -> Counter:

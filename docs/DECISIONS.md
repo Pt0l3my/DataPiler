@@ -42,8 +42,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP39 (how DataPiler reads through the devkit: a small library that hands over what a reader made of a file, never
   a file), decided under DP35 and EldenNet O75, with no new question.
   DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
-- **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484.
-- **Open.** DP43 (the health bars of the great fights, read from the game's event scripts), from EldenNet's K496.
+- **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484. DP43 (a): the
+  great fights' numbers read from the game's event scripts, from EldenNet's K496.
 
 ## DP1
 
@@ -938,7 +938,7 @@ numbers alone, and the guard's text check knows their names as it knows every ot
 
 ## DP43
 
-**The great fights, read from the game's event scripts** · *2026-12-23 · Open*
+**The great fights, read from the game's event scripts** · *2026-12-23 · Decided by the owner, as recommended*
 
 **Question.** EldenNet needs three things about each great fight that no table of the game gives: which name stands on the
 foe's health bar, which character carries that bar, and which event flag says that the foe has fallen. The game's event
@@ -965,5 +965,9 @@ game's and each entity number has to stand on that map. For the owner it is one 
 a minute or two.
 
 **Recommendation.** (a).
+
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow event scripts".
 
 **Follows from.** DP3, DP8, DP21, DP35 and DP39; EldenNet's O48, O59 and K496.

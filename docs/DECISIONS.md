@@ -49,6 +49,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP47 (a): the names check for items' names too, by the flags they set. DP48 (a): the flag search for numbers that
   EldenNet holds as leads, with the range a step takes. Both from EldenNet's K538.
   DP49 (a): an item looked up by the words of its name, from EldenNet's log y1.62.
+  DP50 (which flags the scripts ask before a named character is there), from EldenNet's K554, open.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1168,3 +1169,42 @@ we sent.
 table of item lots.
 
 **Follows from.** DP38 and DP47; EldenNet's log y1.62 and its review sheet B59.
+
+## DP50
+
+**Which flags the scripts ask before a named character is there** · *2026-12-23 · Open*
+
+**Question.** EldenNet's characters go through 201 stages after their first, and 96 of them wait for a step that has no number. Many
+of these characters move about: the game has a body for them in each of their places, and its event scripts LIKELY switch each body
+on or off by a flag. That flag is the step. DP44 and DP48 only look for flags that the job names, so they can't find a flag that
+nobody knows yet. May DataPiler tell which flags a script asks before it switches a named character's body on or off?
+
+**Options.**
+(a) **Yes, for the characters that the job names** (recommended), within the bounds below.
+(b) Counts only: how many of these bodies are switched, how many are off when their map starts, and how many flags are asked. It
+shows whether (a) would help, but gives no step.
+(c) No. For 18 of the 96, EldenNet can go by where a character is met. The rest stay unknown until somebody finds their flags in
+play.
+
+**The bounds of (a).** The job names rows of the table of characters, at most 500, each one that EldenNet already binds to a
+character of its own (417 today). There is one row for each step of an event script that switches a body with one of these
+rows on or off: the map, the body's number and its row in the table, the event's number, on or off, and whether the map's start
+does it. Then come the flags that the same event asks before that step, and for each whether it has to be set or not. When it asks
+more than eight, none is told, only that they are too many. Numbers only: no text, no name, no script, no body of anyone else, no
+other step and nothing else that a script asks. A job that would give more than 3,000 rows fails and is never cut short. The share
+file is for research and never committed. What EldenNet commits is the numbers that it uses, each marked as read in the script until
+play confirms it.
+
+**What it gives up.** Until now a job had to name a flag to hear about it, but for the flags of the great fights (DP43) and of the
+items it named (DP47, DP49). With (a), flags leave the PC that nobody named: those that decide whether a character EldenNet knows is there.
+
+**The work.** The reader learns three more kinds of step (what switches a body, what asks for a flag, and the groups that bodies
+belong to), with its fuzz target, and DataPiler gets one step and one job. How these steps look is a lead: the owner's files have to
+bear it out, as with DP43. For the owner it is one update and one run of about two minutes, together with EldenNet's en-0075.
+
+**What it can't see.** Steps that change what a character says while they stay where they are, and flags that the characters' talk
+scripts ask or set.
+
+**Recommendation.** (a).
+
+**Follows from.** DP8, DP40, DP43, DP44 and DP48; EldenNet's K554 and its tracks §37.

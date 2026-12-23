@@ -27,7 +27,7 @@ import struct
 import sys
 import time
 
-ABI = 8                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 9                                  # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -65,6 +65,16 @@ class _Place(ctypes.Structure):
 class _PlaceCount(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "version", "parts", "given", "odd", "through", "models", "characters", "models_amiss", "parts_amiss", "strange")]
+
+
+class _Fight(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("what", "kind", "event", "entity", "number", "after")]
+
+
+class _FightCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
+        "nameless", "hidden", "falls", "cut_short")] + [("header", ctypes.c_uint32 * 16)]
 
 
 class _Mask(ctypes.Structure):
@@ -116,6 +126,7 @@ class _Cave(ctypes.Structure):
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakePlace = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeFight = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -182,6 +193,9 @@ def _declare(lib) -> None:
         lib.en_dk_cave_floor.restype = ctypes.c_int32
         lib.en_dk_cave_floor.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(_Cell), ctypes.c_uint32,
                                          ctypes.POINTER(_Cave)]
+        lib.en_dk_fights.restype = ctypes.c_int32
+        lib.en_dk_fights.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _TakeFight, ctypes.c_void_p,
+                                     ctypes.POINTER(_FightCount)]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -213,6 +227,8 @@ def read(ask: dict, out: _Out) -> None:
     try:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
+        elif "scripts" in ask:
+            _fights(lib, game, ask["scripts"], out)
         elif "land" in ask:
             _land(lib, game, int(ask["land"]), ask["puts"], out)
         elif "floor" in ask:
@@ -265,6 +281,28 @@ def _places(lib, game, maps: list[int], types: int, out: _Out) -> None:
         if answer != NOT_FOUND:              # most of the numbers asked for are no map's
             out.step("map", map=number, answer=answer,
                      **{name: int(getattr(count, name)) for name, _ in _PlaceCount._fields_})
+        if (i + 1) % LOOKED == 0:
+            out.step("looked", maps=i + 1)
+
+
+def _fights(lib, game, maps: list[int], out: _Out) -> None:
+    raised: list[BaseException] = []
+    now = b""
+    size = ctypes.sizeof(_Fight)
+
+    def take(_context, fight) -> None:
+        out.add(b"F", now + ctypes.string_at(fight, size))
+
+    callback = _TakeFight(_guarded(take, raised))
+    for i, number in enumerate(maps):
+        now = MAP.pack(number)
+        count = _FightCount()
+        answer = int(lib.en_dk_fights(game, number, callback, None, ctypes.byref(count)))
+        if raised:
+            raise raised[0]
+        if answer != NOT_FOUND:
+            out.step("script", map=number, answer=answer, header=list(count.header),
+                     **{name: int(getattr(count, name)) for name, _ in _FightCount._fields_ if name != "header"})
         if (i + 1) % LOOKED == 0:
             out.step("looked", maps=i + 1)
 

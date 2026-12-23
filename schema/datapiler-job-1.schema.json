@@ -60,6 +60,9 @@
             "$ref": "#/$defs/op_index_places"
           },
           {
+            "$ref": "#/$defs/op_read_fights"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -1343,6 +1346,23 @@
         }
       }
     },
+    "op_read_fights": {
+      "type": "object",
+      "description": "The great fights, read from the event scripts of the player's own game through EldenNet's devkit; needs no Smithbox. Makes a table of numbers: what (1 a health bar that a script shows, 2 the fall of a foe), map (0 for the script that belongs to none), event, entityId (the character), number (of the name on the bar, or a flag that is set at the fall, 0 for none) and after (the flag is set after the step that settles the death). It may go to a share file for research only, with the label great_fights (DP43).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as"
+      ],
+      "properties": {
+        "op": {
+          "const": "read_fights"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        }
+      }
+    },
     "op_read_map_tiles": {
       "type": "object",
       "description": "The map tiles exported from Smithbox's Texture Viewer, found anywhere in DataPiler's folder (its environment, logs, update downloads and Deleted bin left out): one row per distinct tile and size, with sheet, level, x, y and code from the file's name, width and height from its header, and copies. No image is decoded. The table may go to a share file.",
@@ -1695,7 +1715,8 @@
               "summary",
               "map_coords",
               "key_layout",
-              "maps_unread"
+              "maps_unread",
+              "great_fights"
             ]
           }
         }

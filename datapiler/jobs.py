@@ -23,8 +23,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, conversion, devkit_text, fields, fileio, gamefiles, guard, heights, maptiles, paths, places
-from . import textdb, textures
+from . import VERSION, conversion, devkit_text, fields, fights, fileio, gamefiles, guard, heights, maptiles, paths
+from . import places, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -34,7 +34,7 @@ FORMAT = "datapiler-job/1"
 MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
-OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_map_tiles",
+OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_map_tiles",
        "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
@@ -108,11 +108,13 @@ ARGS: dict[str, dict[str, bool]] = {
     "probe_exe": {"name": True},
     # S102 (DP39): every map's characters, from the game itself through EldenNet's devkit, kept in a local index
     "index_places": {"as": True, "maps": True},
+    # S118 (DP43): the great fights' numbers, from the game's event scripts through EldenNet's devkit
+    "read_fights": {"as": True},
     "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-         "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places")
+         "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -154,6 +156,7 @@ PICK_COLUMNS = {"fetch_rows": ("id",), "read_placements": ("entityId", "npcParam
 PLACEMENT_REFERENCES = ("npcParamId", "talkId", "model")
 MAP_COORDS = "map_coords"      # DP21's label: a share file of the map tables' rows, for research (S69)
 KEY_LAYOUT = "key_layout"      # DP37's label: a share file of the key-assignment tables' rows, for research (S99)
+GREAT_FIGHTS = "great_fights"  # DP43's label: a share file of the fights' numbers, for research (S118)
 # The research labels (DP21, DP37; S99), each with the params whose rows it lets into a share file whole, as fetch_rows
 # read them or a per-row filter of them, for research only; such a file is never committed. A label lets only its own
 # params' rows through, and every other table keeps DP8. Both checks use this one table: the job's (op_write_share)
@@ -162,6 +165,8 @@ RESEARCH_LABELS: dict[str, tuple[str, ...]] = {MAP_COORDS: fields.MAP_PARAMS, KE
 DP8_RULE = ("a share file holds ids and numbers only for rows a job picked for a purpose (DP8): keep the named rows "
             "(a filter on named after join_names), pick an explicit list of ids (a filter with ids), or count them by "
             "columns that hold no ids")
+FIGHTS_RULE = ("what the game's event scripts say of its great fights goes into a share file for research alone, marked with "
+               "the note `great_fights` (DP43)")
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
@@ -695,6 +700,14 @@ class _Checker:
             self.tables[as_] = list(INDEX_COLUMNS)
             self.lineage[as_] = _source_lineage("index_places", i, PLACEMENT_REFERENCES)
 
+    def op_read_fights(self, place: str, i: int, o: dict) -> None:
+        # S118 (DP43): numbers from the event scripts, for a share file that says what it is for.
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if as_ is not None:
+            self.tables[as_] = list(fights.COLUMNS)
+            self.lineage[as_] = Lineage("raw", i, "read_fights", None, (), True, False,
+                                        "comes straight from read_fights (ops[%d])" % i, ("entityId", "number"))
+
     def op_read_map_tiles(self, place: str, i: int, o: dict) -> None:
         # S73 (DP25): the map tiles exported from Smithbox, anywhere in DataPiler's folder: numbers from their names
         # and their sizes from their headers. No game table's rows and no image: what files are, never what they hold.
@@ -1133,6 +1146,10 @@ class _Checker:
         research = research_params(o.get("notes"))
         for j, (t, _) in enumerate(tables or []):
             lin = self.lineage.get(t)
+            if lin is not None and lin.source_op == "read_fights":        # DP43 bounds these by the label alone
+                if lin.kind != "aggregate" and not (isinstance(o.get("notes"), list) and GREAT_FIGHTS in o["notes"]):
+                    self.add("%s.tables[%d]" % (place, j), "`%s` - %s" % (t, FIGHTS_RULE), i)
+                continue
             if lin is not None and lin.kind == "raw":
                 if research_rows(lin, self.source_param, research):
                     continue                    # DP21, DP37: its label's table's rows, for research, never committed
@@ -1276,6 +1293,7 @@ _CHECKS = {
     "probe_exe": _Checker.op_probe_exe,
     "read_text": _Checker.op_read_text,
     "index_places": _Checker.op_index_places,
+    "read_fights": _Checker.op_read_fights,
 }
 
 
@@ -1490,6 +1508,9 @@ def _line(o: dict) -> str:
     if op == "index_places":
         return ("placed characters of %s, from your game's own files through EldenNet's devkit: entity, row, dialogue and "
                 "model ids, and where each stands") % ("every map" if o["maps"] == "all" else _maps_words(o["maps"]))
+    if op == "read_fights":
+        return ("the great fights, from your game's own event scripts through EldenNet's devkit: whose name stands on each "
+                "health bar, and the flags set when the foe falls - numbers only")
     if op == "read_map_tiles":
         return ("the map tiles exported from Smithbox, anywhere in DataPiler's folder: sheet, level, column, row, code "
                 "and size - no image is opened beyond its size")
@@ -1732,6 +1753,8 @@ def summary(job: Job) -> str:
             reads.append("the game's executable through EldenNet's devkit, with the game closed")
         elif op == "read_text":
             reads.append("the game's text through EldenNet's devkit")
+        elif op == "read_fights":
+            reads.append("the great fights' numbers in the game's event scripts, through EldenNet's devkit")
         elif op == "index_places":
             reads.append("the placed characters of %s through EldenNet's devkit" % (
                 "every map" if any(o["maps"] == "all" for o in ops) else _maps_short(_once(m for o in ops
@@ -1864,6 +1887,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(devkit_text.COLUMNS)
         elif op == "index_places":
             tables[o["as"]] = list(INDEX_COLUMNS)
+        elif op == "read_fights":
+            tables[o["as"]] = list(fights.COLUMNS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

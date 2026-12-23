@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
-from . import heights, logbook, maptiles, paths as paths_mod, places, sevenzip, textures
+from . import fights, heights, logbook, maptiles, paths as paths_mod, places, sevenzip, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -75,7 +75,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "make_map_overview": "tiles", "draw_heights": "tiles", "draw_floor": "cells", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
-         "index_places": "map numbers"}
+         "index_places": "map numbers", "read_fights": "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2026,6 +2026,8 @@ class Runner:
             return self._draw_floor(ctx, i, o)
         if op == "index_places":
             return self._index_places(ctx, i, o)
+        if op == "read_fights":
+            return self._read_fights(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2326,6 +2328,74 @@ class Runner:
             if refused:
                 ctx.note = "%s maps could not be read; the log says why" % logbook.n(len(refused))
         return len(there), len(there)
+
+    def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is
+        known by the numbers themselves: at least half of the name numbers on the bars must be the game's, or nothing is
+        handed on. The log holds counts only."""
+        if not self._devkit_told():
+            raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use")
+        self._imported("character_names")                    # before the reading, which takes a minute or so
+        asked = fights.candidates()
+        ctx.on_op(i, "running", 0, len(asked), None)
+
+        def read(library: devkit_text.Library, exe: Path) -> fights.Reading:
+            ctx.log.info("op %s read_fights: EldenNet's reader (sha256 %s) looks for the game's event scripts (%s "
+                         "numbers)", i, own(library.sha256[:12]), logbook.n(len(asked)))
+            return fights.read(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
+                               progress=lambda done: ctx.on_op(i, "running", done, len(asked), None))
+
+        got = self._read_devkit(fights.TIMEOUT // 60, read)
+        ctx.log.info("op %s read_fights: game version %s; %s of %s archives opened; %s scripts read, %s not", i,
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                     logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.scripts) - len(got.refused)),
+                     logbook.n(len(got.refused)))
+        self._fights_told(ctx, i, got)
+        ctx.unread = ctx.unread or bool(got.refused)
+        rows, kinds = fights.settle(got.rows)
+        for k in kinds:
+            ctx.log.info("op %s read_fights: steps of kind %s set %s flags where a foe falls, %s of them with the foe's own "
+                         "number: %s", i, logbook.n(k.kind), logbook.n(k.flags), logbook.n(k.own),
+                         own("kept" if k.kept else "left out"))
+        c = fights.told(rows)
+        ctx.log.info("op %s read_fights: %s bars with %s names for %s characters on %s maps; %s characters fall, %s of them "
+                     "with a flag, %s with their own number's", i, logbook.n(c["bars"]), logbook.n(c["names"]),
+                     logbook.n(c["foes"]), logbook.n(c["maps"]), logbook.n(c["falls"]), logbook.n(c["flagged"]),
+                     logbook.n(c["own"]))
+        ctx.log.info("op %s read_fights: of the characters with a bar %s fall in their map's script, %s of them with a "
+                     "flag", i, logbook.n(c["both"]), logbook.n(c["both_flagged"]))
+        stands = places.Index(self.paths.index).entities()
+        if stands:
+            at = fights.where(rows, stands)
+            ctx.log.info("op %s read_fights: of the characters with a bar %s stand on their script's map, %s on another map, "
+                         "%s on none", i, logbook.n(at["here"]), logbook.n(at["elsewhere"]), logbook.n(at["nowhere"]))
+        else:
+            ctx.log.info("op %s read_fights: not compared with where characters stand: there is no list of them "
+                         "(index_places makes one)", i)
+        self._verified_ids(ctx, i, "read_fights", "character_names", {r[4] for r in rows if r[0] == fights.BAR})
+        ctx.tables[o["as"]] = (list(fights.COLUMNS), rows)
+        return len(asked), len(asked)
+
+    @staticmethod
+    def _fights_told(ctx: _Ctx, i: int, got: fights.Reading) -> None:
+        """How the scripts read, in counts; of those that did not, their header's numbers too, which show how they are laid
+        out."""
+        amiss = sum(1 for s in got.scripts if s.count["amiss"])
+        versions_ = sorted({s.count["version"] for s in got.scripts if s.answer == devkit_text.OK})
+        shared = next(s for s in got.scripts if s.answer == devkit_text.OK).count
+        ctx.log.info("op %s read_fights: %s events with %s steps, their files' version %s, %s scripts with something out of "
+                     "turn; the events every map shares: %s, %s out of turn", i, logbook.n(got.total("events")),
+                     logbook.n(got.total("steps")), own(", ".join(str(v) for v in versions_)), logbook.n(amiss),
+                     own("read" if shared["shared"] == devkit_text.OK else devkit_text.words(shared["shared"])),
+                     logbook.n(shared["shared_amiss"]))
+        ctx.log.info("op %s read_fights: %s events gone through; %s starts of an event that isn't there, %s steps with too "
+                     "few numbers handed over, %s laid out otherwise, %s bars without a name or a character, %s taken away, "
+                     "%s falls, %s scripts cut short", i, logbook.n(got.total("runs")), logbook.n(got.total("lost")),
+                     logbook.n(got.total("short_of")), logbook.n(got.total("odd")), logbook.n(got.total("nameless")),
+                     logbook.n(got.total("hidden")), logbook.n(got.total("falls")), logbook.n(got.total("cut_short")))
+        for s in got.refused[:places.MOST_TOLD]:
+            ctx.log.info("op %s read_fights: a script was not read (%s); its header's numbers: %s", i,
+                         own(devkit_text.words(s.answer)), own(" ".join(str(x) for x in s.header)))
 
     def _read_text(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S101 (DP39): the game's text in Settings' language, read whole through EldenNet's devkit, with the game open
@@ -3003,6 +3073,13 @@ class Runner:
         ctx.kept[map_id] = rows
         ctx.progress.add(map_id, rows)
 
+    def _imported(self, text: str) -> None:
+        """Stops the step when no container that a text set stands in was imported."""
+        pairs = textdb_mod.TEXT_SETS.get(text) or ()
+        if not any(self.textdb.has(c, self.language())
+                   for c in textdb_mod.IN_CONTAINERS.get(text) or dict.fromkeys(c for c, _ in pairs)):
+            raise _Fail(_not_imported(text))
+
     def _verified_ids(self, ctx: _Ctx, i: int, op: str, text: str, numbers: set[int]) -> set[int]:
         """The entries of a text set, once its wrappers are verified with the owner's own data: P3's leads (ER01's) are
         used only when at least half of the rows' name numbers resolve in them. The share that did goes into the share
@@ -3013,9 +3090,7 @@ class Runner:
         if not pairs:
             raise _Fail("which text entries hold %s is not known, so %s cannot run" % (words, op))
         lang = self.language()
-        if not any(self.textdb.has(c, lang)
-                   for c in textdb_mod.IN_CONTAINERS.get(text) or dict.fromkeys(c for c, _ in pairs)):
-            raise _Fail(_not_imported(text))
+        self._imported(text)
         ids = self.textdb.ids(text, lang)
         wrappers = self.textdb.wrappers(text)
         if not numbers:
@@ -3184,8 +3259,9 @@ class Runner:
         if lin is not None and not lin.per_row and list(columns) == ["count"]:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
-                                                 "check_game_tiles", "unpack_game_file", "read_text"):
-            return None               # S67, S73, S81, S101, S107: what fields or files are, never rows of a game table
+                                                 "check_game_tiles", "unpack_game_file", "read_text",
+                                                 "read_fights"):
+            return None               # S67, S73, S81, S101, S107, S118: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

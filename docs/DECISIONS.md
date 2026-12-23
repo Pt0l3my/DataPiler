@@ -970,4 +970,9 @@ a minute or two.
 
 **Owner's words.** "Allow event scripts".
 
+**As built, 2026-12-23 (S118).** The game's scripts mostly show the bar in one event and settle the fall in another of the
+same map, or in one that every map shares. So the file has a row for each bar and a row for each flag of a fall, tied by the
+map and the character's number; a row of a fall also says whether the flag is set after the step that settles the death.
+Nothing else of the bounds changes: numbers only, and of no other step.
+
 **Follows from.** DP3, DP8, DP21, DP35 and DP39; EldenNet's O48, O59 and K496.

@@ -241,6 +241,11 @@ class Index:
                     "(SELECT map FROM maps WHERE answer = 0) ORDER BY map, rowid")
                 if (want is None or m in want) and None not in at]
 
+    def entities(self) -> list[tuple[int, int]]:
+        """(map, entity number) of every character that has one, on the maps that were read."""
+        return self._ask("SELECT map, entity FROM places WHERE entity > 0 AND map IN "
+                         "(SELECT map FROM maps WHERE answer = 0)")
+
     def groups(self) -> list[Group]:
         """The maps by answer and version, those that read well first."""
         fits = {(a, v): (int(n), int(f or 0)) for a, v, n, f in self._ask(

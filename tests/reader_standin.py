@@ -11,6 +11,8 @@ A binder and layer that is not in "tables" is not there.
 "maps": {"<map's number>": {"answer", "odd", "version", "through", "characters": numbers; "amiss": three numbers;
 "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with null for a row and a talk that the part doesn't have; a
 map that is not in it is not there.
+"scripts": {"<map's number>": {"answer", "amiss", "shared": numbers; "header": numbers; "fights": [[what, kind, event,
+entity, number, after], ...]}}, likewise.
 "masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
 colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
@@ -59,7 +61,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 8)
+        return self.plan.get("abi", 9)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -120,6 +122,26 @@ class Library:
             c.given += 1
         return there.get("answer", 0)
 
+    def en_dk_fights(self, game, number, take, context, count):
+        assert game.value == 1
+        time.sleep(self.plan.get("sleep", 0))
+        there = self.plan.get("scripts", {}).get(str(number))
+        if there is None:
+            return 1
+        c = count._obj
+        c.header[:] = there.get("header", [0] * 16)
+        if there.get("answer", 0):
+            return there["answer"]
+        c.version, c.events, c.steps, c.amiss = 205, 30, 400, there.get("amiss", 0)
+        c.shared, c.shared_amiss, c.runs, c.lost, c.short_of, c.odd = there.get("shared", 0), 0, 40, 1, 2, 3
+        c.nameless, c.hidden, c.falls, c.cut_short = 4, 5, 6, 0
+        for values in there["fights"]:
+            fight = self.fight()
+            _fill(fight, values)
+            if take(None, ctypes.addressof(fight)):
+                return 10
+            c.given += 1
+        return 0
 
     def en_dk_masks(self, game, take, context, count):
         assert game.value == 1
@@ -221,7 +243,7 @@ def main() -> int:
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     helper._load = lambda path: Library(plan)
-    Library.place, Library.mask = helper._Place, helper._Mask
+    Library.place, Library.mask, Library.fight = helper._Place, helper._Mask, helper._Fight
     return helper.main()
 
 

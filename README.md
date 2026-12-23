@@ -366,7 +366,7 @@ shared then.
   game file, and uses none of Smithbox's me3 features.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
-  a job's `index_places` step (DP39). Each comes from the folder you set, only once it matches its
+  a job's `index_places` and `read_fights` steps (DP39, DP43). Each comes from the folder you set, only once it matches its
   package's `SHA256SUMS`. DataPiler never bundles them.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
@@ -376,10 +376,12 @@ shared then.
   from Smithbox, a filter or distinct of one, or a count of one by a column of ids (a row id, a name number, a message
   id, a placement's character, dialogue or model id); a count by other columns is a summary. The guard, which checks
   every share file before it is written, then refuses a file whose tables from one game table cover, together, more
-  than half of that table's rows (DP8). Two labels of DataPiler's own lift both rules for a few tables, for research
-  only and never to be published: a share file marked `map_coords` may hold the map tables' rows whole (DP21), and
+  than half of that table's rows (DP8). Three labels of DataPiler's own lift both rules for a few tables, for research
+  only and never to be published: a share file marked `map_coords` may hold the map tables' rows whole (DP21),
   one marked `key_layout` the rows of the game's key-assignment tables (`KeyAssignParam`, or its three tables
-  `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37). Each label lets through only its own
+  `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37), and one marked `great_fights` the numbers
+  that the game's event scripts hold of its great fights: whose name is on a health bar and which flags are set when the
+  foe falls, and nothing else of a script (`read_fights`, DP43). Each label lets through only its own
   tables. Extract's own share files hold counts only.
 - **One step says something about a name, and only yes or no** (`check_names`, DP38, DP42): a job may ask whether the
   names of characters or places with given numbers hold words that the job itself gives, one to three a question and at most 128 questions. The

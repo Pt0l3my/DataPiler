@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.59 - 2026-12-23
+
+- New: a job can read the great fights out of the game's own event scripts (`read_fights`, DP43, S118): whose name stands on
+  each health bar a script shows, and the flags that are set as the foe falls. Numbers only: no text, no name and nothing
+  else that a script does. It keeps nothing unless at least half of the bars' name numbers are the game's own names.
+- New: the label `great_fights`, without which these numbers go into no share file. Such a file is for research and is never
+  committed.
+- Needs EldenNet's devkit package devkit.13 (interface 9), and that package needs this version.
+
 ## 0.2.58 - 2026-12-23
 
 - New: the names check may ask about places too (DP42), within the bounds it has for characters. A text set of its own,

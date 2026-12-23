@@ -12,7 +12,8 @@ A binder and layer that is not in "tables" is not there.
 "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with null for a row and a talk that the part doesn't have; a
 map that is not in it is not there.
 "scripts": {"<map's number>": {"answer", "amiss", "shared": numbers; "header": numbers; "fights": [[what, kind, event,
-entity, number, after], ...]}}, likewise.
+entity, number, after], ...], "flags": [[flag, event, sets, how, kind], ...], "ranges", "odd_ranges": numbers}},
+likewise; of its flags those are handed over that were asked for.
 "masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
 colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
@@ -61,7 +62,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 9)
+        return self.plan.get("abi", 10)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -123,22 +124,34 @@ class Library:
         return there.get("answer", 0)
 
     def en_dk_fights(self, game, number, take, context, count):
+        return self._script(game, number, self.fight, lambda there: there["fights"], take, count._obj, (
+            ("nameless", 4), ("hidden", 5), ("falls", 6)))
+
+    def en_dk_flags(self, game, number, wanted, wanted_count, take, context, count):
+        asked = [wanted[k] for k in range(wanted_count)]
+        there = self.plan.get("scripts", {}).get(str(number), {})
+        return self._script(game, number, self.flag, lambda t: [f for f in t.get("flags", []) if f[0] in asked], take,
+                            count._obj, (("alone", 7), ("ranges", there.get("ranges", 2)),
+                                         ("odd_ranges", there.get("odd_ranges", 0)), ("own", 1)))
+
+    def _script(self, game, number, record, records, take, c, more):
         assert game.value == 1
         time.sleep(self.plan.get("sleep", 0))
         there = self.plan.get("scripts", {}).get(str(number))
         if there is None:
             return 1
-        c = count._obj
         c.header[:] = there.get("header", [0] * 16)
         if there.get("answer", 0):
             return there["answer"]
         c.version, c.events, c.steps, c.amiss = 205, 30, 400, there.get("amiss", 0)
         c.shared, c.shared_amiss, c.runs, c.lost, c.short_of, c.odd = there.get("shared", 0), 0, 40, 1, 2, 3
-        c.nameless, c.hidden, c.falls, c.cut_short = 4, 5, 6, 0
-        for values in there["fights"]:
-            fight = self.fight()
-            _fill(fight, values)
-            if take(None, ctypes.addressof(fight)):
+        c.cut_short = 0
+        for name, value in more:
+            setattr(c, name, value)
+        for values in records(there):
+            given = record()
+            _fill(given, values)
+            if take(None, ctypes.addressof(given)):
                 return 10
             c.given += 1
         return 0
@@ -243,7 +256,7 @@ def main() -> int:
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     helper._load = lambda path: Library(plan)
-    Library.place, Library.mask, Library.fight = helper._Place, helper._Mask, helper._Fight
+    Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
     return helper.main()
 
 

@@ -11,11 +11,11 @@ import unittest
 from unittest import mock
 
 import test_read_text as tt
-from datapiler import devkit_helper, devkit_text, fights, jobs, logbook, places, textdb
+from datapiler import devkit_helper, devkit_text, fights, jobs, logbook, places, scripts, textdb
 from test_jobs_check import check, job, refusals
 
 CASTLE, SQUARE, CAVE = 10000000, 60433900, 31050000
-B, F, NONE = fights.BAR, fights.FALL, fights.NO_MAP
+B, F, NONE = fights.BAR, fights.FALL, scripts.NO_MAP
 READ = {"op": "read_fights", "as": "fights"}
 ALL = [c for c, _ in fights.COLUMNS]
 WRITE = {"op": "write_share", "name": "great", "tables": ["fights"], "columns": {"fights": ALL}, "notes": ["great_fights"]}
@@ -34,7 +34,7 @@ ROWS = [(B, CASTLE, 10002810, 10000800, 9000001, False), (B, CAVE, 31052810, 310
 
 class SettleTest(unittest.TestCase):
     def test_the_helper_hands_over_the_library_s_own_fight(self):
-        self.assertEqual(struct.calcsize("<6I") + 4, fights._RECORD.size)
+        self.assertEqual(struct.calcsize("<6I") + 4, fights.RECORD.layout.size)
         self.assertEqual([n for n, _ in devkit_helper._FightCount._fields_], [*fights.COUNTS, "header"])
 
     def test_a_kind_that_never_has_the_foe_s_own_number_is_dropped_and_the_fall_stays(self):
@@ -176,7 +176,7 @@ class ReadFightsTest(tt.ReaderBase):
         self.assertIn("character names", json.dumps(self.run_it(name="en-0913-told", state="failed")))
 
     def test_a_reader_of_another_interface_is_refused(self):
-        self.plan({"abi": 8, "tables": {}, "scripts": SCRIPTS})
+        self.plan({"abi": 9, "tables": {}, "scripts": SCRIPTS})
         self.assertIn("take the newest of both", json.dumps(self.run_it(state="failed")))
 
 

@@ -56,6 +56,7 @@ The calls, all plain C, each answering a fault's number and never throwing:
 | `en_dk_masks(take)`, `en_dk_tile(sheet, level, column, row, pieces, shrink, pixels, room)` | the masks' entries; one tile's pixels, as large as they are or 2, 4 or 8 times smaller (S107) |
 | `en_dk_heights(sheet, level, samples, room, tiles)`, `en_dk_cave_floor(map, cells, room)` | how high the ground lies under a sheet of the open world, a sample every 4 m; the cells of a map under the ground that someone gets to on foot (S111) |
 | `en_dk_fights(map, take)` | the great fights' numbers of one map's event script: a bar's name, a fall's flags (S118) |
+| `en_dk_flags(map, flags, take)` | where one map's event script sets one of the flags named, or takes it back (S119) |
 
 DataPiler finds the package as it finds the devkit's tool today (`devkit_dir`, S98): both files have to match their
 lines in `SHA256SUMS` before anything is loaded.

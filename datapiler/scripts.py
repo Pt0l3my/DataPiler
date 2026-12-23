@@ -1,0 +1,110 @@
+"""The game's event scripts through EldenNet's devkit, as far as DataPiler asks about them: the great fights' numbers
+(`fights.py`, DP43) and where a script sets a flag that a job names (`flags.py`, DP44). Both ask for the script of every
+number a map can have, and get records of numbers; what they have in common is here."""
+
+from __future__ import annotations
+
+import struct
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Sequence
+
+from . import devkit_text, places
+from .devkit import DevkitError
+from .devkit_text import NOT_FOUND, OK, _Wrong
+
+NO_MAP = 0x7FFFFFFF                      # EN_DK_NO_MAP: the script that belongs to no map, 0 in a table
+TIMEOUT = 600.0                          # seconds; some 600 scripts, each a small file
+HEADER = 16                              # numbers of a script's header, told of one the reader doesn't know
+MOST = 200_000                           # records; the game's scripts give a few thousand
+
+
+@dataclass
+class Script:
+    number: int                          # its map's, or NO_MAP
+    answer: int
+    count: dict[str, int]
+    header: tuple[int, ...] = ()
+
+
+@dataclass
+class Reading:
+    version: tuple[int, ...] | None = None
+    archives: int = 0
+    usable: int = 0
+    asked: int = 0                       # numbers of maps
+    scripts: list[Script] = field(default_factory=list)
+    rows: list[tuple] = field(default_factory=list)          # the map's number, then the library's record
+
+    @property
+    def refused(self) -> list[Script]:
+        return [s for s in self.scripts if s.answer != OK]
+
+    def total(self, name: str) -> int:
+        return sum(s.count[name] for s in self.scripts)
+
+
+@dataclass(frozen=True)
+class Record:
+    """What the helper hands over of one question: the letter of its frames, a record (a map's number, then the library's
+    own), the counts of a script, and whether a record is one the library gives."""
+    letter: bytes
+    layout: struct.Struct
+    counts: tuple[str, ...]
+    right: Callable[[tuple], bool]
+
+
+def candidates() -> list[int]:
+    return [NO_MAP, *places.candidates()]
+
+
+def map_of(number: int) -> int:
+    """A script's map as a table has it."""
+    return 0 if number == NO_MAP else number
+
+
+def read(library: devkit_text.Library, executable: Path, ask: dict, record: Record, *, cancel: threading.Event,
+         timeout: float = TIMEOUT, launch: Callable[[], Sequence[str]] = devkit_text.command,
+         progress: Callable[[int], None] = lambda done: None) -> Reading:
+    """The records of every script that `ask` names and the game has. progress(maps asked for). Raises as
+    devkit_text.session does, and DevkitError when no script could be read; one that could not be is in `refused`."""
+    return devkit_text.session(library, executable, ask, lambda stream: _frames(stream, record, progress),
+                               cancel=cancel, timeout=timeout, launch=launch)
+
+
+def _frames(stream, record: Record, progress: Callable[[int], None]) -> Reading:
+    out = Reading()
+    now: list[tuple] = []
+    for kind, data in devkit_text.steps(stream, (record.letter,)):
+        if kind == record.letter:
+            now.extend(record.layout.iter_unpack(data))
+            continue
+        name = data["step"]
+        if name == "open":
+            out.version = devkit_text.version_of(data)
+            out.archives, out.usable = int(data["archives"]), int(data["usable"])
+        elif name == "script":
+            s = Script(int(data["map"]), int(data["answer"]), {k: int(data[k]) for k in record.counts},
+                       tuple(int(x) for x in data["header"]))
+            if len(s.header) != HEADER or len(now) != s.count["given"] or any(
+                    r[0] != s.number or not record.right(r) for r in now):
+                raise _Wrong
+            out.scripts.append(s)
+            if s.answer == OK:
+                out.rows.extend(now)
+            now = []
+            if len(out.rows) > MOST:
+                raise DevkitError("the game's event scripts gave more than %s records: more than there can be"
+                                  % "{:,}".format(MOST))
+        elif name == "looked":
+            progress(int(data["maps"]))
+        else:
+            raise _Wrong
+    if now:
+        raise _Wrong
+    if all(s.answer != OK for s in out.scripts):
+        first = next((s.answer for s in out.scripts), NOT_FOUND)
+        raise DevkitError("the game has no event script this reader finds" if first == NOT_FOUND
+                          else devkit_text.words(first))
+    return out

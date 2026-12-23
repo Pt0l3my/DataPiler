@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 SHARE_FORMAT = "datapiler-share/1"
 LABELS: tuple[str, ...] = ("named_only", "vanilla_rows", "loaded_maps_only", "summary", "map_coords",
-                           "key_layout", "maps_unread", "great_fights")   # ours; snake_case ASCII (S99, S104, S118)
+                           "key_layout", "maps_unread", "great_fights", "script_flags")   # ours; snake_case ASCII
 ENUMS: dict[str, tuple[str, ...]] = {"source": ("server", "guided")}
 MAX_BYTES = 4 * 1024 * 1024
 MAX_VALUES = 200_000
@@ -216,6 +216,8 @@ def fixed_words() -> frozenset[str]:
     words.update(c for c, _ in places.MORE)                 # S102: what index_places adds to the placements' columns
     from . import fights
     words.update(c for c, _ in fights.COLUMNS)              # S118: read_fights's columns
+    from . import flags
+    words.update(c for c, _ in flags.COLUMNS)               # S119: read_flags's columns
     from . import maptiles
     words.update(c for c, _ in maptiles.COLUMNS)            # S107: check_game_tiles's columns
     return frozenset(words)

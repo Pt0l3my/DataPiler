@@ -55,7 +55,7 @@ _NONE = 0xFFFFFFFF
 FRAME_MAX = 1024 * 1024
 BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over; the game's English text is a few MB
 OK, NOT_FOUND = 0, 1
-ABI = 9                                  # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
+ABI = 10                                 # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
 
 # The library's answers (eldennet_devkit.h), in DataPiler's words
 WORDS: dict[int, str] = {

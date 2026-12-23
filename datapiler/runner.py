@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, heights, logbook, maptiles, paths as paths_mod, places, sevenzip, textures
+from . import fights, flags, heights, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -75,7 +75,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "make_map_overview": "tiles", "draw_heights": "tiles", "draw_floor": "cells", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
-         "index_places": "map numbers", "read_fights": "map numbers"}
+         "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2028,6 +2028,8 @@ class Runner:
             return self._index_places(ctx, i, o)
         if op == "read_fights":
             return self._read_fights(ctx, i, o)
+        if op == "read_flags":
+            return self._read_flags(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2329,29 +2331,77 @@ class Runner:
                 ctx.note = "%s maps could not be read; the log says why" % logbook.n(len(refused))
         return len(there), len(there)
 
+    def _safe_use_told(self) -> None:
+        if not self._devkit_told():
+            raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use")
+
+    def _read_scripts(self, ctx: _Ctx, i: int, op: str, ask: Callable[..., scripts.Reading]) -> scripts.Reading:
+        """The game's event scripts through EldenNet's reader (S118, S119): ask(library, executable, the maps' numbers, and
+        read's own words) reads them. The log holds counts only; of the scripts that could not be read also their header's
+        numbers, which show how they are laid out."""
+        self._safe_use_told()
+        asked = scripts.candidates()
+        ctx.on_op(i, "running", 0, len(asked), None)
+
+        def read(library: devkit_text.Library, exe: Path) -> scripts.Reading:
+            ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) looks for the game's event scripts (%s numbers)", i,
+                         own(op), own(library.sha256[:12]), logbook.n(len(asked)))
+            return ask(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
+                       progress=lambda done: ctx.on_op(i, "running", done, len(asked), None))
+
+        got = self._read_devkit(scripts.TIMEOUT // 60, read)
+        ctx.log.info("op %s %s: game version %s; %s of %s archives opened; %s scripts read, %s not", i, own(op),
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                     logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.scripts) - len(got.refused)),
+                     logbook.n(len(got.refused)))
+        amiss = sum(1 for s in got.scripts if s.count["amiss"])
+        versions_ = sorted({s.count["version"] for s in got.scripts if s.answer == devkit_text.OK})
+        shared = next(s for s in got.scripts if s.answer == devkit_text.OK).count
+        ctx.log.info("op %s %s: %s events with %s steps, their files' version %s, %s scripts with something out of turn; "
+                     "the events every map shares: %s, %s out of turn", i, own(op), logbook.n(got.total("events")),
+                     logbook.n(got.total("steps")), own(", ".join(str(v) for v in versions_)), logbook.n(amiss),
+                     own("read" if shared["shared"] == devkit_text.OK else devkit_text.words(shared["shared"])),
+                     logbook.n(shared["shared_amiss"]))
+        ctx.log.info("op %s %s: %s events gone through; %s starts of an event that isn't there, %s steps with too few "
+                     "numbers handed over, %s laid out otherwise, %s scripts cut short", i, own(op),
+                     logbook.n(got.total("runs")), logbook.n(got.total("lost")), logbook.n(got.total("short_of")),
+                     logbook.n(got.total("odd")), logbook.n(got.total("cut_short")))
+        for s in got.refused[:places.MOST_TOLD]:
+            ctx.log.info("op %s %s: a script was not read (%s); its header's numbers: %s", i, own(op),
+                         own(devkit_text.words(s.answer)), own(" ".join(str(x) for x in s.header)))
+        ctx.unread = ctx.unread or bool(got.refused)
+        got.asked = len(asked)
+        return got
+
+    def _read_flags(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S119 (DP44): where the game's event scripts set a flag that the job names, or take it back."""
+        got = self._read_scripts(ctx, i, "read_flags", lambda library, exe, maps, **more: flags.read(
+            library, exe, maps, o["flags"], **more))
+        rows, kinds = flags.settle(got)
+        ctx.log.info("op %s read_flags: %s steps set one flag or take it back, %s do it to a range, %s of the ranges' kinds "
+                     "are laid out otherwise; %s events have the number of a flag asked about", i,
+                     logbook.n(got.total("alone")), logbook.n(got.total("ranges")), logbook.n(got.total("odd_ranges")),
+                     logbook.n(got.total("own")))
+        for k in kinds:
+            ctx.log.info("op %s read_flags: steps of kind %s gave %s places: %s", i, logbook.n(k.kind), logbook.n(k.places),
+                         own("kept" if k.kept else "left out"))
+        c = flags.told(rows, o["flags"])
+        ctx.log.info("op %s read_flags: %s places for %s flags asked about; %s are set, %s of them in more than one place, "
+                     "%s are taken back, %s are set by no script that was read", i, logbook.n(len(rows)),
+                     logbook.n(c["asked"]), logbook.n(c["set"]), logbook.n(c["many"]), logbook.n(c["back"]),
+                     logbook.n(c["never"]))
+        ctx.tables[o["as"]] = (list(flags.COLUMNS), rows)
+        return got.asked, got.asked
+
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is
         known by the numbers themselves: at least half of the name numbers on the bars must be the game's, or nothing is
         handed on. The log holds counts only."""
-        if not self._devkit_told():
-            raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use")
+        self._safe_use_told()
         self._imported("character_names")                    # before the reading, which takes a minute or so
-        asked = fights.candidates()
-        ctx.on_op(i, "running", 0, len(asked), None)
-
-        def read(library: devkit_text.Library, exe: Path) -> fights.Reading:
-            ctx.log.info("op %s read_fights: EldenNet's reader (sha256 %s) looks for the game's event scripts (%s "
-                         "numbers)", i, own(library.sha256[:12]), logbook.n(len(asked)))
-            return fights.read(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
-                               progress=lambda done: ctx.on_op(i, "running", done, len(asked), None))
-
-        got = self._read_devkit(fights.TIMEOUT // 60, read)
-        ctx.log.info("op %s read_fights: game version %s; %s of %s archives opened; %s scripts read, %s not", i,
-                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
-                     logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.scripts) - len(got.refused)),
-                     logbook.n(len(got.refused)))
-        self._fights_told(ctx, i, got)
-        ctx.unread = ctx.unread or bool(got.refused)
+        got = self._read_scripts(ctx, i, "read_fights", fights.read)
+        ctx.log.info("op %s read_fights: %s bars without a name or a character, %s taken away, %s falls", i,
+                     logbook.n(got.total("nameless")), logbook.n(got.total("hidden")), logbook.n(got.total("falls")))
         rows, kinds = fights.settle(got.rows)
         for k in kinds:
             ctx.log.info("op %s read_fights: steps of kind %s set %s flags where a foe falls, %s of them with the foe's own "
@@ -2374,28 +2424,7 @@ class Runner:
                          "(index_places makes one)", i)
         self._verified_ids(ctx, i, "read_fights", "character_names", {r[4] for r in rows if r[0] == fights.BAR})
         ctx.tables[o["as"]] = (list(fights.COLUMNS), rows)
-        return len(asked), len(asked)
-
-    @staticmethod
-    def _fights_told(ctx: _Ctx, i: int, got: fights.Reading) -> None:
-        """How the scripts read, in counts; of those that did not, their header's numbers too, which show how they are laid
-        out."""
-        amiss = sum(1 for s in got.scripts if s.count["amiss"])
-        versions_ = sorted({s.count["version"] for s in got.scripts if s.answer == devkit_text.OK})
-        shared = next(s for s in got.scripts if s.answer == devkit_text.OK).count
-        ctx.log.info("op %s read_fights: %s events with %s steps, their files' version %s, %s scripts with something out of "
-                     "turn; the events every map shares: %s, %s out of turn", i, logbook.n(got.total("events")),
-                     logbook.n(got.total("steps")), own(", ".join(str(v) for v in versions_)), logbook.n(amiss),
-                     own("read" if shared["shared"] == devkit_text.OK else devkit_text.words(shared["shared"])),
-                     logbook.n(shared["shared_amiss"]))
-        ctx.log.info("op %s read_fights: %s events gone through; %s starts of an event that isn't there, %s steps with too "
-                     "few numbers handed over, %s laid out otherwise, %s bars without a name or a character, %s taken away, "
-                     "%s falls, %s scripts cut short", i, logbook.n(got.total("runs")), logbook.n(got.total("lost")),
-                     logbook.n(got.total("short_of")), logbook.n(got.total("odd")), logbook.n(got.total("nameless")),
-                     logbook.n(got.total("hidden")), logbook.n(got.total("falls")), logbook.n(got.total("cut_short")))
-        for s in got.refused[:places.MOST_TOLD]:
-            ctx.log.info("op %s read_fights: a script was not read (%s); its header's numbers: %s", i,
-                         own(devkit_text.words(s.answer)), own(" ".join(str(x) for x in s.header)))
+        return got.asked, got.asked
 
     def _read_text(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S101 (DP39): the game's text in Settings' language, read whole through EldenNet's devkit, with the game open
@@ -3260,8 +3289,8 @@ class Runner:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
                                                  "check_game_tiles", "unpack_game_file", "read_text",
-                                                 "read_fights"):
-            return None               # S67, S73, S81, S101, S107, S118: what fields, files or scripts are, never rows of a game table
+                                                 "read_fights", "read_flags"):
+            return None               # S67, S73, S81, S101, S107, S118, S119: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

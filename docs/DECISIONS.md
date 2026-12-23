@@ -1006,4 +1006,8 @@ the game's program itself or by the characters' talk scripts.
 
 **Owner's words.** "Allow flag search".
 
+**As built, 2026-12-23 (S119).** Some steps of a script set a whole range of flags at once. Such a step counts for each flag that
+the job names within its range, and only while these steps are laid out as ranges over all the scripts. A place that the same
+event holds twice is one row.
+
 **Follows from.** DP43; EldenNet's O48 and O51.

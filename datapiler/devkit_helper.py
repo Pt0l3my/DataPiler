@@ -27,7 +27,7 @@ import struct
 import sys
 import time
 
-ABI = 9                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 10                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -126,7 +126,18 @@ class _Cave(ctypes.Structure):
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakePlace = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+class _Flag(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("flag", "event", "sets", "how", "kind")]
+
+
+class _FlagCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
+        "cut_short", "alone", "ranges", "odd_ranges", "own")] + [("header", ctypes.c_uint32 * 16)]
+
+
 _TakeFight = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -196,6 +207,9 @@ def _declare(lib) -> None:
         lib.en_dk_fights.restype = ctypes.c_int32
         lib.en_dk_fights.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _TakeFight, ctypes.c_void_p,
                                      ctypes.POINTER(_FightCount)]
+        lib.en_dk_flags.restype = ctypes.c_int32
+        lib.en_dk_flags.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                    _TakeFlag, ctypes.c_void_p, ctypes.POINTER(_FlagCount)]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -227,6 +241,8 @@ def read(ask: dict, out: _Out) -> None:
     try:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
+        elif "flags" in ask:
+            _flags(lib, game, ask["scripts"], ask["flags"], out)
         elif "scripts" in ask:
             _fights(lib, game, ask["scripts"], out)
         elif "land" in ask:
@@ -286,23 +302,36 @@ def _places(lib, game, maps: list[int], types: int, out: _Out) -> None:
 
 
 def _fights(lib, game, maps: list[int], out: _Out) -> None:
+    _scripts(maps, b"F", _Fight, _TakeFight, _FightCount, lambda number, callback, count: lib.en_dk_fights(
+        game, number, callback, None, count), out)
+
+
+def _flags(lib, game, maps: list[int], wanted: list[int], out: _Out) -> None:
+    numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
+    _scripts(maps, b"G", _Flag, _TakeFlag, _FlagCount, lambda number, callback, count: lib.en_dk_flags(
+        game, number, numbers, len(wanted), callback, None, count), out)
+
+
+def _scripts(maps: list[int], letter: bytes, record, taker, counts, call, out: _Out) -> None:
+    """call(a map's number, the callback, the counts) for each map: every record it gives goes out with the map's number
+    before it, and a step with the counts for every script there is."""
     raised: list[BaseException] = []
     now = b""
-    size = ctypes.sizeof(_Fight)
+    size = ctypes.sizeof(record)
 
-    def take(_context, fight) -> None:
-        out.add(b"F", now + ctypes.string_at(fight, size))
+    def take(_context, given) -> None:
+        out.add(letter, now + ctypes.string_at(given, size))
 
-    callback = _TakeFight(_guarded(take, raised))
+    callback = taker(_guarded(take, raised))
     for i, number in enumerate(maps):
         now = MAP.pack(number)
-        count = _FightCount()
-        answer = int(lib.en_dk_fights(game, number, callback, None, ctypes.byref(count)))
+        count = counts()
+        answer = int(call(number, callback, ctypes.byref(count)))
         if raised:
             raise raised[0]
         if answer != NOT_FOUND:
             out.step("script", map=number, answer=answer, header=list(count.header),
-                     **{name: int(getattr(count, name)) for name, _ in _FightCount._fields_ if name != "header"})
+                     **{name: int(getattr(count, name)) for name, _ in counts._fields_ if name != "header"})
         if (i + 1) % LOOKED == 0:
             out.step("looked", maps=i + 1)
 

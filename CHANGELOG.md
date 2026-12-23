@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.61 - 2026-12-23
+
+- New: a job can look through the game's own event scripts for every place that sets one of the flags it names, or takes it
+  back (`read_flags`, DP44, S119): the flag, the map, the event's number and which of the two. At most 200 flags a job, and
+  nothing of any other flag. Numbers only.
+- New: the label `script_flags`, without which these numbers go into no share file. Such a file is for research and is never
+  committed.
+- Needs EldenNet's devkit package devkit.14 (interface 10), and that package needs this version.
+
 ## 0.2.60 - 2026-12-23
 
 - Changed: where an event sets several flags as a foe falls, `read_fights` lists them in the order in which the event sets

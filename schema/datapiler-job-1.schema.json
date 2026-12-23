@@ -63,6 +63,9 @@
             "$ref": "#/$defs/op_read_fights"
           },
           {
+            "$ref": "#/$defs/op_read_flags"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -1363,6 +1366,35 @@
         }
       }
     },
+    "op_read_flags": {
+      "type": "object",
+      "description": "Where the event scripts of the player's own game set a flag that the job names, or take it back, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each place: flag, map (0 for the script that belongs to none), event and sets (true: sets it, false: takes it back). A flag without a row is set by no script that was read; the game's own program or a character's talk script may still set it. At most 200 flags a job. It may go to a share file for research only, with the label script_flags (DP44).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "flags"
+      ],
+      "properties": {
+        "op": {
+          "const": "read_flags"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "flags": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        }
+      }
+    },
     "op_read_map_tiles": {
       "type": "object",
       "description": "The map tiles exported from Smithbox's Texture Viewer, found anywhere in DataPiler's folder (its environment, logs, update downloads and Deleted bin left out): one row per distinct tile and size, with sheet, level, x, y and code from the file's name, width and height from its header, and copies. No image is decoded. The table may go to a share file.",
@@ -1716,7 +1748,8 @@
               "map_coords",
               "key_layout",
               "maps_unread",
-              "great_fights"
+              "great_fights",
+              "script_flags"
             ]
           }
         }

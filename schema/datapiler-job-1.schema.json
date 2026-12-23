@@ -279,6 +279,8 @@
             "WeatherLotTexParam_m61",
             "MimicryEstablishmentTexParam",
             "MimicryEstablishmentTexParam_m61",
+            "BonfireWarpSubCategoryParam",
+            "BonfireWarpTabParam",
             "KeyAssignParam",
             "KeyAssignParam_TypeA",
             "KeyAssignParam_TypeB",
@@ -986,6 +988,68 @@
             ],
             "properties": {
               "param": {
+                "const": "BonfireWarpSubCategoryParam"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
+                "const": "BonfireWarpTabParam"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fields": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "id"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "param": {
                 "const": "KeyAssignParam"
               }
             }
@@ -1173,6 +1237,8 @@
             "WeatherLotTexParam_m61",
             "MimicryEstablishmentTexParam",
             "MimicryEstablishmentTexParam_m61",
+            "BonfireWarpSubCategoryParam",
+            "BonfireWarpTabParam",
             "KeyAssignParam",
             "KeyAssignParam_TypeA",
             "KeyAssignParam_TypeB",

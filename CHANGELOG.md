@@ -11,6 +11,8 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 - Changed: `draw_heights` shows the finished relief (S115). Where the game has no ground the reader fills it in evenly from
   what lies round it, and the sea no longer ends in straight steps; the first picture has no pink left, the third shows in
   grey what was filled in, and all three end where the map ends. The log counts the samples filled in.
+- New: a job can read `BonfireWarpSubCategoryParam` and `BonfireWarpTabParam`, the tables that sort the graces into areas and
+  tabs (S116). It checks their fields first; their rows may be shared for research with the label `map_coords` (DP21).
 - Needs EldenNet's devkit package devkit.12 (interface 8), and that package needs this version.
 
 ## 0.2.56 - 2026-12-23

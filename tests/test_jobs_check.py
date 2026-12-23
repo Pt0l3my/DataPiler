@@ -589,7 +589,8 @@ class MapCoordsTest(unittest.TestCase):
                                                   "MapNameTexParam_m61", "MapPieceTexParam", "MapPieceTexParam_m61",
                                                   "MapGridCreateHeightLimitInfo", "WeatherLotTexParam",
                                                   "WeatherLotTexParam_m61", "MimicryEstablishmentTexParam",
-                                                  "MimicryEstablishmentTexParam_m61"})   # S89
+                                                  "MimicryEstablishmentTexParam_m61",   # S89
+                                                  "BonfireWarpSubCategoryParam", "BonfireWarpTabParam"})   # S116
 
 
 class KeyLayoutTest(unittest.TestCase):

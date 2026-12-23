@@ -401,6 +401,8 @@ we ship online."
 - *2026-11-15.* The same rule covers five more map tables in 0.2.22 (S72): the areas' and save names' colour keys
   (`MapNameTexParam`, `MapPieceTexParam` and their expansion twins) and `MapGridCreateHeightLimitInfo`, read for the
   map's areas and its fit, on the owner's principle above.
+- *2026-12-23.* And two more in 0.2.57 (S116): `BonfireWarpSubCategoryParam` and `BonfireWarpTabParam`, which sort the graces
+  into areas and tabs, on the same principle. What is committed from them is counts alone.
 
 ## DP22
 

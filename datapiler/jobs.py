@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, maptiles, paths, places, textdb, textures
+from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, heights, maptiles, paths, places, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -35,7 +35,8 @@ MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_map_tiles",
        "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "filter",
-       "count", "distinct", "write_local", "write_share", "make_map_overview", "probe_exe")
+       "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
+       "probe_exe")
 
 ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{2,63}")
 BUILTIN_ID_RX = re.compile(r"extract-[a-z][a-z0-9_]{0,55}")     # Extract's own jobs: extract-<row id>
@@ -98,6 +99,9 @@ ARGS: dict[str, dict[str, bool]] = {
     "make_map_overview": {"name": True, "sheet": True, "level": True, "rows_from": False, "variant": False, "code": False,
                           "check": False, "min_match": False, "labels": False, "shrink": False, "masks": False, "from": False,
                           "area": False},
+    # S111 (DP39): how high the ground lies, from the game itself through EldenNet's devkit
+    "draw_heights": {"name": True, "sheet": True},
+    "draw_floor": {"name": True, "map": True},
     "write_share": {"name": True, "tables": True, "columns": True, "notes": False},
     # S98 (DP36): EldenNet's devkit tool on the game's executable, with the game closed; its report is the share file
     "probe_exe": {"name": True},
@@ -112,7 +116,8 @@ READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
 COMPUTES = ("join_names", "unused_names", "check_names", "filter", "count", "distinct")
-WRITES = ("write_local", "write_share", "make_map_overview")
+IMAGES = ("make_map_overview", "draw_heights", "draw_floor")
+WRITES = ("write_local", "write_share", *IMAGES)
 
 # What read_placements and join_names make (build plan §4.6).
 PLACEMENT_COLUMNS: tuple[tuple[str, str], ...] = (("map", "int"), ("entityId", "int"), ("npcParamId", "int"),
@@ -1035,13 +1040,30 @@ class _Checker:
         if "columns" in o:
             self.columns_map(place + ".columns", o["columns"], tables, i, every=False, share=False)
 
-    def op_make_map_overview(self, place: str, i: int, o: dict) -> None:
-        # S75: one image of a sheet's level of the exported map tiles, in the workspace on the PC; never shared
+    def image_name(self, place: str, i: int, o: dict) -> None:
         name = self.file_name(place + ".name", o["name"], i) if "name" in o else None
         if name is not None:
             if name in self.local_names:
                 self.add(place + ".name", "`%s` is written twice by this job" % name, i)
             self.local_names.add(name)
+
+    def op_draw_heights(self, place: str, i: int, o: dict) -> None:
+        # S111 (DP39): the ground of one of the open world's sheets, as an image in the workspace on the PC; never shared
+        self.image_name(place, i, o)
+        if "sheet" in o and (isinstance(o["sheet"], bool) or o["sheet"] not in heights.SHEETS):
+            self.add(place + ".sheet", "must be 0 (the base map) or 10 (the expansion's)", i)
+
+    def op_draw_floor(self, place: str, i: int, o: dict) -> None:
+        # S111 (DP39): the floor of one map under the ground, likewise
+        self.image_name(place, i, o)
+        m = o.get("map")
+        if "map" in o and (not isinstance(m, str) or not MAP_RX.fullmatch(m) or int(m[1:3]) >= 60):
+            self.add(place + ".map", "must be one map id of the form m00_00_00_00 whose area is below 60: the open "
+                                     "world's ground is draw_heights's", i)
+
+    def op_make_map_overview(self, place: str, i: int, o: dict) -> None:
+        # S75: one image of a sheet's level of the exported map tiles, in the workspace on the PC; never shared
+        self.image_name(place, i, o)
         self.sheet_level(place, o, i)
         if "rows_from" in o and o["rows_from"] not in textures.ROWS_FROM:
             self.add(place + ".rows_from", "must be bottom or top", i)
@@ -1230,6 +1252,8 @@ _CHECKS = {
     "write_local": _Checker.op_write_local,
     "write_share": _Checker.op_write_share,
     "make_map_overview": _Checker.op_make_map_overview,
+    "draw_heights": _Checker.op_draw_heights,
+    "draw_floor": _Checker.op_draw_floor,
     "probe_exe": _Checker.op_probe_exe,
     "read_text": _Checker.op_read_text,
     "index_places": _Checker.op_index_places,
@@ -1520,6 +1544,13 @@ def _line(o: dict) -> str:
             extra += ", with all that lies round the map" if o.get("area") == "whole" else ", the map alone"
         return ("workspace image `%s.png`: %s of sheet %d, level %d, each %s%s (local, never shared)"
                 % (o["name"], what, o["sheet"], o["level"], look, extra))
+    if op == "draw_heights":
+        return ("workspace image `%s.png`: how high the ground lies under sheet %d of the map, from your game's own files "
+                "through EldenNet's devkit: the map in relief, the ground by height, and by which models it comes from "
+                "(local, never shared)" % (o["name"], o["sheet"]))
+    if op == "draw_floor":
+        return ("workspace image `%s.png`: the floor of %s seen from above, by height, from your game's own files through "
+                "EldenNet's devkit (local, never shared)" % (o["name"], o["map"]))
     return op
 
 
@@ -1713,8 +1744,9 @@ def summary(job: Job) -> str:
             writes.append(_plural(len(files), "local folder", "local folders"))
         elif op == "write_local":
             writes.append(_plural(len(ops), "local file", "local files"))
-        elif op == "make_map_overview":
-            writes.append(_plural(len(ops), "local image", "local images"))
+        elif op in IMAGES:
+            if not any("image" in w for w in writes):
+                writes.append(_plural(sum(len(by[x]) for x in IMAGES if x in by), "local image", "local images"))
     return "%s. %s. %s." % (
         _cap(" and ".join(clauses)) if clauses else "Reads nothing",
         "Computes " + _and(computes) if computes else "Computes nothing",
@@ -1765,7 +1797,7 @@ def details(job: Job) -> dict[str, list[dict]]:
         elif op == "write_local":
             put(col, line, o["name"] + ".json", o["name"] + ".json",
                 ("%s workspace files", "each with %s (local)" % _plural(len(o["tables"]), "table", "tables")))
-        elif op == "make_map_overview":
+        elif op in IMAGES:
             put(col, line, o["name"] + ".png", o["name"] + ".png",
                 ("%s workspace images", "of " + line.split(": ", 1)[1]))
         elif op == "probe_exe":

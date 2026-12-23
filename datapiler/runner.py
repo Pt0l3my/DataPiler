@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs, logbook, sevenzip
-from . import maptiles, paths as paths_mod, places, textures
+from . import heights, maptiles, paths as paths_mod, places, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -72,7 +72,7 @@ LINK_WAITS = {
 GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
-         "make_map_overview": "tiles", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
+         "make_map_overview": "tiles", "draw_heights": "tiles", "draw_floor": "cells", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
          "join_names": "rows", "unused_names": "names", "check_names": "names", "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers"}
@@ -2010,6 +2010,10 @@ class Runner:
             return self._probe_exe(ctx, i, o)
         if op == "read_text":
             return self._read_text(ctx, i, o)
+        if op == "draw_heights":
+            return self._draw_heights(ctx, i, o)
+        if op == "draw_floor":
+            return self._draw_floor(ctx, i, o)
         if op == "index_places":
             return self._index_places(ctx, i, o)
         if op == "load_maps":
@@ -2519,12 +2523,93 @@ class Runner:
         ctx.local.append(name)
         return name
 
-    def _read_level(self, ctx: _Ctx, i: int, op: str, made: Callable):
-        """S107 (DP39): `made(reader)`, where reader is maptiles.read with the library, the game and what can stop it
-        filled in; what it says of the reading goes into the log."""
+    def _told_or_fail(self) -> None:
         if not self._devkit_told():
             raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use, which "
                         "hold for the map's pictures too")
+
+    def _heights_told(self, ctx: _Ctx, i: int, op: str, sha256: str, got: "heights.Land | heights.Floor") -> None:
+        ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) read the game's own models; game version %s, %s of %s "
+                     "archives opened; %s seconds, at most %s MB of memory", i, own(op), own(sha256[:12]),
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                     logbook.n(got.usable), logbook.n(got.archives), logbook.n(got.took / 1000), logbook.n(got.memory))
+        if got.counts["cut_short"]:
+            ctx.log.warn("op %s %s: there were more triangles than the reader takes; the rest is left out", i, own(op))
+
+    def _draw_heights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S111 (DP39): how high the ground lies under one of the open world's sheets, as an image on the PC, and in
+        counts: what each tile's ground is made of, and how the game's characters stand on it."""
+        self._told_or_fail()
+        ctx.on_op(i, "running", 0, None, None)
+        sheet = o["sheet"]
+
+        def reading(library: devkit_text.Library, exe: Path):
+            return (heights.read_land(library, exe, sheet, cancel=ctx.cancel, launch=self.devkit_helper),
+                    library.sha256, places.fingerprint(exe, library.sha256))
+
+        land, sha256, mark = self._read_devkit(heights.TIMEOUT // 60, reading)
+        self._heights_told(ctx, i, "draw_heights", sha256, land)
+        for of, pieces in (("the squares' own", land.squares), ("the far view's", land.afar)):
+            ctx.log.info("op %s draw_heights: %s ground: %s", i, own(of), own(pieces.told()))
+        tiles = heights.by_tile(land)
+        ctx.log.info("op %s draw_heights: %s samples from the squares, %s from the far view; of %s tiles %s have the "
+                     "squares' ground alone, %s both, %s the far view's alone, %s none", i,
+                     logbook.n(land.counts["from_squares"]), logbook.n(land.counts["from_afar"]),
+                     logbook.n(len(land.tiles)), logbook.n(tiles["squares"]), logbook.n(tiles["both"]),
+                     logbook.n(tiles["afar"]), logbook.n(tiles["none"]))
+        index = places.Index(self.paths.index)
+        if index.fits(mark):
+            for where, c in heights.people(land, sheet, index.rows()).items():
+                ctx.log.info("op %s draw_heights: characters on tiles whose ground is %s: %s stand within %s metres of "
+                             "it, %s above, %s below, %s where none was read", i,
+                             own("the squares' alone" if where == "squares" else "not, or not all, the squares'"),
+                             logbook.n(c["on"]), logbook.n(int(heights.ON)), logbook.n(c["above"]),
+                             logbook.n(c["below"]), logbook.n(c["none"]))
+        else:
+            ctx.log.info("op %s draw_heights: not compared with where characters stand: no list of them fits this game "
+                         "and this reader (index_places makes one)", i)
+        over, n, _ = self._read_level(ctx, i, "draw_heights", lambda reader: maptiles.overview(
+            reader, sheet, 0, shrink=heights.LAND_SHRINK))
+        try:
+            data, width, height = heights.land_picture(land, over, n["left"], n["top"],
+                                                       (n["of_width"], n["of_height"]))
+        except devkit.DevkitError as e:
+            raise _Fail(e.why) from None
+        name = self._write_image(ctx, o, data)
+        ctx.log.info("workspace image %s written: %s by %s pixels, %s bytes (local, never shared)", own(name),
+                     logbook.n(width), logbook.n(height), logbook.n(len(data)))
+        return n["tiles"], n["tiles"] + n["missing"]
+
+    def _draw_floor(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S111 (DP39): the floor of one map under the ground, as an image on the PC and in counts."""
+        self._told_or_fail()
+        ctx.on_op(i, "running", 0, None, None)
+
+        def reading(library: devkit_text.Library, exe: Path):
+            return heights.read_floor(library, exe, link_mod.map_key(o["map"]), cancel=ctx.cancel,
+                                      launch=self.devkit_helper), library.sha256
+
+        floor, sha256 = self._read_devkit(heights.TIMEOUT // 60, reading)
+        self._heights_told(ctx, i, "draw_floor", sha256, floor)
+        c = floor.counts
+        ctx.log.info("op %s draw_floor: %s: %s; %s backdrops and %s models for afar left out", i, own(o["map"]),
+                     own(floor.pieces.told()), logbook.n(c["backdrops"]), logbook.n(c["coarse"]))
+        ctx.log.info("op %s draw_floor: %s: %s", i, own(o["map"]), own(heights.seen_by(floor)))
+        ctx.log.info("op %s draw_floor: %s: %s floors one above the other, %s of them reached on foot, %s cells shown", i,
+                     own(o["map"]), logbook.n(c["layers"]), logbook.n(c["reached"]), logbook.n(c["cells"]))
+        try:
+            data, width, height = heights.floor_picture(floor)
+        except devkit.DevkitError as e:
+            raise _Fail(e.why) from None
+        name = self._write_image(ctx, o, data)
+        ctx.log.info("workspace image %s written: %s by %s pixels, %s bytes (local, never shared)", own(name),
+                     logbook.n(width), logbook.n(height), logbook.n(len(data)))
+        return c["cells"], c["cells"]
+
+    def _read_level(self, ctx: _Ctx, i: int, op: str, made: Callable):
+        """S107 (DP39): `made(reader)`, where reader is maptiles.read with the library, the game and what can stop it
+        filled in; what it says of the reading goes into the log."""
+        self._told_or_fail()
 
         def reading(library: devkit_text.Library, exe: Path):
             ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) reads the game's own map pictures", i, own(op),

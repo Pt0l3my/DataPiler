@@ -249,6 +249,14 @@ Such an image holds the map alone. The game's tiles also hold the dark ground th
 of its own, and a black shade round the maps underground; the reader leaves all that out, and the image ends where the
 map does. `"area": "whole"` keeps it, on the whole grid.
 
+Two more steps draw how high the ground lies, for EldenNet's map in relief. EldenNet's reader works it out from the
+game's own models; nothing is exported, and the images stay on your PC. `draw_heights` makes one image of an open world's
+sheet (0 the base map, 10 the expansion's) with three pictures side by side: the game's map in relief, pink where no
+ground was found; the ground by height, blue low and white high; and the ground by the models it comes from, sand for the
+detailed ones and blue for the coarse ones that the game shows from afar. `draw_floor` draws the floor of one map under
+the ground, seen from above, as far as someone gets on foot from where the map's characters stand. The job's log has the
+counts, and how many of the game's characters stand on the ground that was found.
+
 ## Using the PC
 
 The image steps (map tile checks and overviews) use the processor's cores, one worker process each, and keep decoded

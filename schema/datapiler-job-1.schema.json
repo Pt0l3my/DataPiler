@@ -99,6 +99,12 @@
             "$ref": "#/$defs/op_make_map_overview"
           },
           {
+            "$ref": "#/$defs/op_draw_heights"
+          },
+          {
+            "$ref": "#/$defs/op_draw_floor"
+          },
+          {
             "$ref": "#/$defs/op_probe_exe"
           }
         ]
@@ -1804,6 +1810,52 @@
             "map",
             "whole"
           ]
+        }
+      }
+    },
+    "op_draw_heights": {
+      "type": "object",
+      "description": "How high the ground lies under one of the open world's map sheets, from the game's own models, read through EldenNet's devkit (its folder is set in Settings): three pictures side by side in one PNG, 8 metres a pixel, written to workspace/local/<job>/<name>.png on the PC. Left: the game's own map in relief, pink where no ground was read. Middle: the ground by height, blue low and white high. Right: the ground by where it comes from, sand for the 1 km squares' own models, blue for the coarse far view's, violet for tiles with both. Local only: never shared. The log gives the counts: what each tile's ground is made of, how long the reading took, and, when index_places has read the game's characters with the same reader, how many of them stand on the ground.",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "name",
+        "sheet"
+      ],
+      "properties": {
+        "op": {
+          "const": "draw_heights"
+        },
+        "name": {
+          "$ref": "#/$defs/file_name"
+        },
+        "sheet": {
+          "enum": [
+            0,
+            10
+          ],
+          "description": "0 the base map, 10 the expansion's."
+        }
+      }
+    },
+    "op_draw_floor": {
+      "type": "object",
+      "description": "The floor of one map under the ground (an area below 60), read likewise: of every 2 m cell the topmost floor that can be reached on foot from where the map's characters stand, seen from above and coloured by height, one PNG in workspace/local/<job>/<name>.png on the PC. Local only: never shared. The log gives the counts: how many of the map's characters stand on a floor, and on the one shown.",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "name",
+        "map"
+      ],
+      "properties": {
+        "op": {
+          "const": "draw_floor"
+        },
+        "name": {
+          "$ref": "#/$defs/file_name"
+        },
+        "map": {
+          "$ref": "#/$defs/map_id"
         }
       }
     },

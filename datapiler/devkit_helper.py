@@ -1,16 +1,19 @@
-"""The helper process that loads EldenNet's reader, `eldennet-devkit.dll`, for DataPiler (DP39, settled S101, S102, S107).
+"""The helper process that loads EldenNet's reader, `eldennet-devkit.dll`, for DataPiler (DP39, settled S101, S102, S107,
+S111).
 
 DataPiler starts this file as a second Python process, `python -I devkit_helper.py`, so that a fault in the library
 ends this process and never DataPiler. It is a file of its own: it imports nothing of DataPiler's, and only DataPiler's
 `devkit_text.session` speaks with it, over its standard input and output, in memory.
 
 In: one line of JSON, {"library": full path, "executable": full path} and what to read: "language" for the text;
-"maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them; or
-"sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet.
+"maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them;
+"sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, for
+how high its ground lies; or "floor", a map's number, for the floor someone gets to on foot there.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
-picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels.
+picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels; `G`: the library's
+en_dk_tile_ground of every tile, `H`: a sheet's heights, `C`: the library's en_dk_cell of a floor, all as they are.
 
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
@@ -20,9 +23,10 @@ import json
 import os
 import struct
 import sys
+import time
 
-ABI = 4                                  # EN_DK_ABI of eldennet_devkit.h
-OK, NOT_FOUND = 0, 1                     # its answers, of which this file reads two
+ABI = 5                                  # EN_DK_ABI of eldennet_devkit.h
+OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
 MAP = struct.Struct("<I")
@@ -31,6 +35,9 @@ NONE = 0xFFFFFFFF                        # a number without a text
 BATCH = 256 * 1024
 ROOM = 1024 * 1024 - TILE.size           # for one picture: a frame of devkit_text.FRAME_MAX holds it
 LOOKED = 256                             # maps between two steps that say how far the reading is
+PART = 512 * 1024                        # of what comes in one piece from the library: so much a frame
+TILES = 41 * 41                          # of a sheet's heights
+CELLS = 1024 * 1024                      # of a floor, for which there is room at the first asking
 BINDERS = (0, 1)                         # the items' texts, the menus' texts
 LAYERS = (2, 1, 0)                       # the newest first: it holds the older ones' tables too
 # LoadLibraryEx: the library's own folder and System32, and no other place
@@ -71,6 +78,30 @@ class _MaskCount(ctypes.Structure):
 class _Picture(ctypes.Structure):
     _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32),
                 ("seen", ctypes.c_uint32)]
+
+
+class _Pieces(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "maps", "maps_refused", "pieces", "pieces_refused", "meshes_refused", "placed", "left_out", "why")]
+
+
+class _Land(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("side", "bytes", "from_squares", "from_afar", "cut_short")] + [
+        ("squares", _Pieces), ("afar", _Pieces)]
+
+
+class _TileGround(ctypes.Structure):
+    _fields_ = [("squares", ctypes.c_uint32), ("afar", ctypes.c_uint32), ("none", ctypes.c_uint32)]
+
+
+class _Cell(ctypes.Structure):
+    _fields_ = [("row", ctypes.c_int16), ("column", ctypes.c_int16), ("height", ctypes.c_float)]
+
+
+class _Cave(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "cells", "seeds", "standing", "on_top", "other_way", "against_the_clock", "layers", "reached", "backdrops",
+        "coarse", "cut_short")] + [("pieces", _Pieces)]
 
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
@@ -129,6 +160,12 @@ def _load(path: str) -> ctypes.CDLL:
         lib.en_dk_tile.restype = ctypes.c_int32
         lib.en_dk_tile.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 7, ctypes.c_void_p, ctypes.c_uint32,
                                    ctypes.POINTER(_Picture)]
+        lib.en_dk_heights.restype = ctypes.c_int32
+        lib.en_dk_heights.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+                                      ctypes.c_uint32, ctypes.c_void_p, ctypes.POINTER(_Land)]
+        lib.en_dk_cave_floor.restype = ctypes.c_int32
+        lib.en_dk_cave_floor.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+                                         ctypes.POINTER(_Cave)]
     return lib
 
 
@@ -160,6 +197,10 @@ def read(ask: dict, out: _Out) -> None:
     try:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
+        elif "land" in ask:
+            _land(lib, game, int(ask["land"]), out)
+        elif "floor" in ask:
+            _floor(lib, game, int(ask["floor"]), out)
         elif "sheet" in ask:
             _tiles(lib, game, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], ask["whole"], out)
         else:
@@ -250,6 +291,65 @@ def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", 
             answer = ask(column, row, which)
         data = ctypes.string_at(pixels, picture.bytes) if answer == OK else b""
         out.frame(b"I", TILE.pack(column, row, which, answer, picture.width, picture.height) + data)
+
+
+def _memory() -> int:
+    """The most this process has held in memory, in MB; 0 when it can't be told."""
+    try:
+        if os.name != "nt":
+            import resource
+            return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        counts = (ctypes.c_size_t * 9)()     # PROCESS_MEMORY_COUNTERS: two DWORDs in the first, then the peak
+        counts[0] = ctypes.sizeof(counts)
+        kernel = ctypes.WinDLL("kernel32")
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+        if not kernel.K32GetProcessMemoryInfo(kernel.GetCurrentProcess(), counts, ctypes.sizeof(counts)):
+            return 0
+        return int(counts[1]) // (1024 * 1024)
+    except (AttributeError, ImportError, OSError):
+        return 0
+
+
+def _counts(struct_) -> dict[str, int]:
+    return {name: int(getattr(struct_, name)) for name, type_ in struct_._fields_ if type_ is ctypes.c_uint32}
+
+
+def _frames(out: _Out, kind: bytes, data) -> None:
+    """All of a ctypes buffer, in frames."""
+    whole = memoryview(data).cast("B")
+    for at in range(0, len(whole), PART):
+        out.frame(kind, bytes(whole[at:at + PART]))
+
+
+def _land(lib, game, sheet: int, out: _Out) -> None:
+    land = _Land()
+    lib.en_dk_heights(game, sheet, 0, None, 0, None, ctypes.byref(land))      # how large it is
+    samples = (ctypes.c_int16 * (land.bytes // 2))()
+    tiles = (_TileGround * TILES)()
+    began = time.monotonic()
+    answer = int(lib.en_dk_heights(game, sheet, 0, samples, land.bytes, tiles, ctypes.byref(land)))
+    out.step("land", answer=answer, took=round(1000 * (time.monotonic() - began)), memory=_memory(),
+             counts=_counts(land), squares=list(_counts(land.squares).values()), afar=list(_counts(land.afar).values()))
+    if answer == OK:
+        _frames(out, b"G", tiles)
+        _frames(out, b"H", samples)
+
+
+def _floor(lib, game, number: int, out: _Out) -> None:
+    cave = _Cave()
+    room = CELLS
+    began = time.monotonic()
+    while True:
+        cells = (_Cell * room)()
+        answer = int(lib.en_dk_cave_floor(game, number, cells, room, ctypes.byref(cave)))
+        if answer != TOO_LARGE or cave.cells <= room:
+            break
+        room = cave.cells
+    out.step("floor", answer=answer, took=round(1000 * (time.monotonic() - began)), memory=_memory(),
+             counts=_counts(cave), pieces=list(_counts(cave.pieces).values()))
+    if answer == OK and cave.cells:
+        _frames(out, b"C", (_Cell * cave.cells).from_buffer(cells))
 
 
 def main() -> int:

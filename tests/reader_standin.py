@@ -14,8 +14,14 @@ map that is not in it is not there.
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
 colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
 "outside": {"<sheet>/<level>/<column>/<row>": [left, top, right, bottom]}, what of a tile is map, the rest of which only
-the whole tile shows; "seam": a column that is a little see-through in every whole tile."""
+the whole tile shows; "seam": a column that is a little see-through in every whole tile.
+"land": {"<sheet>": {"boxes": [[column, row, width, height, decimetres], ...], laid one over the other on a sheet with no
+ground, "slope": decimetres more for each sample eastward, "tiles": {"<column>/<row>": [squares, afar, none]}, "tile": the
+same for all the others, "cut": 1 when there was too much, "pieces": two lists of eight numbers}}, or a number for a sheet
+that is refused; "floors": {"<map's number>": {"cells": [[row, column, metres], ...], "counts": ten numbers, "pieces":
+eight}}, likewise, whose cells are copied "times" times, each on rows of their own."""
 
+import array
 import ctypes
 import importlib.util
 import json
@@ -29,7 +35,7 @@ class Library:
         self.plan = plan
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 4)
+        return self.plan.get("abi", 5)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -124,6 +130,49 @@ class Library:
         if p.bytes > room:
             return 6
         ctypes.memmove(pixels, data, len(data))
+        return 0
+
+
+    def en_dk_heights(self, game, sheet, level, samples, room, tiles, land):
+        assert game.value == 1 and level == 0
+        there = self.plan.get("land", {}).get(str(sheet), 7)
+        out, side = land._obj, 2625
+        out.side, out.bytes = side, side * side * 2
+        if samples is None or room < out.bytes:
+            assert samples is None and room == 0 and tiles is None
+            return 6
+        if isinstance(there, int):
+            return there
+        data = array.array("h", [-32767]) * (side * side)
+        for column, row, width, height, value in there["boxes"]:
+            line = array.array("h", [value + there.get("slope", 0) * k for k in range(width)])
+            for r in range(row, row + height):
+                data[r * side + column:r * side + column + width] = line
+        ctypes.memmove(samples, data.tobytes(), out.bytes)
+        for k in range(41 * 41):
+            tile = there.get("tiles", {}).get("%d/%d" % (k % 41, k // 41), there["tile"])
+            tiles[k].squares, tiles[k].afar, tiles[k].none = tile
+        out.from_squares, out.from_afar, out.cut_short = 4321, 1234, there.get("cut", 0)
+        for to, numbers in zip((out.squares, out.afar), there["pieces"]):
+            for (name, _), number in zip(to._fields_, numbers):
+                setattr(to, name, number)
+        return 0
+
+    def en_dk_cave_floor(self, game, number, cells, room, cave):
+        assert game.value == 1
+        there = self.plan.get("floors", {}).get(str(number), 1)
+        if isinstance(there, int):
+            return there
+        given = [(r + 100 * k, c, h) for k in range(there.get("times", 1)) for r, c, h in there["cells"]]
+        out = cave._obj
+        for (name, _), value in zip(out._fields_, [len(given), *there["counts"]]):
+            setattr(out, name, value)
+        for (name, _), value in zip(out.pieces._fields_, there["pieces"]):
+            setattr(out.pieces, name, value)
+        if len(given) > room:
+            return 6
+        for k, (r, c, h) in enumerate(given):
+            cells[k].row, cells[k].column, cells[k].height = r, c, h
         return 0
 
 

@@ -13,6 +13,15 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.52 - 2026-12-23
+
+- New: two steps draw how high the ground lies, read from the game's own models through EldenNet's reader (S111).
+  `draw_heights` makes one image of an open world's sheet with the map in relief, the ground by height, and the ground by
+  the models it comes from. `draw_floor` draws the floor of one map under the ground, as far as someone gets on foot. The
+  images stay on the PC. The log has the counts, how long the reading took and how much memory it needed, and how many of
+  the game's characters stand on the ground that was found.
+- Changed: the reader's interface has a new number, so this version needs EldenNet's devkit package devkit.9 or newer.
+
 ## 0.2.51 - 2026-12-22
 
 - Changed: a map picture made from the game's own files holds the map alone, and ends where the map does (S110). The

@@ -13,6 +13,15 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.53 - 2026-12-23
+
+- Fixed: `draw_heights` failed with "the map's picture and its ground are not of one size". The picture of a map's level
+  ends with the last tile there is, short of the sheet's frame on the right, and on the expansion's sheet at the top as
+  well; the step took it for the whole frame. It now lays the picture where it belongs in the frame, and the log says
+  where that is (S111).
+- Changed: `draw_floor` on a map whose floor nobody reaches on foot says so in the log and makes no picture. It no longer
+  stops the job.
+
 ## 0.2.52 - 2026-12-23
 
 - New: two steps draw how high the ground lies, read from the game's own models through EldenNet's reader (S111).

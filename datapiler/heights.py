@@ -250,16 +250,28 @@ def _span(values: Sequence[float]) -> tuple[float, float]:
     return low, max(high, low + 1)
 
 
-def land_picture(land: Land, over: bytes, left: int, top: int, frame: tuple[int, int]) -> tuple[bytes, int, int]:
-    """Three pictures side by side, 8 metres a pixel, and their width and height: the game's own map (`over`, a PNG whose
-    top left corner lies at `left`, `top` in the sheet's frame, whose size is `frame`) in the light that the ground
-    gets; the ground by its height, from blue to white; and the ground by where it comes from, sand for the squares' own
-    models, blue for the far view's and violet for tiles that have both. Pink on the map is where no ground was read, dim
-    grey is ground that lies outside the map, and black is neither."""
+def in_frame(n: Mapping[str, int]) -> tuple[int, int]:
+    """Where the picture that maptiles.overview made of level 0 lies in the sheet's whole frame, from the frame's top
+    left, by the overview's own numbers. Its grid goes no further than the last tile there is: columns count from the
+    frame's west edge and rows from its south edge, so what a grid lacks is missing on the right and at the top."""
+    side = (SIDE - 1) * STEP // LAND_SHRINK
+    columns, rows, size = n["columns"], n["rows"], side // TILES
+    whole = n["of_width"], n["of_height"]
+    if not (0 < columns <= TILES and 0 < rows <= TILES and whole == (columns * size, rows * size)):
+        raise DevkitError("the map's picture and its ground are not of one size")
+    return n["left"], n["top"] + (TILES - rows) * size
+
+
+def land_picture(land: Land, over: bytes, left: int, top: int) -> tuple[bytes, int, int]:
+    """Three pictures side by side, 8 metres a pixel, and their width and height: the game's own map (`over`, a PNG
+    whose top left corner lies at `left`, `top` in the sheet's frame) in the light that the ground gets; the ground by
+    its height, from blue to white; and the ground by where it comes from, sand for the squares' own models, blue for
+    the far view's and violet for tiles that have both. Pink on the map is where no ground was read, dim grey is ground
+    that lies outside the map, and black is neither."""
     side = (SIDE - 1) * STEP // LAND_SHRINK
     every = LAND_SHRINK // STEP
     ow, oh, picture = textures.png_decode(over)
-    if frame != (side, side) or left + ow > side or top + oh > side:
+    if left < 0 or top < 0 or left + ow > side or top + oh > side:
         raise DevkitError("the map's picture and its ground are not of one size")
     known = [h for h in land.samples[::7] if h != NO_GROUND]
     low, high = _span(known)

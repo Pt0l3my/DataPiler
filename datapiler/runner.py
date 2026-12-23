@@ -2571,10 +2571,14 @@ class Runner:
         over, n, _ = self._read_level(ctx, i, "draw_heights", lambda reader: maptiles.overview(
             reader, sheet, 0, shrink=heights.LAND_SHRINK))
         try:
-            data, width, height = heights.land_picture(land, over, n["left"], n["top"],
-                                                       (n["of_width"], n["of_height"]))
+            left, top = heights.in_frame(n)
+            data, width, height = heights.land_picture(land, over, left, top)
         except devkit.DevkitError as e:
             raise _Fail(e.why) from None
+        ctx.log.info("op %s draw_heights: the map's picture is %s by %s pixels and begins %s across and %s down in the "
+                     "sheet's frame of %s; its tiles are %s across and %s down of %s", i, logbook.n(n["width"]),
+                     logbook.n(n["height"]), logbook.n(left), logbook.n(top), logbook.n(height),
+                     logbook.n(n["columns"]), logbook.n(n["rows"]), logbook.n(heights.TILES))
         name = self._write_image(ctx, o, data)
         ctx.log.info("workspace image %s written: %s by %s pixels, %s bytes (local, never shared)", own(name),
                      logbook.n(width), logbook.n(height), logbook.n(len(data)))
@@ -2597,6 +2601,10 @@ class Runner:
         ctx.log.info("op %s draw_floor: %s: %s", i, own(o["map"]), own(heights.seen_by(floor)))
         ctx.log.info("op %s draw_floor: %s: %s floors one above the other, %s of them reached on foot, %s cells shown", i,
                      own(o["map"]), logbook.n(c["layers"]), logbook.n(c["reached"]), logbook.n(c["cells"]))
+        if not floor.cells:                      # an answer, and the maps after it still have theirs to give
+            ctx.log.info("op %s draw_floor: %s: no picture, as no floor can be reached on foot from where its characters "
+                         "stand", i, own(o["map"]))
+            return 0, 0
         try:
             data, width, height = heights.floor_picture(floor)
         except devkit.DevkitError as e:

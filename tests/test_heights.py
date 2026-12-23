@@ -21,8 +21,9 @@ GOOD, POOR = [900, 3, 2400, 2, 1, 5000, 7, 4], [1, 0, 60, 0, 0, 70, 0, 0]
 # eastward right of it; and one of 50 m that begins at the tile 2 across and 3 down, 32 pixels each way.
 LAND = {"boxes": [[0, 0, 129, 129, 100], [128, 192, 65, 65, 500]], "tile": [0, 0, 4225], "pieces": [GOOD, POOR],
         "tiles": {"0/0": [4225, 0, 0], "1/0": [4000, 225, 0], "0/1": [0, 4225, 0], "2/3": [4225, 0, 0]}}
-# The map's own tiles at level 0: in the north-west corner, in the one beside it to the east, and 3 down from it.
-MASKS = [[0, 0, 0, 40, 1, 0], [0, 0, 1, 40, 1, 0], [0, 0, 0, 37, 1, 0], [0, 0, 40, 0, 0, 0]]
+# The map's own tiles at level 0: in the north-west corner, in the one beside it to the east, and 3 down from it. As on
+# the game's base map, the frame's last columns hold no tile at all.
+MASKS = [[0, 0, 0, 40, 1, 0], [0, 0, 1, 40, 1, 0], [0, 0, 0, 37, 1, 0], [0, 0, 37, 5, 0, 0]]
 TILES = {"0/0/0/40/0": [10, 0, 40, 255], "0/0/1/40/0": [0, 10, 200, 255], "0/0/0/37/0": [0, 0, 90, 255]}
 PLAN = {"tables": {}, "masks": MASKS, "tiles": TILES, "side": 256, "land": {"0": LAND}}
 HEIGHTS = {"op": "draw_heights", "name": "ground", "sheet": 0}
@@ -75,6 +76,38 @@ class HeightsTest(tt.ReaderBase):
         for word in ("Invented Gäme", "Invented Reader", str(self.p.root)):
             self.assertNotIn(word, said)
         self.assertFalse(any(self.p.share.glob("*.json")))
+
+    def test_a_map_that_fills_part_of_its_frame_lies_on_its_ground(self):
+        # As on the expansion's sheet: no tile in the first columns, none in the last, and none in the rows at the top.
+        # One tile, 13 across and 33 from below, so 7 down from the frame's top; its picture is map in part.
+        box = [8, 4, 32, 32]                              # of the tile's 32 pixels, from its top left
+        land = {"boxes": [[13 * 64, 7 * 64, 65, 65, 100]], "tile": [4225, 0, 0], "pieces": [GOOD, POOR]}
+        self.plan({"tables": {}, "side": 256, "land": {"10": land},
+                   "masks": [[10, 0, 13, 33, 1, 0], [10, 0, 29, 12, 0, 0]],
+                   "tiles": {"10/0/13/33/0": [10, 0, 40, 255]}, "outside": {"10/0/13/33": box}})
+        _, seq = logbook.lines_after(0, limit=0)
+        self.job(dict(HEIGHTS, sheet=10))
+        w, _, data = textures.png_decode((self.p.local / "en-0910-heights" / "ground.png").read_bytes())
+        seen, dim = set(), set()
+        for y in range(SIDE):
+            for x in range(SIDE):
+                c = tuple(data[(y * w + x) * 4:(y * w + x) * 4 + 4])
+                if c != (0, 0, 0, 255):
+                    (dim if c == (92, 92, 92, 255) else seen).add((x, y))
+        tile = {(x, y) for x in range(13 * 32, 14 * 32) for y in range(7 * 32, 8 * 32)}
+        self.assertEqual(seen, {(x, y) for x, y in tile if x >= 13 * 32 + 8 and y >= 7 * 32 + 4})
+        self.assertEqual(dim, tile - seen)                # the ground lies under the whole tile, and nowhere else
+        self.assertIn("begins 424 across and 228 down in the sheet's frame of 1,312; its tiles are 30 across and 34 down "
+                      "of 41", self.said(seq))
+
+    def test_a_picture_that_fits_no_frame_is_refused(self):
+        good = {"columns": 38, "rows": 41, "of_width": 1216, "of_height": 1312, "left": 0, "top": 3}
+        self.assertEqual(heights.in_frame(good), (0, 3))
+        self.assertEqual(heights.in_frame(dict(good, rows=34, of_height=1088)), (0, 3 + 7 * 32))
+        for wrong in ({"columns": 42, "of_width": 1344}, {"rows": 42, "of_height": 1344}, {"rows": 0, "of_height": 0},
+                      {"of_width": 608}, {"of_height": 1311}):
+            with self.assertRaises(devkit.DevkitError):
+                heights.in_frame(dict(good, **wrong))
 
     def test_the_characters_are_held_against_the_ground(self):
         # The square's west edge lies at 7,041 m and its north one at 16,688 m; the first is no multiple of 256.
@@ -135,6 +168,17 @@ class HeightsTest(tt.ReaderBase):
             self.assertIn(want, said)
         self.assertFalse(any(self.p.share.glob("*.json")))
 
+    def test_a_map_without_a_floor_to_reach_does_not_stop_the_job(self):
+        none = dict(FLOORS["31050000"], cells=[], counts=[30, 0, 0, 0, 0, 90, 0, 2, 5, 0])
+        self.plan({"tables": {}, "floors": dict(FLOORS, **{"31060000": none})})
+        _, seq = logbook.lines_after(0, limit=0)
+        card = self.job(dict(FLOOR, map="m31_06_00_00", name="none"), FLOOR)
+        self.assertEqual([(o["state"], o["done"]) for o in card["ops"]], [("done", 0), ("done", 4)])
+        self.assertEqual([p.name for p in (self.p.local / "en-0910-heights").glob("*.png")], ["floor.png"])
+        said = self.said(seq)
+        self.assertIn("m31_06_00_00: no picture, as no floor can be reached on foot", said)
+        self.assertIn("m31_06_00_00: 30 characters: 0 stand on a floor", said)
+
     def test_a_large_floor_comes_whole(self):
         many = dict(FLOORS["31050000"], times=60)         # 240 cells, and room for 100 at the first asking
         self.plan({"tables": {}, "floors": {"31050000": many}})
@@ -166,8 +210,7 @@ class HeightsTest(tt.ReaderBase):
                 (HEIGHTS, dict(PLAN, abi=4), "take the newest of both"),
                 (HEIGHTS, {"raw": ""}, "stopped before it was done"),
                 (HEIGHTS, dict(PLAN, land={"0": 1}), "no ground for that sheet"),
-                (FLOOR, {"tables": {}}, "the game has no map of that number"), (FLOOR, {"tables": {}, "floors": {"31050000": dict(
-                    FLOORS["31050000"], cells=[])}}, "no floor of that map can be reached on foot")):
+                (FLOOR, {"tables": {}}, "the game has no map of that number")):
             self.plan(plan)
             card = self.job(op, state="failed", name="en-0911-" + format(hash(want) & 0xFFFF, "04x"))
             if want == "the devkit does not":

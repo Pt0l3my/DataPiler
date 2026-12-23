@@ -1,6 +1,7 @@
 """A stand-in for EldenNet's reader in DataPiler's tests (S101). It runs DataPiler's own helper, devkit_helper.py, with
 an invented library in place of `eldennet-devkit.dll`: the calls of eldennet_devkit.h, answered from a plan. So the
-helper, its callback and its frames are the ones that run on the owner's PC. Run as `python -I reader_standin.py
+helper, its callback and its frames are the ones that run on the owner's PC, and so is what it declares of each call: an
+argument that ctypes would refuse for the real library is refused here (`Call`). Run as `python -I reader_standin.py
 <helper> <plan>`. Every text it holds is invented.
 
 The plan: {"abi", "open", "oodle": numbers; "tables": {"<binder>/<layer>": {"<table>": {"<number>": text or null}}};
@@ -35,9 +36,27 @@ def _fill(struct_, values):
         setattr(struct_, name, value)
 
 
+class Call:
+    """One of the library's calls, as strict as ctypes: it takes what the helper declared, and no more or less."""
+
+    def __init__(self, call):
+        self.call, self.argtypes, self.restype = call, None, None
+
+    def __call__(self, *args):
+        wants = self.call.__code__.co_argcount - 1               # less the library itself
+        if self.argtypes is None or not len(self.argtypes) == len(args) == wants:
+            raise TypeError("%s takes %d arguments" % (self.call.__name__, wants))
+        for type_, arg in zip(self.argtypes, args):
+            type_.from_param(arg)                                # ctypes' own check
+        return self.call(*args)
+
+
 class Library:
     def __init__(self, plan: dict):
         self.plan = plan
+        for name in dir(self):
+            if name.startswith("en_dk_"):
+                setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
         return self.plan.get("abi", 6)

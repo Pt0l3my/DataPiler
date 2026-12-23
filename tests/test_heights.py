@@ -51,6 +51,12 @@ class ConversionTest(unittest.TestCase):
         self.assertIsNone(conversion.put(there, 12_03_00_00, 61))            # the way through the other world is none
         self.assertIsNone(conversion.put(there, 12_01_01_00, 60))            # another map
         self.assertIsNone(conversion.put([], 12_01_00_00, 60))
+        cols = [("id", "int"), *((f, "number") for f in reversed(conversion.FIELDS))]
+        table = [(k, *reversed(list(r.values()))) for k, r in enumerate(there)]
+        self.assertEqual(conversion.named(cols, table), there)
+        holed = conversion.named(cols, [(0, None, *table[2][2:]), table[3]])     # a value that wasn't there
+        self.assertIsNone(conversion.put(holed, 12_01_00_00, 60))
+        self.assertIsNotNone(conversion.put(holed, 12_01_00_00, 61))
 
     def test_ways_over_other_maps(self):
         chain = rows(((12, 7, 0), (1, 0, 0), (12, 2, 0), (0, 0, 0)), ((12, 2, 0), (0, 0, 0), (12, 7, 0), (1, 0, 0)),
@@ -73,13 +79,10 @@ class HeightsTest(tt.ReaderBase):
             return self.run_job(json.dumps({"format": jobs.FORMAT, "id": name, "title": "x", "ops": list(ops)}).encode(),
                                 state=state)
 
-    def with_table(self, name: str, table: tuple):
-        """The rows a job would fetch from Smithbox, invented."""
-        def fetched(ctx, _i, _o):
-            ctx.tables[name] = table
-            return len(table[1]), len(table[1])
+    def with_rows(self, *given: dict):
+        """Conversion rows in the project that Smithbox has open, invented; the job reads them as it reads any table."""
         self.link.state = "on"
-        return mock.patch.object(self.r, "_fetch_rows", fetched)
+        return mock.patch.object(self.link, "_table", lambda param: dict(enumerate(given, 9_200_000)))
 
     def said(self, seq: int) -> str:
         return "\n".join(x["msg"] for x in logbook.lines_after(seq, limit=500)[0])
@@ -180,12 +183,12 @@ class HeightsTest(tt.ReaderBase):
         land = dict(LAND, puts=put, maps=777, tiles={"0/0": [0, 0, 4225, 0]}, pieces=[[0] * 8, [0] * 8])
         self.plan(dict(PLAN, maps=maps, land={"1": land}, floors={str(cave): FLOORS["31050000"]},
                        masks=[[1, *m[1:]] for m in MASKS], tiles={"1" + k[1:]: v for k, v in TILES.items()}))
-        table = ([(f, "number") for f in conversion.FIELDS], [tuple(r.values()) for r in rows(
+        there = rows(
             ((12, 1, 0), (0, 0, 0), (60, 28, 64), (-118, 40, 64)), ((12, 2, 0), (5, 5, 0), (12, 1, 0), (2005, 10, 0)),
-            ((12, 7, 0), (0, 0, 0), (60, 40, 40), (0, 0, 0)), ((12, 7, 0), (500, 0, 0), (60, 40, 40), (0, 0, 0)))])
+            ((12, 7, 0), (0, 0, 0), (60, 40, 40), (0, 0, 0)), ((12, 7, 0), (500, 0, 0), (60, 40, 40), (0, 0, 0)))
         _, seq = logbook.lines_after(0, limit=0)
         op = dict(HEIGHTS, sheet=1, rows="t", maps=["m12_01_00_00", "m12_02_00_00", "m12_07_00_00", "m12_09_00_00"])
-        with mock.patch.object(places, "candidates", lambda: [square, cave]), self.with_table("t", table):
+        with mock.patch.object(places, "candidates", lambda: [square, cave]), self.with_rows(*there):
             self.job({"op": "index_places", "as": "placed", "maps": "all"}, *CONVERTED, op)
         said = self.said(seq)
         for want in ("m12_01_00_00 is put there by conversion rows in turn: 1; ways of as few rows: 1, at most 0.0 metres",
@@ -206,8 +209,7 @@ class HeightsTest(tt.ReaderBase):
 
     def test_a_sheet_that_no_row_leads_to(self):
         self.plan(PLAN)
-        table = ([(f, "number") for f in conversion.FIELDS], [])
-        with self.with_table("t", table):
+        with self.with_rows(*rows(((12, 1, 0), (0, 0, 0), (61, 40, 40), (0, 0, 0)))):
             card = self.job(*CONVERTED, dict(HEIGHTS, sheet=1, rows="t", maps=["m12_01_00_00"]), state="failed")
         self.assertIn("no conversion row puts any of its maps on that sheet", json.dumps(card))
 
@@ -280,6 +282,7 @@ class HeightsTest(tt.ReaderBase):
         import reader_standin
         out = devkit_helper._Out(io.BytesIO())
         library = reader_standin.Library(json.loads(self.plan_file.read_text("utf-8")))
+        devkit_helper._declare(library)
         out.step("library", abi=devkit_text.ABI)
         out.step("open", answer=0, version=None, archives=1, usable=1, oodle=0)
         devkit_helper._floor(library, ctypes.c_void_p(1), 31050000, out)

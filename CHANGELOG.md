@@ -13,6 +13,13 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.55 - 2026-12-23
+
+- Fixed: `draw_heights` failed with "EldenNet's reader could not be used (ArgumentError)". The helper process still
+  declared the reader's call as it was before 0.2.54, so Python refused the new one before it reached the reader.
+- The tests' stand-in for the reader now refuses what Python would refuse, and `tools/realcheck.py` runs a job with the
+  reader as compiled.
+
 ## 0.2.54 - 2026-12-23
 
 - Fixed: `draw_heights` laid the game's map about 175 m too far south on its ground, and the expansion's 80 m too far

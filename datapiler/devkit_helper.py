@@ -8,7 +8,8 @@ ends this process and never DataPiler. It is a file of its own: it imports nothi
 In: one line of JSON, {"library": full path, "executable": full path} and what to read: "language" for the text;
 "maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them;
 "sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, and
-"puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies; or "floor", a map's number, for the floor someone gets to on foot there.
+"puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies;
+or "floor", a map's number, for the floor someone gets to on foot there.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
@@ -147,7 +148,11 @@ class _Out:
 
 
 def _load(path: str) -> ctypes.CDLL:
-    lib = ctypes.CDLL(path, winmode=SEARCH) if os.name == "nt" else ctypes.CDLL(path)
+    return ctypes.CDLL(path, winmode=SEARCH) if os.name == "nt" else ctypes.CDLL(path)
+
+
+def _declare(lib) -> None:
+    """The library's calls as eldennet_devkit.h has them. ctypes checks every argument against this."""
     lib.en_dk_abi.restype = ctypes.c_uint32
     lib.en_dk_abi.argtypes = []
     lib.en_dk_open.restype = ctypes.c_int32
@@ -167,12 +172,12 @@ def _load(path: str) -> ctypes.CDLL:
         lib.en_dk_tile.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 7, ctypes.c_void_p, ctypes.c_uint32,
                                    ctypes.POINTER(_Picture)]
         lib.en_dk_heights.restype = ctypes.c_int32
-        lib.en_dk_heights.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
-                                      ctypes.c_uint32, ctypes.c_void_p, ctypes.POINTER(_Land)]
+        lib.en_dk_heights.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(_Put),
+                                      ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(_TileGround),
+                                      ctypes.POINTER(_Cave), ctypes.POINTER(_Land)]
         lib.en_dk_cave_floor.restype = ctypes.c_int32
-        lib.en_dk_cave_floor.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+        lib.en_dk_cave_floor.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(_Cell), ctypes.c_uint32,
                                          ctypes.POINTER(_Cave)]
-    return lib
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -189,6 +194,7 @@ def _guarded(take, raised: list[BaseException]):
 
 def read(ask: dict, out: _Out) -> None:
     lib = _load(ask["library"])
+    _declare(lib)
     abi = int(lib.en_dk_abi())
     out.step("library", abi=abi)
     if abi != ABI:

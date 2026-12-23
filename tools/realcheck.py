@@ -1,0 +1,113 @@
+"""A job as the owner's PC runs it, before a release: DataPiler's own runner and helper process with EldenNet's reader
+as compiled, on an invented game. The tests' stand-in answers in the reader's place, so it can't show a call that the real
+one refuses; that is what this is for (0.2.54 failed so).
+
+    python3 tools/realcheck.py --eldennet CHECKOUT --library CHECKOUT/build/devkit/en-dk-tested.so JOB.json...
+
+The library is the one that EldenNet's own tests build: it takes an invented game's archives. The game is written with
+the writers of EldenNet's `devkit/tests/library_test.py`: three map sheets that fill a part of their frame, ground in
+both open worlds, eight caves and two castles. Smithbox's rows come from the tests' stand-in, one for each map that a job
+puts on a sheet. It prints the job's log and its pictures' sizes, and ends with 1 when a job fails. Linux only."""
+
+import argparse
+import importlib.util
+import json
+import random
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+SHEETS = ((0, range(8, 24), range(22, 34)), (1, range(8, 20), range(24, 34)), (10, range(9, 20), range(23, 33)))
+OTHERS = ("m11_00", "m20_00", *("m12_%02d" % n for n in (2, 3, 4, 5, 7, 8, 9)))      # as m12_01, the writers' own
+LONGEST = 200                            # seconds for one job
+
+
+def writers(checkout: Path):
+    spec = importlib.util.spec_from_file_location("library_test", checkout / "devkit" / "tests" / "library_test.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_game(w, folder: Path) -> None:
+    h, rng = w.helpers(), random.Random(3)
+    key = h.pair(rng)
+    files = {**w.LAND, **w.CAVE_FILES, **{p.replace("m60", "m61"): c for p, c in w.LAND.items()}}
+    for other in OTHERS:
+        files.update({p.replace("m12_01", other).replace("/m12/", "/%s/" % other[:3]): c
+                      for p, c in w.CAVE_FILES.items()})
+    files = {p: h.binder([("a.flver", c)]) if ".mapbnd" in p else c for p, c in files.items()}
+    picture = w.tile([rng.choice((0x07E0, 0x8410, 0x39E7)) for _ in range(64 * 64)], 64)
+    masks, tiles = [], []
+    for sheet, columns, rows in SHEETS:
+        places = [(0, c, r, 1, 0) for c in columns for r in rows] + [(0, 0, 0, 1, 0)] * (sheet == 0)
+        masks.append(("x\\MENU_MapTile_M%02d.mtmsk" % sheet, w.masks_of(places)))
+        tiles += [("x\\MENU_MapTile_M%02d_L0_%02d_%02d_00000000.tpf.dcx" % (sheet, c, r), picture)
+                  for _, c, r, _, _ in places]
+    files["/menu/71_maptile.mtmskbnd.dcx"] = h.binder(masks)
+    files["/menu/71_maptile.tpfbhd"], files["/menu/71_maptile.tpfbdt"] = w.split_binder(tiles)
+    index, data = h.archive(rng, files, key)
+    (folder / "invented.bhd").write_bytes(index)
+    (folder / "invented.bdt").write_bytes(data)
+    (folder / "eldenring.exe").write_bytes(h.executable(h.der(key[0])))
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--eldennet", type=Path, required=True)
+    p.add_argument("--library", type=Path, required=True)
+    p.add_argument("jobs", nargs="+", type=Path)
+    a = p.parse_args()
+    sys.path.insert(0, str(ROOT / "tests"))
+    import _repo  # noqa: F401
+    import test_heights
+    import test_runner
+    from datapiler import devkit_text, link, logbook, textures
+
+    class RealReader(test_heights.HeightsTest):
+        def __init__(self, path: Path):
+            super().__init__()
+            self.path = path
+
+        def helper(self) -> list[str]:
+            return [sys.executable, "-I", str(devkit_text.HELPER)]
+
+        def wait(self, done, *_args, **_kwargs) -> bool:
+            end = time.monotonic() + LONGEST
+            while time.monotonic() < end:
+                if done():
+                    return True
+                if any(c["state"] == "failed" for c in self.r.cards()):
+                    return False
+                time.sleep(0.1)
+            return False
+
+        def runTest(self):
+            write_game(writers(a.eldennet), self.game_dir)
+            self.put_library(body=a.library.read_bytes())
+            raw = self.path.read_bytes()
+            job = json.loads(raw)
+            puts = [(61 if o["sheet"] == 10 else 60, link.map_key(m)) for o in job["ops"] if o["op"] == "draw_heights"
+                    for m in o.get("maps", ())]
+            rows = [r for area, n in puts for r in test_heights.rows(
+                ((n // 1_000_000, n // 10_000 % 100, n // 100 % 100), (0, 0, 0), (area, 41, 38), (0, 100, 0)))]
+            _, seq = logbook.lines_after(0, limit=0)
+            with mock.patch.object(self.r, "_devkit_told", lambda: True), self.with_rows(*rows), \
+                 mock.patch.object(test_runner, "wait_for", self.wait):
+                try:
+                    self.run_job(raw)
+                finally:
+                    print("\n".join(line["msg"] for line in logbook.lines_after(seq, limit=2000)[0]))
+            for picture in sorted((self.p.local / job["id"]).glob("*.png")):
+                wide, high, _ = textures.png_decode(picture.read_bytes())
+                print("%s: %d by %d" % (picture.name, wide, high))
+
+    result = unittest.TextTestRunner().run(unittest.TestSuite(RealReader(j) for j in a.jobs))
+    return 0 if result.wasSuccessful() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

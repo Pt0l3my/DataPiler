@@ -62,6 +62,6 @@ def put(rows: Iterable[Mapping[str, float]], number: int, area: int) -> Put | No
 
 
 def named(cols: Sequence[Sequence], rows: Iterable[Sequence]) -> list[dict[str, float]]:
-    """A table's rows as `put` takes them."""
+    """A table's rows as `put` takes them. A row that lacks a value leads nowhere."""
     at = {c[0]: k for k, c in enumerate(cols)}
-    return [{f: float(r[at[f]]) for f in FIELDS} for r in rows]
+    return [{f: math.nan if r[at[f]] is None else float(r[at[f]]) for f in FIELDS} for r in rows]

@@ -43,9 +43,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   a file), decided under DP35 and EldenNet O75, with no new question.
   DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
 - **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484. DP43 (a): the
-  great fights' numbers read from the game's event scripts, from EldenNet's K496.
-- **Open since 2026-12-23.** DP44: every place in the event scripts that sets one of EldenNet's own flags, from a question
-  of the Lore session's.
+  great fights' numbers read from the game's event scripts, from EldenNet's K496. DP44 (a): every place in the event
+  scripts that sets one of EldenNet's own flags, from a question of the Lore session's.
 
 ## DP1
 
@@ -982,7 +981,7 @@ Nothing else of the bounds changes: numbers only, and of no other step.
 
 ## DP44
 
-**Where the event scripts set a flag that EldenNet reads** · *2026-12-23 · Open*
+**Where the event scripts set a flag that EldenNet reads** · *2026-12-23 · Decided by the owner, as recommended*
 
 **Question.** EldenNet's characters say that a great foe has fallen when the foe's flag is set. DP43's file showed that this can
 go wrong: Morgott's fall sets Margit's flags too. DP43 covers what is set as a foe falls and no other step of a script, so
@@ -1002,5 +1001,9 @@ packages and one run of under a minute, put together with the next run that is n
 the game's program itself or by the characters' talk scripts.
 
 **Recommendation.** (a). It is no hurry.
+
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow flag search".
 
 **Follows from.** DP43; EldenNet's O48 and O51.

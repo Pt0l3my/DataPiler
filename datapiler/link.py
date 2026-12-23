@@ -260,6 +260,11 @@ def map_key(map_id: str) -> int:
     return int(map_id[1:].replace("_", ""))
 
 
+def map_name(key: int) -> str:
+    """map_key the other way round."""
+    return "m%02d_%02d_%02d_%02d" % (key // 1_000_000, key // 10_000 % 100, key // 100 % 100, key % 100)
+
+
 @dataclass(frozen=True)
 class Placement:
     map: int            # map_key

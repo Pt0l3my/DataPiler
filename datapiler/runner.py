@@ -34,8 +34,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
-from . import catalogue, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs, logbook, sevenzip
-from . import heights, maptiles, paths as paths_mod, places, textures
+from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
+from . import heights, logbook, maptiles, paths as paths_mod, places, sevenzip, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -91,6 +91,10 @@ class LinkLike(Protocol):        # the part of link.Link the runner uses
     def map_ids(self) -> list[str] | None: ...
     def open_maps(self, map_ids, *, cancel=None, progress=None) -> int: ...
     def placements(self, map_id: str) -> list["Placement"]: ...
+
+
+_WHOSE = {"squares": "on tiles whose ground is the squares' alone", "others": "on the open world's other tiles",
+          "maps": "of the maps put there"}
 
 
 class _Fail(Exception):
@@ -2307,7 +2311,7 @@ class Runner:
         # Check 6, as read_placements has it: the placements of every map the job read
         count = collections.Counter(r[0] for r in rows)
         for n in there:
-            key = "m%02d_%02d_%02d_%02d" % (n // 1_000_000, n // 10_000 % 100, n // 100 % 100, n % 100)
+            key = link_mod.map_name(n)
             ctx.placed[key] = min(count[n], ctx.placed.get(key, count[n]))
         ctx.sources[i] = _Source(PLACEMENTS, None, False)
         if ctx.builtin:
@@ -2537,32 +2541,49 @@ class Runner:
             ctx.log.warn("op %s %s: there were more triangles than the reader takes; the rest is left out", i, own(op))
 
     def _draw_heights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
-        """S111 (DP39): how high the ground lies under one of the open world's sheets, as an image on the PC, and in
+        """S111, S112 (DP39): how high the ground lies under one of the map's sheets, as an image on the PC, and in
         counts: what each tile's ground is made of, and how the game's characters stand on it."""
         self._told_or_fail()
         ctx.on_op(i, "running", 0, None, None)
         sheet = o["sheet"]
+        puts = self._puts(ctx, i, o)
 
         def reading(library: devkit_text.Library, exe: Path):
-            return (heights.read_land(library, exe, sheet, cancel=ctx.cancel, launch=self.devkit_helper),
+            return (heights.read_land(library, exe, sheet, puts, cancel=ctx.cancel, launch=self.devkit_helper),
                     library.sha256, places.fingerprint(exe, library.sha256))
 
         land, sha256, mark = self._read_devkit(heights.TIMEOUT // 60, reading)
         self._heights_told(ctx, i, "draw_heights", sha256, land)
-        for of, pieces in (("the squares' own", land.squares), ("the far view's", land.afar)):
-            ctx.log.info("op %s draw_heights: %s ground: %s", i, own(of), own(pieces.told()))
+        if sheet != heights.UNDER:
+            for of, pieces in (("the squares' own", land.squares), ("the far view's", land.afar)):
+                ctx.log.info("op %s draw_heights: %s ground: %s", i, own(of), own(pieces.told()))
+            ctx.log.info("op %s draw_heights: %s level squares that touch no ground round them taken away, %s samples of "
+                         "them", i, logbook.n(land.counts["slabs"]), logbook.n(land.counts["slab_samples"]))
+        for put, floor in zip(land.puts, land.floors):
+            name = own(link_mod.map_name(put.map))
+            if not floor.pieces.maps:
+                ctx.log.warn("op %s draw_heights: %s is left out: %s", i, name, own(
+                    "the game has no map of that number" if floor.pieces.why == devkit_text.NOT_FOUND
+                    else devkit_text.words(floor.pieces.why)))
+                continue
+            ctx.log.info("op %s draw_heights: %s: %s; %s", i, name, own(floor.pieces.told()), heights.widths(floor))
+            ctx.log.info("op %s draw_heights: %s: %s; %s cells of floor", i, name, heights.seen_by(floor),
+                         logbook.n(floor.counts["cells"]))
         tiles = heights.by_tile(land)
-        ctx.log.info("op %s draw_heights: %s samples from the squares, %s from the far view; of %s tiles %s have the "
-                     "squares' ground alone, %s both, %s the far view's alone, %s none", i,
+        ctx.log.info("op %s draw_heights: %s samples from the squares, %s from the far view, %s from the maps put there; "
+                     "of %s tiles %s have the squares' ground alone, %s both, %s the far view's alone, %s none, and %s have "
+                     "some of the maps'", i,
                      logbook.n(land.counts["from_squares"]), logbook.n(land.counts["from_afar"]),
-                     logbook.n(len(land.tiles)), logbook.n(tiles["squares"]), logbook.n(tiles["both"]),
-                     logbook.n(tiles["afar"]), logbook.n(tiles["none"]))
+                     logbook.n(land.counts["from_maps"]), logbook.n(len(land.tiles)), logbook.n(tiles["squares"]),
+                     logbook.n(tiles["both"]), logbook.n(tiles["afar"]), logbook.n(tiles["none"]),
+                     logbook.n(tiles["maps"]))
         index = places.Index(self.paths.index)
         if index.fits(mark):
-            for where, c in heights.people(land, sheet, index.rows()).items():
-                ctx.log.info("op %s draw_heights: characters on tiles whose ground is %s: %s stand within %s metres of "
-                             "it, %s above, %s below, %s where none was read", i,
-                             own("the squares' alone" if where == "squares" else "not, or not all, the squares'"),
+            for where, c in heights.people(land, index.rows()).items():
+                if not any(c.values()):
+                    continue
+                ctx.log.info("op %s draw_heights: characters %s: %s stand within %s metres of the ground, %s above, %s "
+                             "below, %s where none was read", i, own(_WHOSE[where]),
                              logbook.n(c["on"]), logbook.n(int(heights.ON)), logbook.n(c["above"]),
                              logbook.n(c["below"]), logbook.n(c["none"]))
         else:
@@ -2584,6 +2605,29 @@ class Runner:
                      logbook.n(width), logbook.n(height), logbook.n(len(data)))
         return n["tiles"], n["tiles"] + n["missing"]
 
+    def _puts(self, ctx: _Ctx, i: int, o: dict) -> list[conversion.Put]:
+        """S112: the maps a job puts on a sheet, each where the game's conversion rows have it. One that no row carries
+        there is left out, and so is one whose rows put its parts in places of their own. No place goes into the log."""
+        out: list[conversion.Put] = []
+        if "maps" not in o:
+            return out
+        rows = conversion.named(*ctx.tables[o["rows"]])
+        for m in o["maps"]:
+            put = conversion.put(rows, link_mod.map_key(m), heights.SHEETS[o["sheet"]])
+            if put is None:
+                ctx.log.warn("op %s draw_heights: %s is left out: no conversion row leads from it to that sheet", i, own(m))
+            elif put.apart > conversion.APART:
+                ctx.log.warn("op %s draw_heights: %s is left out: %s rows put it in places up to %s metres apart", i,
+                             own(m), logbook.n(put.ways), logbook.n(round(put.apart)))
+            else:
+                ctx.log.info("op %s draw_heights: %s is put there by conversion rows in turn: %s; ways of as few rows: %s, "
+                             "at most %s metres apart", i, own(m), logbook.n(put.steps), logbook.n(put.ways),
+                             logbook.n(round(put.apart, 1)))
+                out.append(put)
+        if not out and o["sheet"] == heights.UNDER:
+            raise _Fail(own("no conversion row puts any of its maps on that sheet"))
+        return out
+
     def _draw_floor(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S111 (DP39): the floor of one map under the ground, as an image on the PC and in counts."""
         self._told_or_fail()
@@ -2596,8 +2640,7 @@ class Runner:
         floor, sha256 = self._read_devkit(heights.TIMEOUT // 60, reading)
         self._heights_told(ctx, i, "draw_floor", sha256, floor)
         c = floor.counts
-        ctx.log.info("op %s draw_floor: %s: %s; %s backdrops and %s models for afar left out", i, own(o["map"]),
-                     own(floor.pieces.told()), logbook.n(c["backdrops"]), logbook.n(c["coarse"]))
+        ctx.log.info("op %s draw_floor: %s: %s; %s", i, own(o["map"]), own(floor.pieces.told()), heights.widths(floor))
         ctx.log.info("op %s draw_floor: %s: %s", i, own(o["map"]), own(heights.seen_by(floor)))
         ctx.log.info("op %s draw_floor: %s: %s floors one above the other, %s of them reached on foot, %s cells shown", i,
                      own(o["map"]), logbook.n(c["layers"]), logbook.n(c["reached"]), logbook.n(c["cells"]))

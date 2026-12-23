@@ -30,12 +30,17 @@ import sys
 import time
 
 
+def _fill(struct_, values):
+    for (name, _), value in zip(struct_._fields_, values):
+        setattr(struct_, name, value)
+
+
 class Library:
     def __init__(self, plan: dict):
         self.plan = plan
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 5)
+        return self.plan.get("abi", 6)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -132,14 +137,13 @@ class Library:
         ctypes.memmove(pixels, data, len(data))
         return 0
 
-
-    def en_dk_heights(self, game, sheet, level, samples, room, tiles, land):
+    def en_dk_heights(self, game, sheet, level, puts, put_count, samples, room, tiles, floors, land):
         assert game.value == 1 and level == 0
         there = self.plan.get("land", {}).get(str(sheet), 7)
         out, side = land._obj, 2625
-        out.side, out.bytes = side, side * side * 2
+        out.side, out.bytes, out.area, out.west, out.north = side, side * side * 2, 61 if sheet == 10 else 60, 7040, 16512
         if samples is None or room < out.bytes:
-            assert samples is None and room == 0 and tiles is None
+            assert samples is None and room == 0 and tiles is None and floors is None
             return 6
         if isinstance(there, int):
             return there
@@ -151,8 +155,18 @@ class Library:
         ctypes.memmove(samples, data.tobytes(), out.bytes)
         for k in range(41 * 41):
             tile = there.get("tiles", {}).get("%d/%d" % (k % 41, k // 41), there["tile"])
-            tiles[k].squares, tiles[k].afar, tiles[k].none = tile
+            tiles[k].squares, tiles[k].afar, tiles[k].maps, tiles[k].none = tile
         out.from_squares, out.from_afar, out.cut_short = 4321, 1234, there.get("cut", 0)
+        out.from_maps, out.slabs, out.slab_samples = there.get("maps", 0), 3, 12675
+        self.put = [(p.map, p.x, p.y, p.z) for p in puts[:put_count]]
+        assert self.plan.get("any_puts") or self.put == [tuple(p) for p in there.get("puts", [])], self.put
+        for k, (number, *_) in enumerate(self.put):
+            one = self.plan.get("floors", {}).get(str(number), 1)
+            if isinstance(one, int):
+                floors[k].pieces.why = one
+            else:
+                _fill(floors[k], [len(one["cells"]), *one["counts"]])
+                _fill(floors[k].pieces, one["pieces"])
         for to, numbers in zip((out.squares, out.afar), there["pieces"]):
             for (name, _), number in zip(to._fields_, numbers):
                 setattr(to, name, number)
@@ -164,11 +178,8 @@ class Library:
         if isinstance(there, int):
             return there
         given = [(r + 100 * k, c, h) for k in range(there.get("times", 1)) for r, c, h in there["cells"]]
-        out = cave._obj
-        for (name, _), value in zip(out._fields_, [len(given), *there["counts"]]):
-            setattr(out, name, value)
-        for (name, _), value in zip(out.pieces._fields_, there["pieces"]):
-            setattr(out.pieces, name, value)
+        _fill(cave._obj, [len(given), *there["counts"]])
+        _fill(cave._obj.pieces, there["pieces"])
         if len(given) > room:
             return 6
         for k, (r, c, h) in enumerate(given):

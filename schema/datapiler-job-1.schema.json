@@ -1815,7 +1815,7 @@
     },
     "op_draw_heights": {
       "type": "object",
-      "description": "How high the ground lies under one of the open world's map sheets, from the game's own models, read through EldenNet's devkit (its folder is set in Settings): three pictures side by side in one PNG, 8 metres a pixel, written to workspace/local/<job>/<name>.png on the PC. Left: the game's own map in relief, pink where no ground was read. Middle: the ground by height, blue low and white high. Right: the ground by where it comes from, sand for the 1 km squares' own models, blue for the coarse far view's, violet for tiles with both. Local only: never shared. The log gives the counts: what each tile's ground is made of, how long the reading took, and, when index_places has read the game's characters with the same reader, how many of them stand on the ground.",
+      "description": "How high the ground lies under one of the open world's map sheets, from the game's own models, read through EldenNet's devkit (its folder is set in Settings): three pictures side by side in one PNG, 8 metres a pixel, written to workspace/local/<job>/<name>.png on the PC. Left: the game's own map in relief, pink where no ground was read. Middle: the ground by height, blue low and white high. Right: the ground by where it comes from, sand for the 1 km squares' own models, blue for the coarse far view's, violet for tiles with both, red for tiles with ground of the maps put on the sheet. Local only: never shared. The log gives the counts: what each tile's ground is made of, how long the reading took, what came of each map put on the sheet, and, when index_places has read the game's characters with the same reader, how many of them stand on the ground.",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1832,9 +1832,24 @@
         "sheet": {
           "enum": [
             0,
+            1,
             10
           ],
-          "description": "0 the base map, 10 the expansion's."
+          "description": "0 the base map, 1 the underground's, 10 the expansion's. The underground's has no ground of its own: it needs rows and maps."
+        },
+        "rows": {
+          "$ref": "#/$defs/table",
+          "description": "With maps: a table of WorldMapLegacyConvParam's rows, fetched in the same job with the fields srcAreaNo, srcGridXNo, srcGridZNo, srcPosX, srcPosY, srcPosZ, dstAreaNo, dstGridXNo, dstGridZNo, dstPosX, dstPosY and dstPosZ. They say where a map outside the open world lies in it."
+        },
+        "maps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/map_id"
+          },
+          "description": "With rows: maps outside the open world (their areas are below 60), whose floors are put on the sheet where the rows have them. The highest ground shows. A map with no row to that sheet, or whose parts lie more than 64 metres apart by the rows, is left out and named in the log."
         }
       }
     },

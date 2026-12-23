@@ -7,8 +7,8 @@ ends this process and never DataPiler. It is a file of its own: it imports nothi
 
 In: one line of JSON, {"library": full path, "executable": full path} and what to read: "language" for the text;
 "maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them;
-"sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, for
-how high its ground lies; or "floor", a map's number, for the floor someone gets to on foot there.
+"sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, and
+"puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies; or "floor", a map's number, for the floor someone gets to on foot there.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
@@ -25,7 +25,7 @@ import struct
 import sys
 import time
 
-ABI = 5                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 6                                  # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -86,12 +86,18 @@ class _Pieces(ctypes.Structure):
 
 
 class _Land(ctypes.Structure):
-    _fields_ = [(name, ctypes.c_uint32) for name in ("side", "bytes", "from_squares", "from_afar", "cut_short")] + [
-        ("squares", _Pieces), ("afar", _Pieces)]
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "side", "bytes", "from_squares", "from_afar", "from_maps", "slabs", "slab_samples", "cut_short", "area")] + [
+        ("west", ctypes.c_int32), ("north", ctypes.c_int32), ("squares", _Pieces), ("afar", _Pieces)]
+
+
+class _Put(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double), ("z", ctypes.c_double), ("map", ctypes.c_uint32),
+                ("unused", ctypes.c_uint32)]
 
 
 class _TileGround(ctypes.Structure):
-    _fields_ = [("squares", ctypes.c_uint32), ("afar", ctypes.c_uint32), ("none", ctypes.c_uint32)]
+    _fields_ = [(name, ctypes.c_uint32) for name in ("squares", "afar", "maps", "none")]
 
 
 class _Cell(ctypes.Structure):
@@ -101,7 +107,7 @@ class _Cell(ctypes.Structure):
 class _Cave(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "cells", "seeds", "standing", "on_top", "other_way", "against_the_clock", "layers", "reached", "backdrops",
-        "coarse", "cut_short")] + [("pieces", _Pieces)]
+        "coarse", "widest", "narrowest_backdrop", "cut_short")] + [("pieces", _Pieces)]
 
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
@@ -198,7 +204,7 @@ def read(ask: dict, out: _Out) -> None:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
         elif "land" in ask:
-            _land(lib, game, int(ask["land"]), out)
+            _land(lib, game, int(ask["land"]), ask["puts"], out)
         elif "floor" in ask:
             _floor(lib, game, int(ask["floor"]), out)
         elif "sheet" in ask:
@@ -312,7 +318,7 @@ def _memory() -> int:
 
 
 def _counts(struct_) -> dict[str, int]:
-    return {name: int(getattr(struct_, name)) for name, type_ in struct_._fields_ if type_ is ctypes.c_uint32}
+    return {name: int(getattr(struct_, name)) for name, type_ in struct_._fields_ if not issubclass(type_, _Pieces)}
 
 
 def _frames(out: _Out, kind: bytes, data) -> None:
@@ -322,15 +328,19 @@ def _frames(out: _Out, kind: bytes, data) -> None:
         out.frame(kind, bytes(whole[at:at + PART]))
 
 
-def _land(lib, game, sheet: int, out: _Out) -> None:
+def _land(lib, game, sheet: int, puts: list, out: _Out) -> None:
     land = _Land()
-    lib.en_dk_heights(game, sheet, 0, None, 0, None, ctypes.byref(land))      # how large it is
+    maps = (_Put * max(1, len(puts)))(*(_Put(x, y, z, number, 0) for number, x, y, z in puts))
+    floors = (_Cave * max(1, len(puts)))()
+    lib.en_dk_heights(game, sheet, 0, maps, len(puts), None, 0, None, None, ctypes.byref(land))     # how large it is
     samples = (ctypes.c_int16 * (land.bytes // 2))()
     tiles = (_TileGround * TILES)()
     began = time.monotonic()
-    answer = int(lib.en_dk_heights(game, sheet, 0, samples, land.bytes, tiles, ctypes.byref(land)))
+    answer = int(lib.en_dk_heights(game, sheet, 0, maps, len(puts), samples, land.bytes, tiles, floors,
+                                   ctypes.byref(land)))
     out.step("land", answer=answer, took=round(1000 * (time.monotonic() - began)), memory=_memory(),
-             counts=_counts(land), squares=list(_counts(land.squares).values()), afar=list(_counts(land.afar).values()))
+             counts=_counts(land), squares=list(_counts(land.squares).values()), afar=list(_counts(land.afar).values()),
+             floors=[[_counts(f), list(_counts(f.pieces).values())] for f in floors[:len(puts)]])
     if answer == OK:
         _frames(out, b"G", tiles)
         _frames(out, b"H", samples)

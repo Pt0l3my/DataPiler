@@ -13,14 +13,14 @@ from array import array
 from unittest import mock
 
 import test_read_text as tt
-from datapiler import devkit, devkit_helper, devkit_text, heights, jobs, logbook, places, textures
+from datapiler import conversion, devkit, devkit_helper, devkit_text, heights, jobs, logbook, places, textures
 
 SIDE = 1_312                             # pixels of each of the three pictures
 GOOD, POOR = [900, 3, 2400, 2, 1, 5000, 7, 4], [1, 0, 60, 0, 0, 70, 0, 0]
 # The ground: a level square of 10 m in the north-west corner, 64 pixels each way, with a slope of 2 in 10 rising
 # eastward right of it; and one of 50 m that begins at the tile 2 across and 3 down, 32 pixels each way.
-LAND = {"boxes": [[0, 0, 129, 129, 100], [128, 192, 65, 65, 500]], "tile": [0, 0, 4225], "pieces": [GOOD, POOR],
-        "tiles": {"0/0": [4225, 0, 0], "1/0": [4000, 225, 0], "0/1": [0, 4225, 0], "2/3": [4225, 0, 0]}}
+LAND = {"boxes": [[0, 0, 129, 129, 100], [128, 192, 65, 65, 500]], "tile": [0, 0, 0, 4225], "pieces": [GOOD, POOR],
+        "tiles": {"0/0": [4225, 0, 0, 0], "1/0": [4000, 225, 0, 0], "0/1": [0, 4225, 0, 0], "2/3": [4225, 0, 0, 0]}}
 # The map's own tiles at level 0: in the north-west corner, in the one beside it to the east, and 3 down from it. As on
 # the game's base map, the frame's last columns hold no tile at all.
 MASKS = [[0, 0, 0, 40, 1, 0], [0, 0, 1, 40, 1, 0], [0, 0, 0, 37, 1, 0], [0, 0, 37, 5, 0, 0]]
@@ -29,7 +29,42 @@ PLAN = {"tables": {}, "masks": MASKS, "tiles": TILES, "side": 256, "land": {"0":
 HEIGHTS = {"op": "draw_heights", "name": "ground", "sheet": 0}
 FLOOR = {"op": "draw_floor", "name": "floor", "map": "m31_05_00_00"}
 CELLS = [[-1, 4, 1.0], [0, 4, 1.0], [0, 5, 1.0], [0, 7, 21.0]]
-FLOORS = {"31050000": {"cells": CELLS, "counts": [30, 25, 20, 3, 1, 90, 40, 2, 5, 0], "pieces": GOOD}}
+FLOORS = {"31050000": {"cells": CELLS, "counts": [30, 25, 20, 3, 1, 90, 40, 2, 5, 640, 3000, 0], "pieces": GOOD}}
+
+
+CONVERTED = ({"op": "fetch_rows", "as": "t", "param": "WorldMapLegacyConvParam", "fields": ["id", *conversion.FIELDS]},)
+
+
+def rows(*given: tuple) -> list[dict]:
+    """Conversion rows, each a source map, a place in it, a destination and a place in that."""
+    return [dict(zip(conversion.FIELDS, (*a, *p, *b, *q))) for a, p, b, q in given]
+
+
+class ConversionTest(unittest.TestCase):
+    def test_a_row_straight_into_the_world_wins(self):
+        there = rows(((12, 1, 0), (10, 5, 0), (12, 3, 0), (0, 0, 0)), ((12, 3, 0), (0, 0, 0), (60, 40, 41), (1, 1, 1)),
+                     ((12, 1, 0), (100, 20, -8), (60, 42, 36), (-28, -300, 64)), ((12, 1, 0), (0, 0, 0), (61, 40, 40), (0, 0, 0)))
+        self.assertEqual(conversion.put(there, 12_01_00_00, 60),
+                         conversion.Put(12_01_00_00, 42 * 256 - 128, -320, 36 * 256 + 72, 1, 1, 0))
+        self.assertEqual(conversion.put(there, 12_01_00_00, 61).steps, 1)
+        self.assertEqual(conversion.put(there, 12_03_00_00, 60), conversion.Put(12_03_00_00, 10_241, 1, 10_497, 1, 1, 0))
+        self.assertIsNone(conversion.put(there, 12_03_00_00, 61))            # the way through the other world is none
+        self.assertIsNone(conversion.put(there, 12_01_01_00, 60))            # another map
+        self.assertIsNone(conversion.put([], 12_01_00_00, 60))
+
+    def test_ways_over_other_maps(self):
+        chain = rows(((12, 7, 0), (1, 0, 0), (12, 2, 0), (0, 0, 0)), ((12, 2, 0), (0, 0, 0), (12, 7, 0), (1, 0, 0)),
+                     ((12, 2, 0), (0, 2, 0), (12, 1, 0), (0, 0, 0)), ((12, 1, 0), (0, 0, 3), (60, 0, 0), (0, 0, 0)))
+        self.assertEqual(conversion.put(chain, 12_07_00_00, 60), conversion.Put(12_07_00_00, -1, -2, -3, 3, 1, 0))
+        longer = rows(((12, 8, 0), (0, 0, 0), (12, 7, 0), (0, 0, 0)))
+        self.assertIsNone(conversion.put(chain + longer, 12_08_00_00, 60))   # more rows than any map needs
+
+    def test_parts_of_a_map_in_places_of_their_own(self):
+        two = rows(((13, 0, 0), (0, 0, 0), (60, 50, 50), (0, 0, 0)), ((13, 0, 0), (300, 0, 400), (60, 50, 50), (0, 0, 0)))
+        got = conversion.put(two, 13_00_00_00, 60)
+        self.assertEqual((got.x, got.ways, got.apart), (12_800, 2, 500))
+        self.assertGreater(got.apart, conversion.APART)
+        self.assertIsNone(conversion.put(rows(((13, 0, 0), (0, 0, 0), (60, 50, 50), (float("nan"), 0, 0))), 13_00_00_00, 60))
 
 
 class HeightsTest(tt.ReaderBase):
@@ -37,6 +72,14 @@ class HeightsTest(tt.ReaderBase):
         with mock.patch.object(self.r, "_devkit_told", lambda: told):
             return self.run_job(json.dumps({"format": jobs.FORMAT, "id": name, "title": "x", "ops": list(ops)}).encode(),
                                 state=state)
+
+    def with_table(self, name: str, table: tuple):
+        """The rows a job would fetch from Smithbox, invented."""
+        def fetched(ctx, _i, _o):
+            ctx.tables[name] = table
+            return len(table[1]), len(table[1])
+        self.link.state = "on"
+        return mock.patch.object(self.r, "_fetch_rows", fetched)
 
     def said(self, seq: int) -> str:
         return "\n".join(x["msg"] for x in logbook.lines_after(seq, limit=500)[0])
@@ -69,8 +112,10 @@ class HeightsTest(tt.ReaderBase):
         for want in ("the squares' own ground: 900 placement files read and 3 not, 2400 models read and 2 not, 4993 put "
                      "in their places, 7 turned ones left out, 1 parts of models not read (first reason: ",
                      "the far view's ground: 1 placement files read and 0 not, 60 models read and 0 not, 70 put",
-                     "4,321 samples from the squares, 1,234 from the far view; of 1,681 tiles 2 have the squares' ground "
-                     "alone, 1 both, 1 the far view's alone, 1,677 none", "not compared with where characters stand",
+                     "3 level squares that touch no ground round them taken away, 12,675 samples of them",
+                     "4,321 samples from the squares, 1,234 from the far view, 0 from the maps put there; of 1,681 tiles 2 "
+                     "have the squares' ground alone, 1 both, 1 the far view's alone, 1,677 none, and 0 have some of the "
+                     "maps'", "not compared with where characters stand",
                      "at most ", "workspace image ground.png written: 3,952 by 1,312 pixels"):
             self.assertIn(want, said)
         for word in ("Invented Gäme", "Invented Reader", str(self.p.root)):
@@ -81,7 +126,7 @@ class HeightsTest(tt.ReaderBase):
         # As on the expansion's sheet: no tile in the first columns, none in the last, and none in the rows at the top.
         # One tile, 13 across and 33 from below, so 7 down from the frame's top; its picture is map in part.
         box = [8, 4, 32, 32]                              # of the tile's 32 pixels, from its top left
-        land = {"boxes": [[13 * 64, 7 * 64, 65, 65, 100]], "tile": [4225, 0, 0], "pieces": [GOOD, POOR]}
+        land = {"boxes": [[13 * 64, 7 * 64, 65, 65, 100]], "tile": [4225, 0, 0, 0], "pieces": [GOOD, POOR]}
         self.plan({"tables": {}, "side": 256, "land": {"10": land},
                    "masks": [[10, 0, 13, 33, 1, 0], [10, 0, 29, 12, 0, 0]],
                    "tiles": {"10/0/13/33/0": [10, 0, 40, 255]}, "outside": {"10/0/13/33": box}})
@@ -110,19 +155,61 @@ class HeightsTest(tt.ReaderBase):
                 heights.in_frame(dict(good, **wrong))
 
     def test_the_characters_are_held_against_the_ground(self):
-        # The square's west edge lies at 7,041 m and its north one at 16,688 m; the first is no multiple of 256.
-        square = 60_27_65_00                             # its middle: 6,912 and 16,640 m
-        maps = {str(square): {"places": [[2, 1, 0, 100, 0, 140, 10.5, 0], [2, 1, 0, 100, 0, 150, 13, 20],
-                                         [2, 1, 0, 100, 0, 150, 7, 20], [2, 1, 0, 100, 0, 150, 7, 300],
-                                         [10, 1, 0, 100, 0, 150, 10, 20]]}}
+        square = 60_28_64_00                             # the sheet's tile in the north-west, 128 m each way
+        maps = {str(square): {"places": [[2, 1, 0, 100, 0, -120, 10.5, 0], [2, 1, 0, 100, 0, -110, 13, 20],
+                                         [2, 1, 0, 100, 0, -110, 7, 20], [2, 1, 0, 100, 0, -110, 7, 300],
+                                         [10, 1, 0, 100, 0, -110, 10, 20]]}}
         self.plan(dict(PLAN, maps=maps))
         _, seq = logbook.lines_after(0, limit=0)
         with mock.patch.object(places, "candidates", lambda: [square]):
             self.job({"op": "index_places", "as": "placed", "maps": "all"}, HEIGHTS)
-        self.assertIn("characters on tiles whose ground is the squares' alone: 1 stand within 2 metres of it, 1 above, 1 "
-                      "below, 0 where none was read", self.said(seq))
-        self.assertIn("characters on tiles whose ground is not, or not all, the squares': 0 stand within 2 metres of it, "
-                      "0 above, 0 below, 1 where none was read", self.said(seq))
+        self.assertIn("characters on tiles whose ground is the squares' alone: 1 stand within 2 metres of the ground, 1 "
+                      "above, 1 below, 0 where none was read", self.said(seq))
+        self.assertIn("characters on the open world's other tiles: 0 stand within 2 metres of the ground, 0 above, 0 below, "
+                      "1 where none was read", self.said(seq))
+        self.assertNotIn("of the maps put there: 0", self.said(seq))
+
+    # ---- maps put on a sheet by the game's conversion rows
+
+    def test_caves_lie_where_the_rows_put_them(self):
+        square, cave, other = 60_28_64_00, 12_01_00_00, 12_02_00_00
+        maps = {str(square): {"places": [[2, 1, 0, 100, 0, -120, 10, 0]]},      # the open world's stay out of it
+                str(cave): {"places": [[2, 1, 0, 100, 0, 15, -30, 0], [2, 1, 0, 100, 0, 5, -30, 0],
+                                       [2, 1, 0, 100, 0, 5, -20, 0], [10, 1, 0, 100, 0, 5, -30, 0]]}}
+        put = [[cave, 7_040 + 10, 40.0, 16_512 - 64], [other, 7_040 + 2_010, 45.0, 16_512 - 64]]
+        land = dict(LAND, puts=put, maps=777, tiles={"0/0": [0, 0, 4225, 0]}, pieces=[[0] * 8, [0] * 8])
+        self.plan(dict(PLAN, maps=maps, land={"1": land}, floors={str(cave): FLOORS["31050000"]},
+                       masks=[[1, *m[1:]] for m in MASKS], tiles={"1" + k[1:]: v for k, v in TILES.items()}))
+        table = ([(f, "number") for f in conversion.FIELDS], [tuple(r.values()) for r in rows(
+            ((12, 1, 0), (0, 0, 0), (60, 28, 64), (-118, 40, 64)), ((12, 2, 0), (5, 5, 0), (12, 1, 0), (2005, 10, 0)),
+            ((12, 7, 0), (0, 0, 0), (60, 40, 40), (0, 0, 0)), ((12, 7, 0), (500, 0, 0), (60, 40, 40), (0, 0, 0)))])
+        _, seq = logbook.lines_after(0, limit=0)
+        op = dict(HEIGHTS, sheet=1, rows="t", maps=["m12_01_00_00", "m12_02_00_00", "m12_07_00_00", "m12_09_00_00"])
+        with mock.patch.object(places, "candidates", lambda: [square, cave]), self.with_table("t", table):
+            self.job({"op": "index_places", "as": "placed", "maps": "all"}, *CONVERTED, op)
+        said = self.said(seq)
+        for want in ("m12_01_00_00 is put there by conversion rows in turn: 1; ways of as few rows: 1, at most 0.0 metres",
+                     "m12_02_00_00 is put there by conversion rows in turn: 2; ways of as few rows: 1,",
+                     "m12_07_00_00 is left out: 2 rows put it in places up to 500 metres apart",
+                     "m12_09_00_00 is left out: no conversion row leads from it to that sheet",
+                     "m12_01_00_00: 900 placement files read", "2 backdrops and 5 models for afar left out; the widest taken "
+                     "is 640 m across, the narrowest backdrop 3000 m",
+                     "20 of them on the one shown and 5 under it", "4 cells of floor",
+                     "m12_02_00_00 is left out: the game has no map of that number",
+                     "777 from the maps put there", "and 1 have some of the maps'",
+                     "characters of the maps put there: 2 stand within 2 metres of the ground, 1 above, 0 below, 0 where"):
+            self.assertIn(want, said)
+        for never in ("the squares' own ground", "level squares", "characters on", "7,050", "7050", "16,448", "2,010"):
+            self.assertNotIn(never, said)
+        w, _, data = textures.png_decode((self.p.local / "en-0910-heights" / "ground.png").read_bytes())
+        self.assertEqual(tuple(data[(5 * w + 2 * (SIDE + heights.GAP) + 3) * 4:][:4]), (*heights._MAPS, 255))
+
+    def test_a_sheet_that_no_row_leads_to(self):
+        self.plan(PLAN)
+        table = ([(f, "number") for f in conversion.FIELDS], [])
+        with self.with_table("t", table):
+            card = self.job(*CONVERTED, dict(HEIGHTS, sheet=1, rows="t", maps=["m12_01_00_00"]), state="failed")
+        self.assertIn("no conversion row puts any of its maps on that sheet", json.dumps(card))
 
     def test_where_a_place_lies_and_the_ground_under_it(self):
         self.assertEqual(heights.world(60_43_39_00, 1.5, -2), (43 * 256 + 1.5, 39 * 256 - 2))
@@ -134,11 +221,11 @@ class HeightsTest(tt.ReaderBase):
         s = heights.SIDE
         land.samples[5 * s + 7], land.samples[5 * s + 8] = 100, 200
         land.samples[6 * s + 7], land.samples[6 * s + 8] = 100, 200
-        west, north = heights.FRAMES[10]
-        self.assertAlmostEqual(heights.ground(land, 10, west + 7.25 * 4, north - 5.5 * 4), 12.5)
-        self.assertIsNone(heights.ground(land, 10, west + 8.25 * 4, north - 5.5 * 4))
-        self.assertIsNone(heights.ground(land, 10, west - 1, north - 5.5 * 4))
-        self.assertIsNone(heights.ground(land, 10, west + s * 4, north - 5.5 * 4))
+        west, north = land.counts["west"], land.counts["north"] = 1_000, 9_000
+        self.assertAlmostEqual(heights.ground(land, west + 7.25 * 4, north - 5.5 * 4), 12.5)
+        self.assertIsNone(heights.ground(land, west + 8.25 * 4, north - 5.5 * 4))
+        self.assertIsNone(heights.ground(land, west - 1, north - 5.5 * 4))
+        self.assertIsNone(heights.ground(land, west + s * 4, north - 5.5 * 4))
 
     def test_a_slope_towards_the_light_is_brighter(self):
         level, west, east = heights._light(0, 0), heights._light(0.2, 0), heights._light(-0.2, 0)
@@ -169,7 +256,7 @@ class HeightsTest(tt.ReaderBase):
         self.assertFalse(any(self.p.share.glob("*.json")))
 
     def test_a_map_without_a_floor_to_reach_does_not_stop_the_job(self):
-        none = dict(FLOORS["31050000"], cells=[], counts=[30, 0, 0, 0, 0, 90, 0, 2, 5, 0])
+        none = dict(FLOORS["31050000"], cells=[], counts=[30, 0, 0, 0, 0, 90, 0, 0, 5, 640, 0, 0])
         self.plan({"tables": {}, "floors": dict(FLOORS, **{"31060000": none})})
         _, seq = logbook.lines_after(0, limit=0)
         card = self.job(dict(FLOOR, map="m31_06_00_00", name="none"), FLOOR)
@@ -207,7 +294,7 @@ class HeightsTest(tt.ReaderBase):
                 (HEIGHTS, dict(PLAN, land={}), "the devkit does not"),
                 (HEIGHTS, dict(PLAN, land={"0": 9}), "Oodle library"),
                 (HEIGHTS, dict(PLAN, side=128), "are not of one size"),
-                (HEIGHTS, dict(PLAN, abi=4), "take the newest of both"),
+                (HEIGHTS, dict(PLAN, abi=5), "take the newest of both"),
                 (HEIGHTS, {"raw": ""}, "stopped before it was done"),
                 (HEIGHTS, dict(PLAN, land={"0": 1}), "no ground for that sheet"),
                 (FLOOR, {"tables": {}}, "the game has no map of that number")):
@@ -245,8 +332,8 @@ class HeightsTest(tt.ReaderBase):
 
     def test_the_helper_s_forms_are_the_library_s(self):
         sizes = [ctypes.sizeof(t) for t in (devkit_helper._Pieces, devkit_helper._Land, devkit_helper._TileGround,
-                                            devkit_helper._Cell, devkit_helper._Cave)]
-        self.assertEqual(sizes, [32, 84, 12, 8, 76])
+                                            devkit_helper._Cell, devkit_helper._Cave, devkit_helper._Put)]
+        self.assertEqual(sizes, [32, 108, 16, 8, 84, 32])
         self.assertLessEqual(devkit_helper.PART, devkit_text.FRAME_MAX)
         self.assertEqual(devkit_helper.TILES, heights.TILES ** 2)
         self.assertEqual(heights.SIDE, 64 * heights.TILES + 1)
@@ -273,9 +360,22 @@ class HeightsTest(tt.ReaderBase):
             "workspace image `more.png`: how high the ground lies under sheet 10 of the map",
             "workspace image `floor.png`: the floor of m31_05_00_00 seen from above"])
         self.assertEqual(len(jobs.details(job)["writes"]), 3)
-        self.assertEqual(refused(dict(HEIGHTS, sheet=1)), ["ops[0].sheet"])
+        self.assertEqual(refused(dict(HEIGHTS, sheet=2)), ["ops[0].sheet"])
         self.assertEqual(refused(dict(HEIGHTS, sheet=False)), ["ops[0].sheet"])
         self.assertEqual(refused(HEIGHTS, HEIGHTS), ["ops[1].name"])
+        put = dict(HEIGHTS, sheet=1, rows="t", maps=["m12_01_00_00", "m12_02_00_00"])
+        job = check(*CONVERTED, put, dict(put, sheet=0, name="more", maps=["m10_00_00_00"]))
+        self.assertIn("under sheet 1 of the map with 2 maps put on it, from", jobs.preview(job)["writes"][0])
+        self.assertIn("under sheet 0 of the map with m10_00_00_00 put on it, from", jobs.preview(job)["writes"][1])
+        for wrong, where in ((dict(HEIGHTS, sheet=1), "maps"), (dict(HEIGHTS, rows="t"), "maps"),
+                             (dict(HEIGHTS, maps=["m12_01_00_00"]), "maps"), (dict(put, maps=[]), "maps"),
+                             (dict(put, maps=["m60_43_39_00"]), "maps"), (dict(put, maps=["m12_*"]), "maps"),
+                             (dict(put, maps=["m12_01_00_00"] * 2), "maps"), (dict(put, maps="m12_01_00_00"), "maps"),
+                             (dict(put, maps=["m12_%02d_00_00" % n for n in range(65)]), "maps"),
+                             (dict(put, rows="other"), "rows")):
+            self.assertEqual(refused(*CONVERTED, wrong), ["ops[1]." + where], wrong)
+        some = dict(CONVERTED[0], fields=[f for f in CONVERTED[0]["fields"] if f != "dstPosY"])
+        self.assertEqual(refused(some, put), ["ops[1].rows"])
         for wrong in ("m60_43_39_00", "m31_*", "31050000", 31050000, "m31_05_00_00\n"):
             self.assertEqual(refused(dict(FLOOR, map=wrong)), ["ops[0].map"])
 

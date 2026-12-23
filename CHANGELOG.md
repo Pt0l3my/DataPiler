@@ -13,6 +13,19 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.54 - 2026-12-23
+
+- Fixed: `draw_heights` laid the game's map about 175 m too far south on its ground, and the expansion's 80 m too far
+  west as well: the formula it used was wrong. Where a sheet lies in the world now comes from EldenNet's reader, with the
+  ground itself (S111).
+- New: `draw_heights` puts maps outside the open world on a sheet, where the game's own conversion rows have them (S112):
+  `rows` names a table of `WorldMapLegacyConvParam`'s rows and `maps` the maps. So sheet 1, the underground's, can be
+  drawn: it has no ground but its caves' floors. On the open world's sheets the castles fill the holes that are left for
+  them. The log says what came of each map, and never where it lies.
+- Changed: flat squares of sea that nobody sees are gone from the ground, and the log counts them. For a floor it says how
+  wide the widest model taken is, and the narrowest one left out as a backdrop.
+- Changed: the reader's interface has a new number, so this version needs EldenNet's devkit package devkit.10 or newer.
+
 ## 0.2.53 - 2026-12-23
 
 - Fixed: `draw_heights` failed with "the map's picture and its ground are not of one size". The picture of a map's level

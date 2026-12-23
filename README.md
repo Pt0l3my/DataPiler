@@ -253,7 +253,10 @@ Two more steps draw how high the ground lies, for EldenNet's map in relief. Elde
 game's own models; nothing is exported, and the images stay on your PC. `draw_heights` makes one image of an open world's
 sheet (0 the base map, 10 the expansion's) with three pictures side by side: the game's map in relief, pink where no
 ground was found; the ground by height, blue low and white high; and the ground by the models it comes from, sand for the
-detailed ones and blue for the coarse ones that the game shows from afar. `draw_floor` draws the floor of one map under
+detailed ones and blue for the coarse ones that the game shows from afar. It can put maps on the sheet that are no part of
+the open world, such as castles and caves, where the game's own conversion table has them; `rows` names that table, read
+from Smithbox in the same job, and `maps` the maps. Their ground is red in the third picture. The map of the underground
+(sheet 1) has no ground but theirs. `draw_floor` draws the floor of one map under
 the ground, seen from above, as far as someone gets on foot from where the map's characters stand. The job's log has the
 counts, and how many of the game's characters stand on the ground that was found.
 

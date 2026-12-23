@@ -23,7 +23,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, devkit_text, fields, fileio, gamefiles, guard, heights, maptiles, paths, places, textdb, textures
+from . import VERSION, conversion, devkit_text, fields, fileio, gamefiles, guard, heights, maptiles, paths, places
+from . import textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -100,7 +101,7 @@ ARGS: dict[str, dict[str, bool]] = {
                           "check": False, "min_match": False, "labels": False, "shrink": False, "masks": False, "from": False,
                           "area": False},
     # S111 (DP39): how high the ground lies, from the game itself through EldenNet's devkit
-    "draw_heights": {"name": True, "sheet": True},
+    "draw_heights": {"name": True, "sheet": True, "rows": False, "maps": False},
     "draw_floor": {"name": True, "map": True},
     "write_share": {"name": True, "tables": True, "columns": True, "notes": False},
     # S98 (DP36): EldenNet's devkit tool on the game's executable, with the game closed; its report is the share file
@@ -1051,7 +1052,24 @@ class _Checker:
         # S111 (DP39): the ground of one of the open world's sheets, as an image in the workspace on the PC; never shared
         self.image_name(place, i, o)
         if "sheet" in o and (isinstance(o["sheet"], bool) or o["sheet"] not in heights.SHEETS):
-            self.add(place + ".sheet", "must be 0 (the base map) or 10 (the expansion's)", i)
+            self.add(place + ".sheet", "must be 0 (the base map), 1 (the underground's) or 10 (the expansion's)", i)
+        # S112: maps outside the open world, put on the sheet where the game's own conversion rows have them
+        under = o.get("sheet") == heights.UNDER and not isinstance(o.get("sheet"), bool)
+        if ("rows" in o) != ("maps" in o) or (under and "maps" not in o):
+            self.add(place + ".maps", "goes with rows, a table of WorldMapLegacyConvParam's rows, and sheet 1 needs both: "
+                                      "it has no ground but its maps'", i)
+        maps = o.get("maps")
+        if "maps" in o and (not isinstance(maps, list) or not 0 < len(maps) <= heights.MAPS_MAX or
+                            not all(isinstance(m, str) and MAP_RX.fullmatch(m) and int(m[1:3]) < 60 for m in maps) or
+                            len(set(maps)) != len(maps)):
+            self.add(place + ".maps", "must be 1 to %d different map ids of the form m00_00_00_00 whose area is below 60"
+                     % heights.MAPS_MAX, i)
+        r = self.ref(place + ".rows", o["rows"], i) if "rows" in o else None
+        if r is not None and r[1] is not None:
+            has = {c for c, t in r[1] if t in ("int", "number")}
+            if not has.issuperset(conversion.FIELDS):
+                self.add(place + ".rows", "needs these columns, as WorldMapLegacyConvParam has them: "
+                         + ", ".join(conversion.FIELDS), i)
 
     def op_draw_floor(self, place: str, i: int, o: dict) -> None:
         # S111 (DP39): the floor of one map under the ground, likewise
@@ -1545,9 +1563,11 @@ def _line(o: dict) -> str:
         return ("workspace image `%s.png`: %s of sheet %d, level %d, each %s%s (local, never shared)"
                 % (o["name"], what, o["sheet"], o["level"], look, extra))
     if op == "draw_heights":
-        return ("workspace image `%s.png`: how high the ground lies under sheet %d of the map, from your game's own files "
+        put = o.get("maps") or []
+        return ("workspace image `%s.png`: how high the ground lies under sheet %d of the map%s, from your game's own files "
                 "through EldenNet's devkit: the map in relief, the ground by height, and by which models it comes from "
-                "(local, never shared)" % (o["name"], o["sheet"]))
+                "(local, never shared)" % (o["name"], o["sheet"], " with %s put on it" % (
+                    "%d maps" % len(put) if len(put) > 1 else put[0]) if put else ""))
     if op == "draw_floor":
         return ("workspace image `%s.png`: the floor of %s seen from above, by height, from your game's own files through "
                 "EldenNet's devkit (local, never shared)" % (o["name"], o["map"]))

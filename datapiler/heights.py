@@ -3,7 +3,9 @@
 EldenNet's map in relief needs to know how high the ground lies. Its reader works that out from the models the open
 world is made of: a sample every 4 metres, from the 1 km squares' own models, and where those have nothing from the
 coarse models that the game shows from afar. For a map under the ground it finds the floor: of every 2 m cell the
-topmost one that can be reached on foot from where the map's characters stand (EldenNet's WHY§94).
+topmost one that can be reached on foot from where the map's characters stand (EldenNet's WHY§94). Such floors can be
+put on a sheet where the game's own conversion has them (conversion.py): caves under the map of the underground, which
+has no ground but theirs, and castles on the open world, whose squares have a hole there.
 
 `read_land` and `read_floor` read, `land_picture` and `floor_picture` draw, and `people` compares the ground with where
 the game puts its characters, which is a check that owes nothing to how the ground was read. The pictures are the
@@ -20,14 +22,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Sequence
 
-from . import devkit_text, textures
+from . import conversion, devkit_text, textures
 from .devkit import DevkitError
 from .devkit_text import NOT_FOUND, OK, _Wrong
 from .logbook import own
 
-SHEETS = (0, 10)                         # the open world's; what lies under the ground is read map by map
-AREAS: Mapping[int, int] = {0: 60, 10: 61}
-FRAMES: Mapping[int, tuple[int, int]] = {0: (7_041, 16_688), 10: (7_120, 16_684)}      # EldenNet's WHY§78: west, north
+SHEETS: Mapping[int, int] = {0: 60, 1: 60, 10: 61}       # the map's, and the open world that each is drawn over
+UNDER = 1                                # the underground's sheet: no ground of its own
+MAPS_MAX = 64                            # put on one sheet
 SIDE, TILES, STEP = 2_625, 41, 4         # samples and tiles of a sheet, each way; metres from one sample to the next
 NO_GROUND = -32_767
 TIMEOUT = 900.0                          # seconds
@@ -35,7 +37,7 @@ BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over
 ON = 2.0                                 # metres between a character and the ground it stands on
 LAND_SHRINK = 8                          # one pixel of the picture is 8 m, as level 0's tiles made so much smaller are
 CELL = 2                                 # metres of a floor's cell
-_TILE = struct.Struct("<3I")
+_TILE = struct.Struct("<4I")
 _CELL = struct.Struct("<hhf")
 
 
@@ -75,9 +77,16 @@ class _Read:
 @dataclass
 class Land(_Read):
     samples: array = field(default_factory=lambda: array("h"))       # decimetres, from the north and from the west
-    tiles: list[tuple[int, int, int]] = field(default_factory=list)  # samples from the squares, from afar, and none
+    tiles: list[tuple[int, int, int, int]] = field(default_factory=list)  # samples from the squares, afar, maps, none
     squares: Pieces | None = None
     afar: Pieces | None = None
+    puts: tuple[conversion.Put, ...] = ()
+    floors: list["Floor"] = field(default_factory=list)              # what came of each of them, without its cells
+
+    @property
+    def corner(self) -> tuple[int, int]:
+        """The world's metres at the sheet's west edge and at its north one."""
+        return self.counts["west"], self.counts["north"]
 
 
 @dataclass
@@ -86,11 +95,14 @@ class Floor(_Read):
     pieces: Pieces | None = None
 
 
-def read_land(library: devkit_text.Library, executable: Path, sheet: int, *, cancel: threading.Event,
-              timeout: float = TIMEOUT, launch: Callable[[], Sequence[str]] = devkit_text.command) -> Land:
-    """A sheet's ground at level 0. Raises as devkit_text.session does, and DevkitError when there is none."""
-    return devkit_text.session(library, executable, {"land": sheet}, _land, cancel=cancel, timeout=timeout,
-                               launch=launch)
+def read_land(library: devkit_text.Library, executable: Path, sheet: int, puts: Sequence[conversion.Put] = (), *,
+              cancel: threading.Event, timeout: float = TIMEOUT,
+              launch: Callable[[], Sequence[str]] = devkit_text.command) -> Land:
+    """A sheet's ground at level 0, with these maps put on it. Raises as devkit_text.session does, and DevkitError when
+    there is none."""
+    ask = {"land": sheet, "puts": [[p.map, p.x, p.y, p.z] for p in puts]}
+    return devkit_text.session(library, executable, ask, lambda stream: _land(stream, puts), cancel=cancel,
+                               timeout=timeout, launch=launch)
 
 
 def read_floor(library: devkit_text.Library, executable: Path, number: int, *, cancel: threading.Event,
@@ -116,13 +128,17 @@ def _begun(out: _Read, step: Mapping, name: str, missing: str) -> bool:
     return True
 
 
-def _land(stream) -> Land:
-    out = Land()
+def _land(stream, puts: Sequence[conversion.Put] = ()) -> Land:
+    out = Land(puts=tuple(puts))
     held = bytearray()
     for kind, data in devkit_text.steps(stream, (b"G", b"H"), BYTES_MAX):
         if kind == b"J":
             if _begun(out, data, "land", "the game has no ground for that sheet: the expansion's needs the expansion"):
                 out.squares, out.afar = Pieces(*data["squares"]), Pieces(*data["afar"])
+                out.floors = [Floor(counts={k: int(v) for k, v in counts.items()}, pieces=Pieces(*pieces))
+                              for counts, pieces in data["floors"]]
+                if len(out.floors) != len(out.puts):
+                    raise _Wrong
         elif kind == b"G":
             if not out.counts or out.tiles or len(data) != TILES * TILES * _TILE.size:
                 raise _Wrong
@@ -157,10 +173,13 @@ def _floor(stream) -> Floor:
 # ------------------------------------------------------------------------------------------------ the checks
 
 def by_tile(land: Land) -> dict[str, int]:
-    """How many tiles have ground of the squares alone, of both, of the far view alone, and none."""
-    out = {"squares": 0, "both": 0, "afar": 0, "none": 0}
-    for near, far, _ in land.tiles:
-        out["both" if near and far else "squares" if near else "afar" if far else "none"] += 1
+    """How many tiles have ground of the squares alone, of both, of the far view alone, and none; and apart from that how
+    many have some of the maps put there."""
+    out = {"squares": 0, "both": 0, "afar": 0, "none": 0, "maps": 0}
+    for near, far, maps, _ in land.tiles:
+        if near or far or not maps:
+            out["both" if near and far else "squares" if near else "afar" if far else "none"] += 1
+        out["maps"] += 1 if maps else 0
     return out
 
 
@@ -175,9 +194,9 @@ def world(number: int, x: float, z: float) -> tuple[float, float] | None:
     return (number // 10_000 % 100 * side + (side - 256) / 2 + x, number // 100 % 100 * side + (side - 256) / 2 + z)
 
 
-def ground(land: Land, sheet: int, x: float, z: float) -> float | None:
+def ground(land: Land, x: float, z: float) -> float | None:
     """The ground's height in metres at a place of the world, between its four samples; None where one has no ground."""
-    west, north = FRAMES[sheet]
+    west, north = land.corner
     column, row = (x - west) / STEP, (north - z) / STEP
     c, r = math.floor(column), math.floor(row)
     if not (0 <= c < SIDE - 1 and 0 <= r < SIDE - 1):
@@ -190,21 +209,31 @@ def ground(land: Land, sheet: int, x: float, z: float) -> float | None:
     return ((four[0] * (1 - e) + four[1] * e) * (1 - s) + (four[2] * (1 - e) + four[3] * e) * s) / 10
 
 
-def people(land: Land, sheet: int, places: Iterable[Sequence]) -> dict[str, dict[str, int]]:
-    """The characters of the sheet's open world against its ground: how many stand on it (within ON metres), above it,
-    below it, and where there is none; apart for the tiles whose ground is all the squares' own, and the others.
+def people(land: Land, places: Iterable[Sequence]) -> dict[str, dict[str, int]]:
+    """The characters of the sheet's open world, and those of the maps put on it, against its ground: how many stand on
+    it (within ON metres), above it, below it, and where there is none; apart for the tiles whose ground is all the
+    squares' own, the open world's others, and the maps'. A sheet with no ground of its own has the maps' alone.
     places: rows of places.Index, whose map stands first, aside sixth and x, y and z last."""
-    out = {k: {"on": 0, "above": 0, "below": 0, "none": 0} for k in ("squares", "others")}
-    west, north = FRAMES[sheet]
+    out = {k: {"on": 0, "above": 0, "below": 0, "none": 0} for k in ("squares", "others", "maps")}
+    west, north = land.corner
+    puts = {p.map: p for p in land.puts}
     for row in places:
         number, aside, (x, y, z) = row[0], row[5], row[-3:]
-        at = None if aside or number // 1_000_000 != AREAS[sheet] else world(number, x, z)
-        if at is None:
+        put = puts.get(number)
+        if aside:
             continue
+        if put is not None:
+            at, y = (x + put.x, z + put.z), y + put.y
+        elif number // 1_000_000 != land.counts["area"] or not land.squares.maps:
+            continue
+        else:
+            at = world(number, x, z)
+            if at is None:
+                continue
         c, r = math.floor((at[0] - west) / (64 * STEP)), math.floor((north - at[1]) / (64 * STEP))
-        tile = land.tiles[r * TILES + c] if 0 <= c < TILES and 0 <= r < TILES else (0, 0, 0)
-        to = out["squares" if tile[0] and not tile[1] else "others"]
-        height = ground(land, sheet, *at)
+        tile = land.tiles[r * TILES + c] if 0 <= c < TILES and 0 <= r < TILES else (0, 0, 0, 0)
+        to = out["maps" if put is not None else "squares" if tile[0] and not tile[1] and not tile[2] else "others"]
+        height = ground(land, *at)
         off = 0.0 if height is None else y - height
         to["none" if height is None else "on" if abs(off) <= ON else "above" if off > 0 else "below"] += 1
     return out
@@ -215,7 +244,7 @@ def people(land: Land, sheet: int, places: Iterable[Sequence]) -> dict[str, dict
 _STOPS = ((38, 70, 128), (58, 128, 134), (122, 166, 96), (214, 192, 118), (158, 108, 72), (246, 246, 246))
 _SHADES, _HEIGHTS = 32, 96
 _FLAT = math.sqrt(0.5)                   # how much light level ground gets, the light 45 degrees above the north-west
-_OWN, _MIXED, _FAR = (226, 200, 150), (180, 160, 210), (110, 160, 225)      # whose ground a tile has
+_OWN, _MIXED, _FAR, _MAPS = (226, 200, 150), (180, 160, 210), (110, 160, 225), (228, 130, 120)   # whose ground it is
 _NOTHING = b"\0\0\0\xff"
 GAP = 8                                  # pixels between two pictures
 
@@ -266,7 +295,7 @@ def land_picture(land: Land, over: bytes, left: int, top: int) -> tuple[bytes, i
     """Three pictures side by side, 8 metres a pixel, and their width and height: the game's own map (`over`, a PNG
     whose top left corner lies at `left`, `top` in the sheet's frame) in the light that the ground gets; the ground by
     its height, from blue to white; and the ground by where it comes from, sand for the squares' own models, blue for
-    the far view's and violet for tiles that have both. Pink on the map is where no ground was read, dim grey is ground
+    the far view's, violet for tiles that have both and red for those with a map put there. Pink on the map is where no ground was read, dim grey is ground
     that lies outside the map, and black is neither."""
     side = (SIDE - 1) * STEP // LAND_SHRINK
     every = LAND_SHRINK // STEP
@@ -277,7 +306,7 @@ def land_picture(land: Land, over: bytes, left: int, top: int) -> tuple[bytes, i
     low, high = _span(known)
     ramp = _ramp()
     levels = [[_tone(colour, s / (_SHADES - 1) * math.sqrt(2)) for s in range(_SHADES)]
-              for colour in (_OWN, _MIXED, _FAR)]
+              for colour in (_OWN, _MIXED, _FAR, _MAPS)]
     dim = [_tone((92, 92, 92), s / (_SHADES - 1) * math.sqrt(2)) for s in range(_SHADES)]
     gain = [0.25 + 0.75 * s / (_SHADES - 1) * math.sqrt(2) for s in range(_SHADES)]
     lit = [bytes(min(255, int(c * g)) for c in range(256)) for g in gain]
@@ -310,8 +339,8 @@ def land_picture(land: Land, over: bytes, left: int, top: int) -> tuple[bytes, i
                     shade_of[east, south] = k
             h = int((p + q + r + s - 4 * low) * scale / 4)
             by_height.append(ramp[0 if h < 0 else _HEIGHTS - 1 if h >= _HEIGHTS else h][k])
-            near, far, _ = land.tiles[y // per * TILES + x // per]
-            by_source.append(levels[0 if not far else 1 if near else 2][k])
+            near, far, maps, _ = land.tiles[y // per * TILES + x // per]
+            by_source.append(levels[3 if maps else 0 if not far else 1 if near else 2][k])
             by_map.append(bytes((lit[k][ours[i]], lit[k][ours[i + 1]], lit[k][ours[i + 2]], 255)) if seen else dim[k])
         out += b"".join(by_map) + gap + b"".join(by_height) + gap + b"".join(by_source)
     width = 3 * side + 2 * GAP
@@ -348,6 +377,14 @@ def floor_picture(floor: Floor) -> tuple[bytes, int, int]:
             line.append(ramp[min(_HEIGHTS - 1, max(0, int((h - low) * scale)))][k] * zoom)
         out += b"".join(line) * zoom
     return textures.png_encode(wide * zoom, tall * zoom, out), wide * zoom, tall * zoom
+
+
+def widths(floor: Floor) -> str:
+    """How wide the models are that made a floor, and those too wide to be one, in words."""
+    c = floor.counts
+    said = "%d backdrops and %d models for afar left out; the widest taken is %d m across" % (
+        c["backdrops"], c["coarse"], c["widest"])
+    return own(said + (", the narrowest backdrop %d m" % c["narrowest_backdrop"] if c["backdrops"] else ""))
 
 
 def seen_by(floor: Floor) -> str:

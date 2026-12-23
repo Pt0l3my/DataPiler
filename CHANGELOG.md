@@ -3,7 +3,7 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
-## 0.2.57 - unreleased
+## 0.2.57 - 2026-12-23
 
 - Changed: a turned piece of a map is put where it belongs without asking the characters first; en-0059 settled which way a
   turn goes (S114).

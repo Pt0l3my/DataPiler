@@ -42,7 +42,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP39 (how DataPiler reads through the devkit: a small library that hands over what a reader made of a file, never
   a file), decided under DP35 and EldenNet O75, with no new question.
   DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
-- **Open.** None.
+- **Open.** DP42 (the names check, DP38, for place names too), from EldenNet's K484.
 
 ## DP1
 
@@ -903,3 +903,25 @@ as before. DataPiler still bundles nothing of the devkit, and doesn't look for a
 **Owner's words.** As above.
 
 **Follows from.** DP32 and DP39.
+
+## DP42
+
+**The names check for place names too** · *2026-12-23 · Open*
+
+**Question.** EldenNet is to know the region the player is in, and the game sorts the sites of grace into areas, each with
+the number of a place name. DP38 lets a job ask whether a name holds a word or two that EldenNet expects, answered yes, no
+or no text. The owner was asked that about characters' names. May a job ask the same about the names of places?
+
+**Options.**
+(a) **Yes, within DP38's bounds** (recommended): EldenNet sends its own words for each region with the area's number, and
+the answers tie the two together in one short job. It gives up what DP38 did: a yes confirms outside the PC that a name
+holds words we sent.
+(b) No: the regions are tied by walking to one site of grace in each area in play and noting where that was.
+
+**The bounds of (a).** DP38's, word for word, with "a place's name" for "a character's": the words come from the job's file
+alone, one to three a question, whole words of three letters or more; at most 128 questions a job and a number at most
+twice in it; the answers are yes, no or no text, and how many sites of grace the area has. The name stays on the PC.
+
+**Recommendation.** (a).
+
+**Follows from.** DP3, DP8 and DP38; EldenNet's K484. The areas' numbers come first, from en-0064.

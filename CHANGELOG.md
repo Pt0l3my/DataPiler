@@ -3,15 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.57 - unreleased
 
-
-
-
-
-
-
-
-
+- Changed: a turned piece of a map is put where it belongs without asking the characters first; en-0059 settled which way a
+  turn goes (S114).
+- Changed: marks of some metres at the middle of a tile without land are gone from the ground, and the log counts them.
+- Changed: `draw_heights` shows the finished relief (S115). Where the game has no ground the reader fills it in evenly from
+  what lies round it, and the sea no longer ends in straight steps; the first picture has no pink left, the third shows in
+  grey what was filled in, and all three end where the map ends. The log counts the samples filled in.
+- Needs EldenNet's devkit package devkit.12 (interface 8), and that package needs this version.
 
 ## 0.2.56 - 2026-12-23
 

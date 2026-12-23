@@ -59,7 +59,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 7)
+        return self.plan.get("abi", 8)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -156,27 +156,31 @@ class Library:
         ctypes.memmove(pixels, data, len(data))
         return 0
 
-    def en_dk_heights(self, game, sheet, level, puts, put_count, samples, room, tiles, floors, land):
+    def en_dk_heights(self, game, sheet, level, puts, put_count, samples, room, whose, tiles, floors, land):
         assert game.value == 1 and level == 0
         there = self.plan.get("land", {}).get(str(sheet), 7)
         out, side = land._obj, 2625
         out.side, out.bytes, out.area, out.west, out.north = side, side * side * 2, 61 if sheet == 10 else 60, 7040, 16512
         if samples is None or room < out.bytes:
-            assert samples is None and room == 0 and tiles is None and floors is None
+            assert samples is None and room == 0 and whose is None and tiles is None and floors is None
             return 6
         if isinstance(there, int):
             return there
-        data = array.array("h", [-32767]) * (side * side)
-        for column, row, width, height, value in there["boxes"]:
+        # A box may say whose ground it is; the library fills in the rest, so here it gets a height of its own.
+        data, owners = array.array("h", [there.get("fill", 60)]) * (side * side), bytearray(side * side)
+        for column, row, width, height, value, *owner in there["boxes"]:
             line = array.array("h", [value + there.get("slope", 0) * k for k in range(width)])
             for r in range(row, row + height):
                 data[r * side + column:r * side + column + width] = line
+                owners[r * side + column:r * side + column + width] = bytes(owner or [1]) * width
         ctypes.memmove(samples, data.tobytes(), out.bytes)
+        ctypes.memmove(whose, bytes(owners), len(owners))
         for k in range(41 * 41):
             tile = there.get("tiles", {}).get("%d/%d" % (k % 41, k // 41), there["tile"])
             tiles[k].squares, tiles[k].afar, tiles[k].maps, tiles[k].none = tile
         out.from_squares, out.from_afar, out.cut_short = 4321, 1234, there.get("cut", 0)
-        out.from_maps, out.slabs, out.slab_samples, out.specks = there.get("maps", 0), 3, 12675, 21
+        out.from_maps, out.slabs, out.slab_samples = there.get("maps", 0), 3, 12675
+        out.specks, out.marks, out.filled, out.sloped = 21, 9, 6543, 210
         self.put = [(p.map, p.x, p.y, p.z) for p in puts[:put_count]]
         assert self.plan.get("any_puts") or self.put == [tuple(p) for p in there.get("puts", [])], self.put
         for k, (number, *_) in enumerate(self.put):

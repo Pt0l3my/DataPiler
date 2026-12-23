@@ -2558,8 +2558,9 @@ class Runner:
             for of, pieces in (("the squares' own", land.squares), ("the far view's", land.afar)):
                 ctx.log.info("op %s draw_heights: %s ground: %s", i, own(of), own(pieces.told()))
             ctx.log.info("op %s draw_heights: %s level squares that touch no ground round them taken away, %s samples of "
-                         "them; %s models under 32 m across left out", i, logbook.n(land.counts["slabs"]),
-                         logbook.n(land.counts["slab_samples"]), logbook.n(land.counts["specks"]))
+                         "them; %s models under 32 m across left out, and %s marks at the middle of a tile", i,
+                         logbook.n(land.counts["slabs"]), logbook.n(land.counts["slab_samples"]),
+                         logbook.n(land.counts["specks"]), logbook.n(land.counts["marks"]))
         for put, floor in zip(land.puts, land.floors):
             name = own(link_mod.map_name(put.map))
             if not floor.pieces.maps:
@@ -2580,6 +2581,9 @@ class Runner:
                      logbook.n(land.counts["from_maps"]), logbook.n(len(land.tiles)), logbook.n(tiles["squares"]),
                      logbook.n(tiles["both"]), logbook.n(tiles["afar"]), logbook.n(tiles["none"]),
                      logbook.n(tiles["maps"]))
+        ctx.log.info("op %s draw_heights: %s samples without ground filled in from what lies round them; %s of the sea slope "
+                     "towards a straight end of it", i, logbook.n(land.counts["filled"]),
+                     logbook.n(land.counts["sloped"]))
         index = places.Index(self.paths.index)
         if index.fits(mark):
             for where, c in heights.people(land, index.rows()).items():

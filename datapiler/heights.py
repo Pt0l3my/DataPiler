@@ -32,6 +32,7 @@ UNDER = 1                                # the underground's sheet: no ground of
 MAPS_MAX = 64                            # put on one sheet
 SIDE, TILES, STEP = 2_625, 41, 4         # samples and tiles of a sheet, each way; metres from one sample to the next
 NO_GROUND = -32_767
+NOBODY = 0                               # whose ground a sample shows where none was read
 TIMEOUT = 900.0                          # seconds
 BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over
 ON = 2.0                                 # metres between a character and the ground it stands on
@@ -77,6 +78,8 @@ class _Read:
 @dataclass
 class Land(_Read):
     samples: array = field(default_factory=lambda: array("h"))       # decimetres, from the north and from the west
+    whose: bytes = b""                   # and for each of them whose ground was read there: NOBODY, 1 the squares' own,
+                                         # 2 the far view's, 3 that of a map put there
     tiles: list[tuple[int, int, int, int]] = field(default_factory=list)  # samples from the squares, afar, maps, none
     squares: Pieces | None = None
     afar: Pieces | None = None
@@ -130,8 +133,8 @@ def _begun(out: _Read, step: Mapping, name: str, missing: str) -> bool:
 
 def _land(stream, puts: Sequence[conversion.Put] = ()) -> Land:
     out = Land(puts=tuple(puts))
-    held = bytearray()
-    for kind, data in devkit_text.steps(stream, (b"G", b"H"), BYTES_MAX):
+    held, whose = bytearray(), bytearray()
+    for kind, data in devkit_text.steps(stream, (b"G", b"H", b"W"), BYTES_MAX):
         if kind == b"J":
             if _begun(out, data, "land", "the game has no ground for that sheet: the expansion's needs the expansion"):
                 out.squares, out.afar = Pieces(*data["squares"]), Pieces(*data["afar"])
@@ -144,9 +147,12 @@ def _land(stream, puts: Sequence[conversion.Put] = ()) -> Land:
                 raise _Wrong
             out.tiles = list(_TILE.iter_unpack(data))
         else:
-            held += data
+            (held if kind == b"H" else whose).extend(data)
     if len(held) != SIDE * SIDE * 2 or not out.tiles or out.counts.get("side") != SIDE:
         raise _Wrong
+    if len(whose) != SIDE * SIDE or max(whose) >= len(_WHOSE):
+        raise _Wrong
+    out.whose = bytes(whose)
     out.samples.frombytes(bytes(held))
     if sys.byteorder != "little":
         out.samples.byteswap()
@@ -195,16 +201,18 @@ def world(number: int, x: float, z: float) -> tuple[float, float] | None:
 
 
 def ground(land: Land, x: float, z: float) -> float | None:
-    """The ground's height in metres at a place of the world, between its four samples; None where one has no ground."""
+    """The ground's height in metres at a place of the world, between its four samples; None where at one of them none
+    was read."""
     west, north = land.corner
     column, row = (x - west) / STEP, (north - z) / STEP
     c, r = math.floor(column), math.floor(row)
     if not (0 <= c < SIDE - 1 and 0 <= r < SIDE - 1):
         return None
     at = r * SIDE + c
-    four = land.samples[at], land.samples[at + 1], land.samples[at + SIDE], land.samples[at + SIDE + 1]
-    if NO_GROUND in four:
+    corners = at, at + 1, at + SIDE, at + SIDE + 1
+    if any(land.whose[k] == NOBODY for k in corners):
         return None
+    four = [land.samples[k] for k in corners]
     e, s = column - c, row - r
     return ((four[0] * (1 - e) + four[1] * e) * (1 - s) + (four[2] * (1 - e) + four[3] * e) * s) / 10
 
@@ -244,7 +252,8 @@ def people(land: Land, places: Iterable[Sequence]) -> dict[str, dict[str, int]]:
 _STOPS = ((38, 70, 128), (58, 128, 134), (122, 166, 96), (214, 192, 118), (158, 108, 72), (246, 246, 246))
 _SHADES, _HEIGHTS = 32, 96
 _FLAT = math.sqrt(0.5)                   # how much light level ground gets, the light 45 degrees above the north-west
-_OWN, _MIXED, _FAR, _MAPS = (226, 200, 150), (180, 160, 210), (110, 160, 225), (228, 130, 120)   # whose ground it is
+_FILLED, _OWN, _FAR, _MAPS = (104, 104, 104), (226, 200, 150), (110, 160, 225), (228, 130, 120)
+_WHOSE = (_FILLED, _OWN, _FAR, _MAPS)    # by Land.whose
 _NOTHING = b"\0\0\0\xff"
 GAP = 8                                  # pixels between two pictures
 
@@ -293,44 +302,44 @@ def in_frame(n: Mapping[str, int]) -> tuple[int, int]:
 
 def land_picture(land: Land, over: bytes, left: int, top: int) -> tuple[bytes, int, int]:
     """Three pictures side by side, 8 metres a pixel, and their width and height: the game's own map (`over`, a PNG
-    whose top left corner lies at `left`, `top` in the sheet's frame) in the light that the ground gets; the ground by
-    its height, from blue to white; and the ground by where it comes from, sand for the squares' own models, blue for
-    the far view's, violet for tiles that have both and red for those with a map put there. Pink on the map is where no ground was read, dim grey is ground
-    that lies outside the map, and black is neither."""
+    whose top left corner lies at `left`, `top` in the sheet's frame) in the light that the ground gets, as the relief of
+    EldenNet's Map page would have it; the ground by its height, from blue to white; and the ground by where it comes
+    from, sand for the squares' own models, blue for the far view's, red for a map put there, and grey where none was
+    read and it is filled in from what lies round it. What lies outside the map is black in all three."""
     side = (SIDE - 1) * STEP // LAND_SHRINK
     every = LAND_SHRINK // STEP
     ow, oh, picture = textures.png_decode(over)
     if left < 0 or top < 0 or left + ow > side or top + oh > side:
         raise DevkitError("the map's picture and its ground are not of one size")
-    known = [h for h in land.samples[::7] if h != NO_GROUND]
-    low, high = _span(known)
+    if NO_GROUND in land.samples:
+        raise DevkitError("the ground has holes that the reader didn't fill")
+    low, high = _span([h for h, of in zip(land.samples[::7], land.whose[::7]) if of != NOBODY])
     ramp = _ramp()
-    levels = [[_tone(colour, s / (_SHADES - 1) * math.sqrt(2)) for s in range(_SHADES)]
-              for colour in (_OWN, _MIXED, _FAR, _MAPS)]
-    dim = [_tone((92, 92, 92), s / (_SHADES - 1) * math.sqrt(2)) for s in range(_SHADES)]
+    levels = [[_tone(colour, s / (_SHADES - 1) * math.sqrt(2)) for s in range(_SHADES)] for colour in _WHOSE]
     gain = [0.25 + 0.75 * s / (_SHADES - 1) * math.sqrt(2) for s in range(_SHADES)]
     lit = [bytes(min(255, int(c * g)) for c in range(256)) for g in gain]
-    per, scale = 64 // every, (_HEIGHTS - 1) / (high - low)
+    scale = (_HEIGHTS - 1) / (high - low)
     slope = 1 / (2 * 10 * LAND_SHRINK)    # of two rises in decimetres, over one pixel
     shade_of: dict[tuple[int, int], int] = {}
     gap = _NOTHING * GAP
+    nothing = _NOTHING * side
     out = bytearray()
     for y in range(side):
-        a = land.samples[y * every * SIDE:(y * every + 1) * SIDE:every]
-        b = land.samples[(y + 1) * every * SIDE:((y + 1) * every + 1) * SIDE:every]
         row = y - top
-        ours = bytes(picture[row * ow * 4:(row + 1) * ow * 4]) if 0 <= row < oh else b""
-        by_map, by_height, by_source = [], [], []
-        for x in range(side):
-            p, q, r, s = a[x], a[x + 1], b[x], b[x + 1]
+        if not 0 <= row < oh:
+            out += nothing + gap + nothing + gap + nothing
+            continue
+        first = y * every * SIDE
+        a = land.samples[first:first + SIDE:every]
+        b = land.samples[first + every * SIDE:first + (every + 1) * SIDE:every]
+        whose = land.whose[first:first + SIDE:every]
+        ours = bytes(picture[row * ow * 4:(row + 1) * ow * 4])
+        by_map, by_height, by_source = [_NOTHING] * side, [_NOTHING] * side, [_NOTHING] * side
+        for x in range(left, left + ow):
             i = (x - left) * 4
-            seen = bool(ours) and 0 <= i < len(ours) and ours[i + 3] > 127
-            if p == NO_GROUND or q == NO_GROUND or r == NO_GROUND or s == NO_GROUND:
-                by_height.append(_NOTHING)
-                by_source.append(_NOTHING)
-                by_map.append(bytes((ours[i] + 255 >> 1, ours[i + 1] >> 1, ours[i + 2] + 200 >> 1, 255)) if seen
-                              else _NOTHING)
+            if ours[i + 3] <= 127:
                 continue
+            p, q, r, s = a[x], a[x + 1], b[x], b[x + 1]
             east, south = q + s - p - r, r + s - p - q
             k = shade_of.get((east, south))
             if k is None:
@@ -338,10 +347,9 @@ def land_picture(land: Land, over: bytes, left: int, top: int) -> tuple[bytes, i
                 if len(shade_of) < 1_000_000:
                     shade_of[east, south] = k
             h = int((p + q + r + s - 4 * low) * scale / 4)
-            by_height.append(ramp[0 if h < 0 else _HEIGHTS - 1 if h >= _HEIGHTS else h][k])
-            near, far, maps, _ = land.tiles[y // per * TILES + x // per]
-            by_source.append(levels[3 if maps else 0 if not far else 1 if near else 2][k])
-            by_map.append(bytes((lit[k][ours[i]], lit[k][ours[i + 1]], lit[k][ours[i + 2]], 255)) if seen else dim[k])
+            by_height[x] = ramp[0 if h < 0 else _HEIGHTS - 1 if h >= _HEIGHTS else h][k]
+            by_source[x] = levels[whose[x]][k]
+            by_map[x] = bytes((lit[k][ours[i]], lit[k][ours[i + 1]], lit[k][ours[i + 2]], 255))
         out += b"".join(by_map) + gap + b"".join(by_height) + gap + b"".join(by_source)
     width = 3 * side + 2 * GAP
     return textures.png_encode(width, side, out), width, side
@@ -389,15 +397,11 @@ def widths(floor: Floor) -> str:
 
 
 def turns(floor: Floor) -> str:
-    """Which way round the map's turned models go, as its characters say; "" when it has none."""
+    """How many times a map's models are turned; "" when none is."""
     c = floor.counts
     if not c["turned"] and not c["tilted"]:
         return ""
-    a, b = c["turned_with"], c["turned_against"]
-    return own("%d turned ones: %d characters stand on a floor of theirs when turned with the clock, %d when turned "
-               "against the clock; %s; %d turned in another way left out" % (
-                   c["turned"], a, b, "left out, as neither has more" if a == b
-                   else "put as turned %s the clock" % ("with" if a > b else "against"), c["tilted"]))
+    return own("%d turned ones put in their places; %d turned in another way left out" % (c["turned"], c["tilted"]))
 
 
 def seen_by(floor: Floor) -> str:

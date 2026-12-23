@@ -17,19 +17,21 @@ from datapiler import conversion, devkit, devkit_helper, devkit_text, heights, j
 
 SIDE = 1_312                             # pixels of each of the three pictures
 GOOD, POOR = [900, 3, 2400, 2, 1, 5000, 7, 4], [1, 0, 60, 0, 0, 70, 0, 0]
-# The ground: a level square of 10 m in the north-west corner, 64 pixels each way, with a slope of 2 in 10 rising
-# eastward right of it; and one of 50 m that begins at the tile 2 across and 3 down, 32 pixels each way.
-LAND = {"boxes": [[0, 0, 129, 129, 100], [128, 192, 65, 65, 500]], "tile": [0, 0, 0, 4225], "pieces": [GOOD, POOR],
+# The ground: a level square of 10 m in the north-west corner, 64 pixels each way, its second tile the far view's; and one
+# of 50 m that begins at the tile 1 across and 3 down, 32 pixels each way, on a map put there. The rest is filled in.
+LAND = {"boxes": [[0, 0, 129, 129, 100], [65, 0, 64, 65, 100, 2], [64, 192, 65, 65, 500, 3]], "tile": [0, 0, 0, 4225],
+        "pieces": [GOOD, POOR], "fill": 300,
         "tiles": {"0/0": [4225, 0, 0, 0], "1/0": [4000, 225, 0, 0], "0/1": [0, 4225, 0, 0], "2/3": [4225, 0, 0, 0]}}
-# The map's own tiles at level 0: in the north-west corner, in the one beside it to the east, and 3 down from it. As on
+# The map's own tiles at level 0: in the north-west corner, in the one beside it to the east, and 3 down from both. As on
 # the game's base map, the frame's last columns hold no tile at all.
-MASKS = [[0, 0, 0, 40, 1, 0], [0, 0, 1, 40, 1, 0], [0, 0, 0, 37, 1, 0], [0, 0, 37, 5, 0, 0]]
-TILES = {"0/0/0/40/0": [10, 0, 40, 255], "0/0/1/40/0": [0, 10, 200, 255], "0/0/0/37/0": [0, 0, 90, 255]}
+MASKS = [[0, 0, 0, 40, 1, 0], [0, 0, 1, 40, 1, 0], [0, 0, 0, 37, 1, 0], [0, 0, 1, 37, 1, 0], [0, 0, 37, 5, 0, 0]]
+TILES = {"0/0/0/40/0": [10, 0, 40, 255], "0/0/1/40/0": [0, 10, 200, 255], "0/0/0/37/0": [0, 0, 90, 255],
+         "0/0/1/37/0": [0, 0, 90, 255]}
 PLAN = {"tables": {}, "masks": MASKS, "tiles": TILES, "side": 256, "land": {"0": LAND}}
 HEIGHTS = {"op": "draw_heights", "name": "ground", "sheet": 0}
 FLOOR = {"op": "draw_floor", "name": "floor", "map": "m31_05_00_00"}
 CELLS = [[-1, 4, 1.0], [0, 4, 1.0], [0, 5, 1.0], [0, 7, 21.0]]
-FLOORS = {"31050000": {"cells": CELLS, "counts": [30, 25, 20, 3, 1, 90, 40, 2, 5, 640, 3000, 0, 6, 2, 11, 4],
+FLOORS = {"31050000": {"cells": CELLS, "counts": [30, 25, 20, 3, 1, 90, 40, 2, 5, 640, 3000, 0, 6, 2],
                        "pieces": GOOD}}
 
 
@@ -92,7 +94,7 @@ class HeightsTest(tt.ReaderBase):
         self.plan(PLAN)
         _, seq = logbook.lines_after(0, limit=0)
         card = self.job(HEIGHTS)
-        self.assertEqual((card["ops"][0]["done"], card["ops"][0]["of"], card["ops"][0]["unit"]), (3, 3, "tiles"))
+        self.assertEqual((card["ops"][0]["done"], card["ops"][0]["of"], card["ops"][0]["unit"]), (4, 4, "tiles"))
         w, h, data = textures.png_decode((self.p.local / "en-0910-heights" / "ground.png").read_bytes())
         self.assertEqual((w, h), (3 * SIDE + 2 * heights.GAP, SIDE))
 
@@ -102,25 +104,24 @@ class HeightsTest(tt.ReaderBase):
 
         self.assertEqual(at(0, 3, 5), (10 + 24, 40, 40, 255))                # level ground leaves the map's colour
         self.assertEqual(at(0, 40, 5), (64, 10 + 40, 200, 255))              # the second tile, on the same ground
-        self.assertEqual(at(0, 3, 40), (92, 92, 92, 255))                    # ground outside the map: dim
-        self.assertEqual(at(0, 3, 100), (24 + 255 >> 1, 32 >> 1, 90 + 200 >> 1, 255))  # a map without a ground
-        self.assertEqual(at(0, 200, 5), (0, 0, 0, 255))                      # neither
-        self.assertEqual(at(1, 3, 5), at(1, 63, 63))
-        self.assertNotEqual(at(1, 3, 5), at(1, 64, 96))                      # another height, another colour
-        self.assertEqual((at(1, 64, 5), at(1, 3, 64), at(1, 96, 96)), ((0, 0, 0, 255),) * 3)
-        self.assertEqual((at(1, 64, 96), at(1, 95, 127)), (at(1, 70, 100),) * 2)
-        self.assertEqual([at(2, *p) for p in ((3, 5), (40, 5), (3, 40), (70, 100), (200, 5))],
-                         [(*heights._OWN, 255), (*heights._MIXED, 255), (*heights._FAR, 255), (*heights._OWN, 255),
-                          (0, 0, 0, 255)])
+        self.assertEqual(at(0, 3, 100), (24, 32, 90, 255))                   # and where the ground was filled in
+        self.assertNotEqual(at(0, 31, 100), at(0, 30, 100))                  # the step to the next tile has its shade
+        for x, y in ((3, 40), (200, 5), (70, 100)):                          # outside the map: black in all three
+            self.assertEqual([at(k, x, y) for k in range(3)], [(0, 0, 0, 255)] * 3)
+        self.assertEqual(at(1, 3, 5), at(1, 62, 30))
+        self.assertEqual(len({at(1, 3, 5), at(1, 40, 100), at(1, 3, 100)}), 3)        # a colour for each height
+        self.assertEqual([at(2, *p) for p in ((3, 5), (40, 5), (3, 100), (40, 100))],
+                         [(*c, 255) for c in (heights._OWN, heights._FAR, heights._FILLED, heights._MAPS)])
         said = self.said(seq)
         for want in ("the squares' own ground: 900 placement files read and 3 not, 2400 models read and 2 not, 4993 put "
                      "in their places, 7 turned ones or without a place left out, 1 parts of models not read (first reason: ",
                      "the far view's ground: 1 placement files read and 0 not, 60 models read and 0 not, 70 put",
                      "3 level squares that touch no ground round them taken away, 12,675 samples of them; 21 models "
-                     "under 32 m across left out",
+                     "under 32 m across left out, and 9 marks at the middle of a tile",
                      "4,321 samples from the squares, 1,234 from the far view, 0 from the maps put there; of 1,681 tiles 2 "
                      "have the squares' ground alone, 1 both, 1 the far view's alone, 1,677 none, and 0 have some of the "
-                     "maps'", "not compared with where characters stand",
+                     "maps'", "6,543 samples without ground filled in from what lies round them; 210 of the sea slope towards a "
+                     "straight end of it", "not compared with where characters stand",
                      "at most ", "workspace image ground.png written: 3,952 by 1,312 pixels"):
             self.assertIn(want, said)
         for word in ("Invented Gäme", "Invented Reader", str(self.p.root)):
@@ -138,15 +139,12 @@ class HeightsTest(tt.ReaderBase):
         _, seq = logbook.lines_after(0, limit=0)
         self.job(dict(HEIGHTS, sheet=10))
         w, _, data = textures.png_decode((self.p.local / "en-0910-heights" / "ground.png").read_bytes())
-        seen, dim = set(), set()
-        for y in range(SIDE):
-            for x in range(SIDE):
-                c = tuple(data[(y * w + x) * 4:(y * w + x) * 4 + 4])
-                if c != (0, 0, 0, 255):
-                    (dim if c == (92, 92, 92, 255) else seen).add((x, y))
-        tile = {(x, y) for x in range(13 * 32, 14 * 32) for y in range(7 * 32, 8 * 32)}
-        self.assertEqual(seen, {(x, y) for x, y in tile if x >= 13 * 32 + 8 and y >= 7 * 32 + 4})
-        self.assertEqual(dim, tile - seen)                # the ground lies under the whole tile, and nowhere else
+        map_ = {(x, y) for x in range(13 * 32 + 8, 14 * 32) for y in range(7 * 32 + 4, 8 * 32)}
+        for picture in range(3):                          # the ground lies under the whole tile; the map alone is drawn
+            start = picture * (SIDE + heights.GAP)
+            seen = {(x, y) for y in range(SIDE) for x in range(SIDE)
+                    if data[(y * w + start + x) * 4:(y * w + start + x) * 4 + 4] != b"\0\0\0\xff"}
+            self.assertEqual(seen, map_)
         self.assertIn("begins 424 across and 228 down in the sheet's frame of 1,312; its tiles are 30 across and 34 down "
                       "of 41", self.said(seq))
 
@@ -182,7 +180,8 @@ class HeightsTest(tt.ReaderBase):
                 str(cave): {"places": [[2, 1, 0, 100, 0, 15, -30, 0], [2, 1, 0, 100, 0, 5, -30, 0],
                                        [2, 1, 0, 100, 0, 5, -20, 0], [10, 1, 0, 100, 0, 5, -30, 0]]}}
         put = [[cave, 7_040 + 10, 40.0, 16_512 - 64], [other, 7_040 + 2_010, 45.0, 16_512 - 64]]
-        land = dict(LAND, puts=put, maps=777, tiles={"0/0": [0, 0, 4225, 0]}, pieces=[[0] * 8, [0] * 8])
+        land = dict(LAND, puts=put, maps=777, tiles={"0/0": [0, 0, 4225, 0]}, pieces=[[0] * 8, [0] * 8],
+                    boxes=[[0, 0, 129, 129, 100, 3]])
         self.plan(dict(PLAN, maps=maps, land={"1": land}, floors={str(cave): FLOORS["31050000"]},
                        masks=[[1, *m[1:]] for m in MASKS], tiles={"1" + k[1:]: v for k, v in TILES.items()}))
         there = rows(
@@ -199,8 +198,7 @@ class HeightsTest(tt.ReaderBase):
                      "m12_09_00_00 is left out: no conversion row leads from it to that sheet",
                      "m12_01_00_00: 900 placement files read", "2 backdrops and 5 models for afar left out; the widest taken "
                      "is 640 m across, the smallest backdrop 3000 m",
-                     "m12_01_00_00: 6 turned ones: 11 characters stand on a floor of theirs when turned with the clock, 4 when "
-                     "turned against the clock; put as turned with the clock; 2 turned in another way left out",
+                     "m12_01_00_00: 6 turned ones put in their places; 2 turned in another way left out",
                      "20 of them on the one shown and 5 under it", "4 cells of floor",
                      "m12_02_00_00 is left out: the game has no map of that number",
                      "777 from the maps put there", "and 1 have some of the maps'",
@@ -227,6 +225,10 @@ class HeightsTest(tt.ReaderBase):
         s = heights.SIDE
         land.samples[5 * s + 7], land.samples[5 * s + 8] = 100, 200
         land.samples[6 * s + 7], land.samples[6 * s + 8] = 100, 200
+        whose = bytearray(s * s)
+        for at in (5 * s + 7, 5 * s + 8, 6 * s + 7, 6 * s + 8):
+            whose[at] = 1
+        land.whose = bytes(whose)
         west, north = land.counts["west"], land.counts["north"] = 1_000, 9_000
         self.assertAlmostEqual(heights.ground(land, west + 7.25 * 4, north - 5.5 * 4), 12.5)
         self.assertIsNone(heights.ground(land, west + 8.25 * 4, north - 5.5 * 4))
@@ -340,7 +342,7 @@ class HeightsTest(tt.ReaderBase):
     def test_the_helper_s_forms_are_the_library_s(self):
         sizes = [ctypes.sizeof(t) for t in (devkit_helper._Pieces, devkit_helper._Land, devkit_helper._TileGround,
                                             devkit_helper._Cell, devkit_helper._Cave, devkit_helper._Put)]
-        self.assertEqual(sizes, [32, 112, 16, 8, 100, 32])
+        self.assertEqual(sizes, [32, 124, 16, 8, 92, 32])
         self.assertLessEqual(devkit_helper.PART, devkit_text.FRAME_MAX)
         self.assertEqual(devkit_helper.TILES, heights.TILES ** 2)
         self.assertEqual(heights.SIDE, 64 * heights.TILES + 1)

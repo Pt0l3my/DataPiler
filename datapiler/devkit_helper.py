@@ -14,7 +14,8 @@ Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
 picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels; `G`: the library's
-en_dk_tile_ground of every tile, `H`: a sheet's heights, `C`: the library's en_dk_cell of a floor, all as they are.
+en_dk_tile_ground of every tile, `H`: a sheet's heights, `W`: whose ground was read at each of them, `C`: the library's
+en_dk_cell of a floor, all as they are.
 
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
@@ -26,7 +27,7 @@ import struct
 import sys
 import time
 
-ABI = 7                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 8                                  # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -88,8 +89,8 @@ class _Pieces(ctypes.Structure):
 
 class _Land(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
-        "side", "bytes", "from_squares", "from_afar", "from_maps", "slabs", "slab_samples", "specks",
-        "cut_short", "area")] + [
+        "side", "bytes", "from_squares", "from_afar", "from_maps", "slabs", "slab_samples", "specks", "marks",
+        "filled", "sloped", "cut_short", "area")] + [
         ("west", ctypes.c_int32), ("north", ctypes.c_int32), ("squares", _Pieces), ("afar", _Pieces)]
 
 
@@ -109,7 +110,7 @@ class _Cell(ctypes.Structure):
 class _Cave(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "cells", "seeds", "standing", "on_top", "other_way", "against_the_clock", "layers", "reached", "backdrops",
-        "coarse", "widest", "narrowest_backdrop", "cut_short", "turned", "tilted", "turned_with", "turned_against")] + [
+        "coarse", "widest", "narrowest_backdrop", "cut_short", "turned", "tilted")] + [
         ("pieces", _Pieces)]
 
 
@@ -175,7 +176,8 @@ def _declare(lib) -> None:
                                    ctypes.POINTER(_Picture)]
         lib.en_dk_heights.restype = ctypes.c_int32
         lib.en_dk_heights.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(_Put),
-                                      ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(_TileGround),
+                                      ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p,
+                                      ctypes.POINTER(_TileGround),
                                       ctypes.POINTER(_Cave), ctypes.POINTER(_Land)]
         lib.en_dk_cave_floor.restype = ctypes.c_int32
         lib.en_dk_cave_floor.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(_Cell), ctypes.c_uint32,
@@ -340,11 +342,11 @@ def _land(lib, game, sheet: int, puts: list, out: _Out) -> None:
     land = _Land()
     maps = (_Put * max(1, len(puts)))(*(_Put(x, y, z, number, 0) for number, x, y, z in puts))
     floors = (_Cave * max(1, len(puts)))()
-    lib.en_dk_heights(game, sheet, 0, maps, len(puts), None, 0, None, None, ctypes.byref(land))     # how large it is
-    samples = (ctypes.c_int16 * (land.bytes // 2))()
+    lib.en_dk_heights(game, sheet, 0, maps, len(puts), None, 0, None, None, None, ctypes.byref(land))   # how large it is
+    samples, whose = (ctypes.c_int16 * (land.bytes // 2))(), (ctypes.c_uint8 * (land.bytes // 2))()
     tiles = (_TileGround * TILES)()
     began = time.monotonic()
-    answer = int(lib.en_dk_heights(game, sheet, 0, maps, len(puts), samples, land.bytes, tiles, floors,
+    answer = int(lib.en_dk_heights(game, sheet, 0, maps, len(puts), samples, land.bytes, whose, tiles, floors,
                                    ctypes.byref(land)))
     out.step("land", answer=answer, took=round(1000 * (time.monotonic() - began)), memory=_memory(),
              counts=_counts(land), squares=list(_counts(land.squares).values()), afar=list(_counts(land.afar).values()),
@@ -352,6 +354,7 @@ def _land(lib, game, sheet: int, puts: list, out: _Out) -> None:
     if answer == OK:
         _frames(out, b"G", tiles)
         _frames(out, b"H", samples)
+        _frames(out, b"W", whose)
 
 
 def _floor(lib, game, number: int, out: _Out) -> None:

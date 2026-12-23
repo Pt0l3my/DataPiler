@@ -43,6 +43,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   a file), decided under DP35 and EldenNet O75, with no new question.
   DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
 - **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484.
+- **Open.** DP43 (the health bars of the great fights, read from the game's event scripts), from EldenNet's K496.
 
 ## DP1
 
@@ -934,3 +935,35 @@ twice in it; the answers are yes, no or no text, and how many sites of grace the
 **Where the names stand** (0.2.58, S117). The 55 areas' numbers are 241300 to 241354. LIKELY they are numbers of the menus'
 texts, not of the table of place names. That table holds the menus' every word, so the set DataPiler asks about is these 55
 numbers alone, and the guard's text check knows their names as it knows every other set's.
+
+## DP43
+
+**The great fights, read from the game's event scripts** · *2026-12-23 · Open*
+
+**Question.** EldenNet needs three things about each great fight that no table of the game gives: which name stands on the
+foe's health bar, which character carries that bar, and which event flag says that the foe has fallen. The game's event
+scripts state all three. The names check (DP38) could only suggest the first, by words; the flags EldenNet has today come
+from lists on the web and are unproved. EldenNet's reader has opened these scripts since 2026-12-22, but so far it only
+looks for a number in them and reads nothing else. May DataPiler read the great fights' numbers out of them, and may the
+result leave the PC?
+
+**Options.**
+(a) **Yes, for the great fights alone** (recommended), within the bounds below.
+(b) Read them, but keep the result on the PC: EldenNet in the game could read the same from the player's own files, but
+nothing could be checked or written up before that is built, and a mistake would show only in play.
+(c) No: the fights still open are settled by playing up to them, and each flag by seeing it change.
+
+**The bounds of (a).** One row for each health bar that a script shows: the map, the event's number, the character's entity
+number, the name's number, and the numbers of the flags that the same event sets once that character is dead. Numbers
+only: no text, no name, no script and no other step of one. The share file is for research; what EldenNet commits from it
+is the numbers it uses, each marked as read in the script until play confirms it.
+
+**The work.** The reader learns the form of an event script (its events, their steps, and the common events that a map
+starts with numbers of its own), with a fuzz target as every reader has, and DataPiler gets one step and one job. The form is
+known from other projects' notes, which are leads: the owner's files settle it, since each name number has to be one of the
+game's and each entity number has to stand on that map. For the owner it is one new version of both packages and one run of
+a minute or two.
+
+**Recommendation.** (a).
+
+**Follows from.** DP3, DP8, DP21, DP35 and DP39; EldenNet's O48, O59 and K496.

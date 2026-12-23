@@ -884,7 +884,7 @@ class _Checker:
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
         r = self.ref(place + ".rows", o["rows"], i) if "rows" in o else None
         if "questions" in o:
-            self.question_list(place + ".questions", o["questions"], i, ("flag", "item"))
+            self.question_list(place + ".questions", o["questions"], i, ("flag", "item"), o["rows"] if r is not None else "")
         if r is not None and r[1] is not None:
             lin, names = self.lineage.get(r[0]), [c for c, _ in r[1]]
             lots = lin is not None and lin.source_op == "fetch_rows" and lin.per_row and \
@@ -901,10 +901,14 @@ class _Checker:
             self.tables[as_] = list(items.COLUMNS)
             self.lineage[as_] = Lineage("narrowed", i, "check_items", None, (), True, False, "")
 
-    def question_list(self, place: str, v: object, i: int, by: tuple[str, ...] = ("id",)) -> None:
-        """DP38's bounds, and DP47's. `by`: the keys a question may name its number with, one of them in each. A refusal names
-        the place and never quotes a word."""
+    def question_list(self, place: str, v: object, i: int, by: tuple[str, ...] = ("id",),
+                      among: str | None = None) -> None:
+        """DP38's bounds, and DP47's. `by`: the keys a question may name its number with, one of them in each. `among`: the
+        table that a question of words alone searches (DP49); None: each question needs a number. A refusal names the place
+        and never quotes a word."""
         form = " or ".join("{\"%s\": %s, \"words\": [its words]}" % (k, _ASKED[k]) for k in by)
+        if among is not None:
+            form += " or {\"words\": [its words]}"
         if not isinstance(v, list) or not v:
             self.add(place, "must be a list of questions, each %s" % form, i)
             return
@@ -915,11 +919,12 @@ class _Checker:
         for j, q in enumerate(v):
             at = "%s[%d]" % (place, j)
             key = next((k for k in by if isinstance(q, dict) and set(q) == {k, "words"}), None)
-            if key is None or _dups(q):
+            alone = key is None and among is not None and isinstance(q, dict) and set(q) == {"words"}
+            if key is None and not alone or _dups(q):
                 self.add(at, "a question is %s, with no other key" % form, i)
                 continue
             low = 0 if key == "id" else 1
-            if not _is_int(q[key], low, INT32[1]):
+            if not alone and not _is_int(q[key], low, INT32[1]):
                 self.add("%s.%s" % (at, key), "not %s (a whole number, %d or above)" % (_ASKED[key], low), i)
                 continue
             words = q["words"]
@@ -937,10 +942,10 @@ class _Checker:
             if len(folded) != len(words):
                 self.add(at + ".words", "a word is given twice", i)
                 continue
-            before = self.asked.setdefault((key, q[key]), [])
+            before = self.asked.setdefault(("words", among) if alone else (key, q[key]), [])
             if folded in before:
                 self.add(at, "the same question is asked twice", i)
-            elif len(before) >= MAX_ASKS:
+            elif not alone and len(before) >= MAX_ASKS:
                 self.add("%s.%s" % (at, key), "a job asks about one number %d times at most" % MAX_ASKS, i)
             else:
                 before.append(folded)
@@ -1619,9 +1624,17 @@ def _line(o: dict) -> str:
                    o["rows"]))
     if op == "check_items":
         flags_, items_ = (len({q[k] for q in o["questions"] if k in q}) for k in ("flag", "item"))
-        return ("which rows of %s carry %s that the job names, with the items' numbers and kinds, and whether an item's name "
-                "holds the words the job gives: yes, no or no text - the names stay on this PC" % (o["rows"], _and(
-                    [_plural(n, *w) for n, w in ((flags_, ("flag", "flags")), (items_, ("item", "items"))) if n])))
+        alone = sum(1 for q in o["questions"] if set(q) == {"words"})
+        asks = []
+        if flags_ or items_:
+            asks.append("which rows of %s carry %s that the job names, with the items' numbers and kinds, and whether an "
+                        "item's name holds the words the job gives: yes, no or no text" % (o["rows"], _and(
+                            [_plural(n, *w) for n, w in ((flags_, ("flag", "flags")), (items_, ("item", "items"))) if n])))
+        if alone:
+            asks.append("which items of %s have a name that holds the words of %s: their rows, flags, numbers and kinds, and "
+                        "none of them when more than %d do" % (o["rows"], _plural(alone, "question", "questions"),
+                                                               items.MOST_FOUND))
+        return "; ".join(asks) + " - the names stay on this PC"
     if op == "join_names":
         return "join %s with %s - local" % (o["rows"], TEXT_WORDS[o["text"]])
     if op == "filter":

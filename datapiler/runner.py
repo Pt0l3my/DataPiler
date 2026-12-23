@@ -3193,7 +3193,7 @@ class Runner:
 
     def _check_items(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S121 (DP47): the places of the game's item lots that the job's flags or item numbers pick, and whether each item's
-        name holds the job's words. Which text set names a kind of item is a lead, borne out by all of the lots' items of that
+        name holds the job's words; or those of the items whose names hold them (S122, DP49). Which text set names a kind of item is a lead, borne out by all of the lots' items of that
         kind. It makes numbers alone, as check_names does."""
         cols, rows = ctx.tables[o["rows"]]
         used = [(c, t) for c, t in cols if c == "id" or c.startswith(("lotItem", items.ROW_FLAG))]
@@ -3213,10 +3213,10 @@ class Runner:
         if lots is not None:
             ctx.sources[i] = _Source(lots.table, lots.of, False)
         c = items.told(out, len(o["questions"]))
-        ctx.log.info("op %s check_items: of %s questions, %s are answered yes, %s no, and %s have no text to compare; %s of the "
-                     "numbers asked about stand in no lot; %s lots picked of %s", i, logbook.n(c["asked"]),
-                     logbook.n(c["yes"]), logbook.n(c["no"]), logbook.n(c["without"]), logbook.n(c["nowhere"]),
-                     logbook.n(c["lots"]), logbook.n(len(rows)))
+        ctx.log.info("op %s check_items: of %s questions, %s are answered yes, %s no, %s have no text to compare, and %s "
+                     "fit too many items to tell; %s of the numbers asked about stand in no lot; %s lots picked of %s", i, logbook.n(c["asked"]),
+                     logbook.n(c["yes"]), logbook.n(c["no"]), logbook.n(c["without"]), logbook.n(c["many"]),
+                     logbook.n(c["nowhere"]), logbook.n(c["lots"]), logbook.n(len(rows)))
         return len(o["questions"]), len(o["questions"])
 
     def _count(self, ctx: _Ctx, o: dict) -> tuple[int, int | None]:

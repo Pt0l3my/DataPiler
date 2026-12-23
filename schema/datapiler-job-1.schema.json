@@ -1932,7 +1932,7 @@
     },
     "op_check_items": {
       "type": "object",
-      "description": "Which item goes with a flag that the job names, or which flag with an item, and whether the item's name holds given words (0.2.63, DP47). rows: the game's item lots (ItemLotParam_map or ItemLotParam_enemy) as fetch_rows of the same job read them, with getItemFlagId and lotItemId01, lotItemCategory01 and getItemFlagId01 (to 08), after a check_fields that names them. Each question names a flag or an item's number, and 1 to 3 words of the job's own, each one word of letters alone; all must stand in the name as whole words, without case or accents. The table holds numbers only, a row for each item of a lot that a question picks: question (its place in the list, from 0), row (the lot's number; -1 when the number asked about stands in no lot), flag, item, kind (1 goods, 2 weapon, 3 armour, 4 talisman, 5 ash of war: a lead) and holds (1 yes, 0 no, -1 no text to compare). At most 128 questions a job, those of check_names included, and a number at most twice, each time with other words. Neither a name nor a word leaves the PC in an answer. No other table made of the item lots reaches a share file.",
+      "description": "Which item goes with a flag that the job names, or which flag with an item, and whether the item's name holds given words (0.2.63, DP47); or which items' names hold them (0.2.64, DP49). rows: the game's item lots (ItemLotParam_map or ItemLotParam_enemy) as fetch_rows of the same job read them, with getItemFlagId and lotItemId01, lotItemCategory01 and getItemFlagId01 (to 08), after a check_fields that names them. Each question names a flag, an item's number or neither, and 1 to 3 words of the job's own, each one word of letters alone; all must stand in the name as whole words, without case or accents. The table holds numbers only, a row for each item of a lot that a question picks: question (its place in the list, from 0), row (the lot's number; -1 when the number asked about stands in no lot), flag, item, kind (1 goods, 2 weapon, 3 armour, 4 talisman, 5 ash of war: a lead) and holds (1 yes, 0 no, -1 no text to compare). A question of words alone picks the items whose names hold them; it has one row with row -1 when none does (holds 0) or more than four do (holds -2). At most 128 questions a job, those of check_names included, and a number at most twice, each time with other words. Neither a name nor a word leaves the PC in an answer. No other table made of the item lots reaches a share file.",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1994,6 +1994,25 @@
                     "minimum": 1,
                     "maximum": 2147483647
                   },
+                  "words": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 32
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "words"
+                ],
+                "properties": {
                   "words": {
                     "type": "array",
                     "minItems": 1,

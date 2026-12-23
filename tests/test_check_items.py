@@ -22,9 +22,10 @@ WRITE = {"op": "write_share", "name": "answers", "tables": ["answers"], "columns
 
 
 def asking(*questions, **more) -> dict:
-    """Each question: "flag" or "item", its number, and its words."""
+    """Each question: "flag" or "item", its number, and its words; or "words" and them alone."""
     return dict({"op": "check_items", "as": "answers", "rows": "lots",
-                 "questions": [{by: n, "words": list(w)} for by, n, *w in questions]}, **more)
+                 "questions": [{"words": list(w)} if by == "words" else {by: w[0], "words": list(w[1:])}
+                               for by, *w in questions]}, **more)
 
 
 ASK = asking(("flag", 9001, "invented"))
@@ -59,12 +60,28 @@ class LotsTest(unittest.TestCase):
         self.assertEqual([r[1:5] for r in self.answers(("item", 502, "abc"))], [(10, 901, 502, 2)])    # its own first
         self.assertEqual(self.answers(("item", 777, "abc")), [(0, -1, 0, 777, 0, -1)])
 
+    def test_words_alone_find_the_items_whose_names_hold_them(self):
+        names = {1: {501: "Vélkor Bell", 503: "Bell"}, 2: {502: "The Bell of Velkor", 501: "a blade that no lot has"}}
+        self.assertEqual(self.answers(("words", "velkor", "bell"), names=names),
+                         [(0, 10, 900, 501, 1, 1), (0, 10, 901, 502, 2, 1), (0, 12, 900, 501, 1, 1), (0, 14, 0, 501, 1, 1)])
+        self.assertEqual(self.answers(("words", "blade"), ("words", "bellow"), names=names),
+                         [(0, -1, 0, 0, 0, 0), (1, -1, 0, 0, 0, 0)])        # no lot has it; a part of a word is no word
+
+    def test_words_that_fit_more_than_four_items_find_none(self):
+        rows = [(100 + n, 900 + n, 600 + n, 1, 0, 600 + n, 1, 0) for n in range(5)]
+        names = {1: {600 + n: "Oxlip %s" % "abcde"[n] for n in range(5)}}
+        self.assertEqual(self.answers(("words", "oxlip"), names=names, rows=rows), [(0, -1, 0, 0, 0, items.TOO_MANY)])
+        got = self.answers(("words", "oxlip"), names=names, rows=rows[:4] * 2)
+        self.assertEqual([r[1:] for r in got], [(100 + n, 900 + n, 600 + n, 1, 1) for n in range(4)])
+        self.assertEqual(items.told(got + [(1, -1, 0, 0, 0, items.TOO_MANY), (2, -1, 0, 0, 0, 0), (3, -1, 9, 0, 0, -1)], 4),
+                         {"asked": 4, "yes": 1, "no": 1, "without": 1, "many": 1, "nowhere": 1, "lots": 4})
+
     def test_the_name_is_that_of_the_item_s_own_kind(self):
         names = {1: {501: "Quillon's Bell", 502: "Marrow Ring"}, 2: {502: "Pellam Blade"}}
         got = self.answers(("flag", 900, "blade"), ("flag", 900, "bell", "QUILLÓN"), ("flag", 902, "bell"), names=names)
         self.assertEqual([(r[0], r[3], r[5]) for r in got],
                          [(0, 501, 0), (0, 502, 1), (0, 501, 0), (1, 501, 1), (1, 502, 0), (1, 501, 1), (2, 503, -1)])
-        self.assertEqual(items.told(got, 3), {"asked": 3, "yes": 2, "no": 0, "without": 1, "nowhere": 0, "lots": 3})
+        self.assertEqual(items.told(got, 3), {"asked": 3, "yes": 2, "no": 0, "without": 1, "many": 0, "nowhere": 0, "lots": 3})
 
     def test_places_are_read_as_far_as_their_columns_go(self):
         cols = ["id", "lotItemId01", "lotItemCategory01", "lotItemId02", "getItemFlagId02"]
@@ -109,6 +126,25 @@ class BoundsTest(unittest.TestCase):
             with self.subTest(op["questions"] if len(op["questions"]) < 5 else "many"):
                 self.assertEqual(self.at(op, WRITE), [at])
         check(job([KNOW, FETCH, asking(*(("flag", n, "Quillon") for n in range(1, 129))), WRITE]))
+
+    def test_a_question_of_words_alone(self):
+        ops = [KNOW, FETCH, asking(("words", "Quillon"), ("words", "Quillon", "bell"), ("words", "ring"), ("words", "statue"),
+                                   ("flag", 1, "Quillon")), WRITE]
+        self.assertEqual(jobs.preview(check(job(ops)))["computes"], [
+            "which rows of lots carry 1 flag that the job names, with the items' numbers and kinds, and whether an item's name "
+            "holds the words the job gives: yes, no or no text; which items of lots have a name that holds the words of 4 "
+            "questions: their rows, flags, numbers and kinds, and none of them when more than 4 do - the names stay on this PC"])
+        where = "ops[2].questions"
+        for op, at in ((asking(("words",)), where + "[0].words"), (asking(("words", "Qu")), where + "[0].words[0]"),
+                       (asking(("words", "a", "b", "c", "d")), where + "[0].words"),
+                       (asking(("words", "Quillon", "bell"), ("words", "BELL", "Quillón")), where + "[1]"),
+                       (dict(ASK, questions=[{"word": ["Quillon"]}]), where + "[0]")):
+            with self.subTest(op["questions"]):
+                self.assertEqual(self.at(op, WRITE), [at])
+        npc = {"op": "fetch_rows", "as": "npc", "param": "NpcParam", "fields": ["id", "nameId"]}
+        names = {"op": "check_names", "as": "names", "rows": "npc", "key": "nameId", "text": "character_names",
+                 "questions": [{"words": ["Quillon"]}]}                     # only items are found by their words (DP49)
+        self.assertEqual(self.at(npc, names, ASK, WRITE), ["ops[3].questions[0]"])
 
     def test_the_bounds_are_the_job_s_not_the_step_s(self):
         first = asking(("flag", 1, "Quillon"), ("flag", 1, "bell"), **{"as": "first"})
@@ -189,6 +225,11 @@ class CheckItemsTest(RunnerBase):
         self.assertEqual(sorted(names), ["goods_names", "weapon_names"])
         self.assertEqual(self.done["ops"][2]["done"], 6)
 
+    def test_the_items_that_words_alone_find(self):
+        got = self.run_it(("words", "velkor"), ("words", "bell", "quillon"), ("words", "oxlip"), ("words", "pellam"))
+        self.assertEqual(got, [(0, 200, 400001, 9200, 2, 1), (1, 100, 400000, 9100, 1, 1), (2, -1, 0, 0, 0, -2),
+                               (3, -1, 0, 0, 0, 0)])                # talismans' names aren't believed here, so not searched
+
     def test_a_set_that_hardly_knows_the_items_answers_nothing(self):
         self.assertEqual(self.run_it(("flag", 400060, "pellam")), [(0, 210, 400060, 5, 4, -1)])
 
@@ -203,8 +244,8 @@ class CheckItemsTest(RunnerBase):
         log = "".join(f.read_text(encoding="utf-8") for f in logs.rglob("*.log"))
         for words in ("30 items of kind 1 stand in the lots, named by goods_names", "1 items of kind 7 stand in the lots, named "
                       "by no text that DataPiler knows", "1 of 3 numbers have a text in accessory_names, too few",
-                      "of 3 questions, 1 are answered yes, 2 no, and 0 have no text to compare; 0 of the numbers asked about "
-                      "stand in no lot; 4 lots picked of 36"):
+                      "of 3 questions, 1 are answered yes, 2 no, 0 have no text to compare, and 0 fit too many items to tell; "
+                      "0 of the numbers asked about stand in no lot; 4 lots picked of 36"):
             self.assertIn(words, log)
         for word in ("400001", "9101", "9200"):
             self.assertNotIn(word, log)

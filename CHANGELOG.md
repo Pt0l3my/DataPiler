@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.58 - 2026-12-23
+
+- New: the names check may ask about places too (DP42), within the bounds it has for characters. A text set of its own,
+  `area_names`, holds the names of the areas the graces are sorted into, and nothing else of the menus' texts (S117).
+- New: the areas' and tabs' tables are read without a check first; en-0064 found their fields.
+- New: when a text set's numbers are not where DataPiler looks for them, the log says which text tables hold them, by
+  number and count.
+- Works with the devkit package of 0.2.57 (devkit.12, interface 8).
+
 ## 0.2.57 - 2026-12-23
 
 - Changed: a turned piece of a map is put where it belongs without asking the characters first; en-0059 settled which way a

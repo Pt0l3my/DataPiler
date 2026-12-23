@@ -134,6 +134,84 @@ class AnswersTest(RunnerBase):
         self.assertIn("check_names stops", json.dumps(card))
 
 
+class AreaNamesTest(RunnerBase):
+    """S117 (0.2.58, DP42): the graces' areas, whose names stand among the menus' texts and are asked about alone."""
+
+    AREAS = {241300: "Quillon Marsh", 241301: "The Vélkor Reach", 241302: "Osmund's Ladder", 241354: "Pellam Deep"}
+    MENU = {241299: "Harrowmere", 241355: "Ivorwick", **{1000 + n: "Tessandry %d" % n for n in range(20)}}
+
+    def setUp(self):
+        super().setUp()
+        self.link.npc = {n: {"nameId": 241300 + n} for n in (0, 1, 2, 54)}
+
+    def menus(self, table: int = 200) -> None:
+        self.db.import_export({"Name": "menu_dlc02", "FmgWrappers": [{"Name": "Invented", "ID": w, "Fmg": {
+            "Name": "Invented", "Entries": [{"ID": n, "Text": t} for n, t in texts.items()]}} for w, texts in (
+                (table, {**self.MENU, **{n: t for n, t in self.AREAS.items() if n != 241354}}),
+                (368, {241354: self.AREAS[241354]}))]}, container="menu_dlc02", language="engus", sha256="2" * 64)
+
+    doc, answers = AnswersTest.doc, AnswersTest.answers
+
+    def ask(self, *questions) -> bytes:
+        return self.doc(asking(*questions, text="area_names"))
+
+    def test_yes_no_and_nothing_about_the_menus_other_texts(self):
+        self.menus()
+        logs = Path(self.tmp.name) / "logs"
+        logbook.setup(logs, max_bytes=1 << 20, keep=1, console=False)
+        try:
+            self.run_job(self.ask((241301, "velkor"), (241302, "marsh"), (241354, "pellam"), (241355, "ivorwick"),
+                                  (1003, "tessandry")))
+        finally:
+            logbook.shutdown()
+        self.assertEqual([r[2] for r in self.answers()["tables"][0]["rows"]], [1, 0, 1, -1, -1])
+        self.assertEqual(self.answers()["provenance"]["names"]["area_names"],
+                         {"wrappers": [468, 368, 200, 429, 329, 19], "verified": True, "resolved": 1.0})
+        log = "".join(f.read_text(encoding="utf-8") for f in logs.rglob("*.log"))
+        said = textdb.normalise(json.dumps(self.answers()) + log + repr(self.events))
+        for text in [*self.AREAS.values(), *self.MENU.values()]:
+            for word in textdb.words_of(text):
+                if len(word) > 4:
+                    self.assertNotIn(word, said)
+
+    def test_the_guard_knows_the_areas_and_not_every_word_of_the_menus(self):
+        self.menus()
+        self.assertTrue(self.db.text_hit("quillon marsh"))
+        self.assertFalse(self.db.text_hit("harrowmere"))
+        self.assertEqual(self.db.ids("area_names", "engus"), set(self.AREAS))
+        self.assertEqual(self.db.layers("area_names", "engus"), {241300: 0, 241301: 0, 241302: 0, 241354: 1})
+        self.assertEqual(self.db.table_size("area_names", "engus"), len(self.AREAS) + len(self.MENU))
+        self.assertEqual(self.db.serves("menu_dlc02", "engus"), [{"set": "area_names", "layers": [
+            {"layer": "DLC 2", "entries": 0}, {"layer": "DLC 1", "entries": 1}, {"layer": "base game", "entries": 3}]}])
+
+    def test_the_table_of_places_serves_if_they_stand_there(self):
+        self.menus(table=210)
+        self.db.import_export({"Name": "item_dlc02", "FmgWrappers": [{"Name": "Invented", "ID": w, "Fmg": {
+            "Name": "Invented", "Entries": [{"ID": n, "Text": t} for n, t in texts.items()]}} for w, texts in (
+                (19, {241300: "Ember Causeway", 241301: "Bracken Hythe", 7: "Tarn Wick", 8: "Fennow", 9: "Oxlip Gate"}), (329, {241302: "Sallow Fold"}))]},
+            container="item_dlc02", language="engus", sha256="3" * 64)
+        self.assertEqual(self.db.layers("area_names", "engus"), {241300: 0, 241301: 0, 241302: 1, 241354: 1})
+        self.run_job(self.ask((241301, "bracken"), (241302, "sallow", "fold"), (241300, "marsh")))
+        self.assertEqual([r[2] for r in self.answers()["tables"][0]["rows"]], [1, 1, 0])
+
+    def test_another_table_is_told_by_its_number_and_nothing_is_answered(self):
+        self.menus(table=210)
+        logs = Path(self.tmp.name) / "logs"
+        logbook.setup(logs, max_bytes=1 << 20, keep=1, console=False)
+        try:
+            card = self.run_job(self.ask((241301, "velkor")), state="failed")
+        finally:
+            logbook.shutdown()
+        self.assertIn("check_names stops", json.dumps(card))
+        self.assertIn("of the 4 name numbers, these text tables hold: 210 3; 368 1",
+                      "".join(f.read_text(encoding="utf-8") for f in logs.rglob("*.log")))
+        self.assertEqual(self.share_files(), [])
+
+    def test_without_the_menus_texts_it_names_the_row_that_reads_them(self):
+        card = self.run_job(self.ask((241301, "velkor")), state="failed")
+        self.assertIn("run Extract's Game text row first", json.dumps(card))
+
+
 class GuardWordsTest(unittest.TestCase):
     def test_the_columns_are_fixed_words(self):
         self.assertLessEqual(set(COLUMNS), guard.fixed_words())

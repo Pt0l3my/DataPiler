@@ -999,7 +999,10 @@
                   "anyOf": [
                     {
                       "enum": [
-                        "id"
+                        "id",
+                        "textId",
+                        "tabId",
+                        "sortId"
                       ]
                     },
                     {
@@ -1030,7 +1033,10 @@
                   "anyOf": [
                     {
                       "enum": [
-                        "id"
+                        "id",
+                        "textId",
+                        "sortId",
+                        "iconId"
                       ]
                     },
                     {
@@ -1462,7 +1468,8 @@
             "character_names",
             "place_names",
             "weapon_names",
-            "protector_names"
+            "protector_names",
+            "area_names"
           ]
         }
       }
@@ -1728,7 +1735,8 @@
             "character_names",
             "place_names",
             "weapon_names",
-            "protector_names"
+            "protector_names",
+            "area_names"
           ]
         }
       }
@@ -1763,7 +1771,8 @@
             "character_names",
             "place_names",
             "weapon_names",
-            "protector_names"
+            "protector_names",
+            "area_names"
           ]
         },
         "questions": {

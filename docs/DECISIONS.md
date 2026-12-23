@@ -42,7 +42,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP39 (how DataPiler reads through the devkit: a small library that hands over what a reader made of a file, never
   a file), decided under DP35 and EldenNet O75, with no new question.
   DP41 (EldenNet's reader package put into the devkit folder from the Update pop-up), the owner's request.
-- **Open.** DP42 (the names check, DP38, for place names too), from EldenNet's K484.
+- **Decided 2026-12-23.** DP42 (a): the names check, DP38, for place names too, from EldenNet's K484.
 
 ## DP1
 
@@ -402,7 +402,8 @@ we ship online."
   (`MapNameTexParam`, `MapPieceTexParam` and their expansion twins) and `MapGridCreateHeightLimitInfo`, read for the
   map's areas and its fit, on the owner's principle above.
 - *2026-12-23.* And two more in 0.2.57 (S116): `BonfireWarpSubCategoryParam` and `BonfireWarpTabParam`, which sort the graces
-  into areas and tabs, on the same principle. What is committed from them is counts alone.
+  into areas and tabs, on the same principle. What is committed from them is counts, and the numbers a names check asks
+  about (DP42).
 
 ## DP22
 
@@ -906,7 +907,7 @@ as before. DataPiler still bundles nothing of the devkit, and doesn't look for a
 
 ## DP42
 
-**The names check for place names too** · *2026-12-23 · Open*
+**The names check for place names too** · *2026-12-23 · Decided by the owner, as recommended*
 
 **Question.** EldenNet is to know the region the player is in, and the game sorts the sites of grace into areas, each with
 the number of a place name. DP38 lets a job ask whether a name holds a word or two that EldenNet expects, answered yes, no
@@ -924,4 +925,12 @@ twice in it; the answers are yes, no or no text, and how many sites of grace the
 
 **Recommendation.** (a).
 
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow place names".
+
 **Follows from.** DP3, DP8 and DP38; EldenNet's K484. The areas' numbers come first, from en-0064.
+
+**Where the names stand** (0.2.58, S117). The 55 areas' numbers are 241300 to 241354. LIKELY they are numbers of the menus'
+texts, not of the table of place names. That table holds the menus' every word, so the set DataPiler asks about is these 55
+numbers alone, and the guard's text check knows their names as it knows every other set's.

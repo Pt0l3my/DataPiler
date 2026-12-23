@@ -212,10 +212,16 @@ class _Source:
 
 
 PLACEMENTS = "placements"           # check 6's name for the placements' game table
-NAME_CHECKS = "name_checks"         # and for check_names's answers (S100), measured against the text set's entries
+NAME_CHECKS = "name_checks"         # and for check_names's answers (S100), measured against the set's game tables (S117)
 PAUSED_DIR = "paused"               # S84: workspace/paused/<job>.json, a paused job's context (local, never shared)
 PAUSED_FORMAT = "datapiler-paused/1"
 MAP_STEPS = ("load_maps", "read_placements")   # S84: steps that pause at their next map, their maps kept (S63)
+
+
+def _not_imported(text: str) -> str:
+    from . import textdb
+    return "%s are not imported yet - run Extract's %s first" % (
+        jobs.TEXT_WORDS[text].capitalize(), "Game text row" if text in textdb.IN_CONTAINERS else "guided row for them")
 
 
 class _MapProgress:
@@ -2859,8 +2865,9 @@ class Runner:
         lang = self.language()
         from . import textdb as textdb_mod
         pairs = textdb_mod.TEXT_SETS.get(text) or ()
-        if not any(self.textdb.has(c, lang) for c in dict.fromkeys(c for c, _ in pairs)):
-            raise _Fail("%s are not imported yet - run Extract's guided row for them first" % words.capitalize())
+        if not any(self.textdb.has(c, lang)
+                   for c in textdb_mod.IN_CONTAINERS.get(text) or dict.fromkeys(c for c, _ in pairs)):
+            raise _Fail(_not_imported(text))
         layers = self.textdb.layers(text, lang)
         names = self.textdb.names(text, lang)
         cols, rows = ctx.tables[o["rows"]]
@@ -3006,14 +3013,19 @@ class Runner:
         if not pairs:
             raise _Fail("which text entries hold %s is not known, so %s cannot run" % (words, op))
         lang = self.language()
-        if not any(self.textdb.has(c, lang) for c in dict.fromkeys(c for c, _ in pairs)):
-            raise _Fail("%s are not imported yet - run Extract's guided row for them first" % words.capitalize())
+        if not any(self.textdb.has(c, lang)
+                   for c in textdb_mod.IN_CONTAINERS.get(text) or dict.fromkeys(c for c, _ in pairs)):
+            raise _Fail(_not_imported(text))
         ids = self.textdb.ids(text, lang)
         wrappers = self.textdb.wrappers(text)
         if not numbers:
             raise _Fail("none of the rows joined has a name number (0 or above), so the wrapper leads of %s "
                         "cannot be verified - %s stops" % (words, op))
         resolved = len(numbers & ids)
+        if resolved * 2 < len(numbers) or text in textdb_mod.WITHIN:         # where they stand: a lead of S117's too
+            tables = "; ".join("%d %d" % x for x in self.textdb.standing(numbers, lang)[:8]) or "none"
+            ctx.log.info("op %s %s: of the %s name numbers, these text tables hold: %s", i, own(op),
+                         logbook.n(len(numbers)), own(tables))
         if resolved * 2 < len(numbers):
             raise _Fail("only %s%% of the rows' name numbers (%s of %s) resolve in the wrappers %s of %s: at least "
                         "half must, so the leads do not hold for this data and %s stops"
@@ -3061,7 +3073,7 @@ class Runner:
                 holds = int(asked <= set(textdb_mod.words_of(names[number])))
             out.append((j, number, holds, carried.get(number, 0)))
         ctx.tables[o["as"]] = (list(jobs.NAME_CHECK_COLUMNS), out)
-        ctx.sources[i] = _Source(NAME_CHECKS, len(ids), False)
+        ctx.sources[i] = _Source(NAME_CHECKS, self.textdb.table_size(text, self.language()), False)
         said = [sum(1 for r in out if r[2] == v) for v in (1, 0, -1)]
         ctx.log.info("op %s check_names: of %s questions about %s, %s are answered yes, %s no, and %s ask about a "
                      "number without a text", i, logbook.n(len(out)), own(text), logbook.n(said[0]), logbook.n(said[1]),

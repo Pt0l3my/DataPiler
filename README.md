@@ -381,8 +381,8 @@ shared then.
   one marked `key_layout` the rows of the game's key-assignment tables (`KeyAssignParam`, or its three tables
   `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37). Each label lets through only its own
   tables. Extract's own share files hold counts only.
-- **One step says something about a name, and only yes or no** (`check_names`, DP38): a job may ask whether the names
-  with given numbers hold words that the job itself gives, one to three a question and at most 128 questions. The
+- **One step says something about a name, and only yes or no** (`check_names`, DP38, DP42): a job may ask whether the
+  names of characters or places with given numbers hold words that the job itself gives, one to three a question and at most 128 questions. The
   answers, yes, no or no text, go into its share file as numbers. The name stays on your PC and is never shown, in
   the file, on the page or in the log.
 - **Settings asks you one thing about your game:** whether its expansion is installed. Share files record your answer,

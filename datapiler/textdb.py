@@ -41,11 +41,22 @@ LEADS: dict[str, tuple[int, ...]] = {
     "place_names": (429, 329, 19),
     "weapon_names": (421, 321, 11),
     "protector_names": (422, 322, 12),
+    "area_names": (468, 368, 200),
 }
+# S117 (0.2.58, DP42): the names of the areas the graces are sorted into. BonfireWarpSubCategoryParam gives each a text
+# number, and en-0064 found the 55 to be 241300 to 241354. That they stand among the menus' texts is a lead (200, and
+# 368 and 468 by the pattern the menus' other tables follow), checked as every set's; the tables of the place names
+# come after them, should they stand there. The menus' table holds their every word, so the set is these numbers alone:
+# nothing else in it can be asked about, joined or written.
+MENU_CONTAINERS = ("menu_dlc02", "menu_dlc01", "menu")
+IN_CONTAINERS: dict[str, tuple[str, ...]] = {"area_names": MENU_CONTAINERS}     # LEAD_CONTAINERS for every other set
+WITHIN: dict[str, tuple[int, int]] = {"area_names": (241300, 241354)}           # the first and the last number of a set
 VERIFY_SHARE = 0.5
 TEXT_SETS: dict[str, tuple[tuple[str, int], ...]] = {
-    name: tuple((c, w) for c in LEAD_CONTAINERS for w in wrappers) for name, wrappers in LEADS.items()
+    name: tuple((c, w) for c in IN_CONTAINERS.get(name, LEAD_CONTAINERS) for w in wrappers)
+    for name, wrappers in LEADS.items()
 }
+TEXT_SETS["area_names"] += TEXT_SETS["place_names"]
 # Our own names for the layers of each set, in LEADS's order (the newest first), as Smithbox 2.2.6's File List groups
 # them (Base, DLC 1, DLC 2); the expansion's layers are the first two.
 LAYER_NAMES = ("DLC 2", "DLC 1", "base game")
@@ -57,6 +68,11 @@ PLACEHOLDERS = frozenset({"[ERROR]"})
 
 # Where an import came from (S101): Smithbox's text export, or the game's files read through EldenNet's devkit
 SMITHBOX, GAME = SOURCES = ("smithbox", "game")
+
+
+def within(text_set: str) -> tuple[int, int]:
+    """The first and the last number a text set may hold; every number for a set that is whole tables."""
+    return WITHIN.get(text_set, (-2 ** 63, 2 ** 63 - 1))
 
 
 def is_placeholder(text: str) -> bool:
@@ -371,7 +387,8 @@ class TextDB:
                 layers = []
                 for label, w in zip(LAYER_NAMES, wrappers):
                     n = db.execute("SELECT COUNT(*) FROM entries WHERE container = ? AND language = ? AND "
-                                   "wrapper_id = ?", (container, language, int(w))).fetchone()[0]
+                                   "wrapper_id = ? AND entry_id BETWEEN ? AND ?",
+                                   (container, language, int(w), *within(name))).fetchone()[0]
                     layers.append({"layer": label, "entries": int(n)})
                 if any(x["entries"] for x in layers):
                     out.append({"set": name, "layers": layers})
@@ -404,12 +421,39 @@ class TextDB:
             for container, wrapper_id in pairs:
                 out.extend(db.execute(
                     "SELECT entry_id, text FROM entries WHERE container = ? AND language = ? AND wrapper_id = ? "
-                    "ORDER BY entry_id", (container, language, int(wrapper_id))).fetchall())
+                    "AND entry_id BETWEEN ? AND ? ORDER BY entry_id",
+                    (container, language, int(wrapper_id), *within(text_set))).fetchall())
         return [(int(i), t) for i, t in out]
 
     def ids(self, text_set: str, language: str) -> set[int]:
         """The entry ids of a text set that hold a text. KeyError for an unknown set."""
         return {i for i, _ in self._set_rows(text_set, language)}
+
+    def table_size(self, text_set: str, language: str) -> int:
+        """How many numbers with a text the game's own tables of a text set hold, for check 6: the set's own, or, for a
+        set that is a part of its tables (WITHIN), all of those it has a text in. KeyError for an unknown set."""
+        out: set[int] = set()
+        with self._lock:
+            db = self._conn()
+            for c, w in TEXT_SETS[text_set]:
+                table = {int(i) for (i,) in db.execute("SELECT entry_id FROM entries WHERE container = ? AND language = ? "
+                                                       "AND wrapper_id = ?", (c, language, int(w))).fetchall()}
+                lo, hi = within(text_set)
+                if any(lo <= i <= hi for i in table):
+                    out |= table
+        return len(out)
+
+    def standing(self, numbers: set[int], language: str) -> list[tuple[int, int]]:
+        """For the log: the tables where these numbers have a text, as (table, how many), the fullest first. Numbers
+        only."""
+        with self._lock:
+            found: dict[int, set[int]] = {}
+            for w, i in self._conn().execute("SELECT DISTINCT wrapper_id, entry_id FROM entries WHERE language = ? AND "
+                                             "entry_id BETWEEN ? AND ?",
+                                             (language, min(numbers, default=0), max(numbers, default=0))).fetchall():
+                if int(i) in numbers:
+                    found.setdefault(int(w), set()).add(int(i))
+        return sorted(((w, len(n)) for w, n in found.items()), key=lambda x: (-x[1], x[0]))
 
     def wrappers(self, text_set: str) -> list[int]:
         """The wrapper ids of a text set, in TEXT_SETS's order, each once. KeyError for an unknown set."""
@@ -425,13 +469,15 @@ class TextDB:
         if pairs is None:
             raise KeyError(text_set)
         order = list(dict.fromkeys(int(w) for _, w in pairs))     # the set's wrappers, the newest layer first
+        n = len(LAYER_NAMES)                                      # and again so in a second family of tables (S117)
         out: dict[int, int] = {}
         with self._lock:
             db = self._conn()
             for container, wrapper_id in pairs:
-                layer = len(order) - 1 - order.index(int(wrapper_id))
+                layer = min(len(order), n) - 1 - order.index(int(wrapper_id)) % n
                 for (i,) in db.execute("SELECT entry_id FROM entries WHERE container = ? AND language = ? AND "
-                                       "wrapper_id = ?", (container, language, int(wrapper_id))).fetchall():
+                                       "wrapper_id = ? AND entry_id BETWEEN ? AND ?",
+                                       (container, language, int(wrapper_id), *within(text_set))).fetchall():
                     i = int(i)
                     if i not in out or layer < out[i]:
                         out[i] = layer
@@ -448,10 +494,10 @@ class TextDB:
     def _check_texts(self) -> list[str]:
         """The texts check 3 compares with (DP18, settled S49): those of the name sets DataPiler uses (TEXT_SETS), the
         only texts it ever writes anywhere; not every text imported, whose ordinary words collide with our own."""
-        pairs = sorted({(c, int(w)) for set_pairs in TEXT_SETS.values() for c, w in set_pairs})
+        pairs = sorted({(c, int(w), *within(name)) for name, set_pairs in TEXT_SETS.items() for c, w in set_pairs})
         if not pairs:
             return []
-        where = " OR ".join("(container = ? AND wrapper_id = ?)" for _ in pairs)
+        where = " OR ".join("(container = ? AND wrapper_id = ? AND entry_id BETWEEN ? AND ?)" for _ in pairs)
         args = [x for pair in pairs for x in pair]
         return [t for (t,) in self._conn().execute("SELECT DISTINCT text FROM entries WHERE " + where, args).fetchall()]
 

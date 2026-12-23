@@ -62,8 +62,8 @@ PARAMS: dict[str, dict[str, str]] = {
     "WeatherLotTexParam_m61": {"id": "int"},      # S89: fields read after a same-job check (S72, DP24)
     "MimicryEstablishmentTexParam": {"id": "int"}, # S89: fields read after a same-job check (S72, DP24)
     "MimicryEstablishmentTexParam_m61": {"id": "int"}, # S89: fields read after a same-job check (S72, DP24)
-    "BonfireWarpSubCategoryParam": {"id": "int"},  # S116: fields read after a same-job check (S72, DP24)
-    "BonfireWarpTabParam": {"id": "int"},          # S116: fields read after a same-job check (S72, DP24)
+    "BonfireWarpSubCategoryParam": {"id": "int", "textId": "int", "tabId": "int", "sortId": "int"},   # S117: en-0064
+    "BonfireWarpTabParam": {"id": "int", "textId": "int", "sortId": "int", "iconId": "int"},          # S117: en-0064
     "KeyAssignParam": {"id": "int"},              # S99: fields read after a same-job check (S72, DP24)
     "KeyAssignParam_TypeA": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
     "KeyAssignParam_TypeB": {"id": "int"},        # S99: fields read after a same-job check (S72, DP24)
@@ -94,8 +94,8 @@ REFERENCES: dict[str, tuple[str, ...]] = {
     "WeatherLotTexParam_m61": (),
     "MimicryEstablishmentTexParam": (),
     "MimicryEstablishmentTexParam_m61": (),
-    "BonfireWarpSubCategoryParam": (),
-    "BonfireWarpTabParam": (),
+    "BonfireWarpSubCategoryParam": ("textId", "tabId"),
+    "BonfireWarpTabParam": ("textId", "iconId"),
     "KeyAssignParam": (),
     "KeyAssignParam_TypeA": (),
     "KeyAssignParam_TypeB": (),
@@ -107,7 +107,7 @@ REFERENCES: dict[str, tuple[str, ...]] = {
 # 2026-11-14: 91 of 91, each of the type Smithbox's definition gives). By DP21 a job may share their rows whole, for
 # research only, when its write_share carries the label `map_coords`; a share file holding them is never committed.
 # S89 (0.2.36): the map-information images' other two colour keys, weather and mimicry, with the expansion's.
-# S116 (0.2.57): the two tables that sort the graces into areas and tabs, their names leads until a job reads them.
+# S116 (0.2.57): the two tables that sort the graces into areas and tabs; en-0064 found them, with the fields listed.
 MAP_PARAMS = ("BonfireWarpParam", "WorldMapPointParam", "WorldMapPlaceNameParam", "WorldMapPieceParam",
               "WorldMapLegacyConvParam", "MapNameTexParam", "MapNameTexParam_m61", "MapPieceTexParam",
               "MapPieceTexParam_m61", "MapGridCreateHeightLimitInfo", "WeatherLotTexParam", "WeatherLotTexParam_m61",

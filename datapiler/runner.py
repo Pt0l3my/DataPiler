@@ -2558,7 +2558,8 @@ class Runner:
             for of, pieces in (("the squares' own", land.squares), ("the far view's", land.afar)):
                 ctx.log.info("op %s draw_heights: %s ground: %s", i, own(of), own(pieces.told()))
             ctx.log.info("op %s draw_heights: %s level squares that touch no ground round them taken away, %s samples of "
-                         "them", i, logbook.n(land.counts["slabs"]), logbook.n(land.counts["slab_samples"]))
+                         "them; %s models under 32 m across left out", i, logbook.n(land.counts["slabs"]),
+                         logbook.n(land.counts["slab_samples"]), logbook.n(land.counts["specks"]))
         for put, floor in zip(land.puts, land.floors):
             name = own(link_mod.map_name(put.map))
             if not floor.pieces.maps:
@@ -2569,6 +2570,8 @@ class Runner:
             ctx.log.info("op %s draw_heights: %s: %s; %s", i, name, own(floor.pieces.told()), heights.widths(floor))
             ctx.log.info("op %s draw_heights: %s: %s; %s cells of floor", i, name, heights.seen_by(floor),
                          logbook.n(floor.counts["cells"]))
+            if turns := heights.turns(floor):
+                ctx.log.info("op %s draw_heights: %s: %s", i, name, turns)
         tiles = heights.by_tile(land)
         ctx.log.info("op %s draw_heights: %s samples from the squares, %s from the far view, %s from the maps put there; "
                      "of %s tiles %s have the squares' ground alone, %s both, %s the far view's alone, %s none, and %s have "
@@ -2642,6 +2645,8 @@ class Runner:
         c = floor.counts
         ctx.log.info("op %s draw_floor: %s: %s; %s", i, own(o["map"]), own(floor.pieces.told()), heights.widths(floor))
         ctx.log.info("op %s draw_floor: %s: %s", i, own(o["map"]), own(heights.seen_by(floor)))
+        if turns := heights.turns(floor):
+            ctx.log.info("op %s draw_floor: %s: %s", i, own(o["map"]), turns)
         ctx.log.info("op %s draw_floor: %s: %s floors one above the other, %s of them reached on foot, %s cells shown", i,
                      own(o["map"]), logbook.n(c["layers"]), logbook.n(c["reached"]), logbook.n(c["cells"]))
         if not floor.cells:                      # an answer, and the maps after it still have theirs to give

@@ -59,7 +59,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 6)
+        return self.plan.get("abi", 7)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -176,7 +176,7 @@ class Library:
             tile = there.get("tiles", {}).get("%d/%d" % (k % 41, k // 41), there["tile"])
             tiles[k].squares, tiles[k].afar, tiles[k].maps, tiles[k].none = tile
         out.from_squares, out.from_afar, out.cut_short = 4321, 1234, there.get("cut", 0)
-        out.from_maps, out.slabs, out.slab_samples = there.get("maps", 0), 3, 12675
+        out.from_maps, out.slabs, out.slab_samples, out.specks = there.get("maps", 0), 3, 12675, 21
         self.put = [(p.map, p.x, p.y, p.z) for p in puts[:put_count]]
         assert self.plan.get("any_puts") or self.put == [tuple(p) for p in there.get("puts", [])], self.put
         for k, (number, *_) in enumerate(self.put):

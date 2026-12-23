@@ -26,7 +26,7 @@ import struct
 import sys
 import time
 
-ABI = 6                                  # EN_DK_ABI of eldennet_devkit.h
+ABI = 7                                  # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -88,7 +88,8 @@ class _Pieces(ctypes.Structure):
 
 class _Land(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
-        "side", "bytes", "from_squares", "from_afar", "from_maps", "slabs", "slab_samples", "cut_short", "area")] + [
+        "side", "bytes", "from_squares", "from_afar", "from_maps", "slabs", "slab_samples", "specks",
+        "cut_short", "area")] + [
         ("west", ctypes.c_int32), ("north", ctypes.c_int32), ("squares", _Pieces), ("afar", _Pieces)]
 
 
@@ -108,7 +109,8 @@ class _Cell(ctypes.Structure):
 class _Cave(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "cells", "seeds", "standing", "on_top", "other_way", "against_the_clock", "layers", "reached", "backdrops",
-        "coarse", "widest", "narrowest_backdrop", "cut_short")] + [("pieces", _Pieces)]
+        "coarse", "widest", "narrowest_backdrop", "cut_short", "turned", "tilted", "turned_with", "turned_against")] + [
+        ("pieces", _Pieces)]
 
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)

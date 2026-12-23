@@ -29,7 +29,8 @@ PLAN = {"tables": {}, "masks": MASKS, "tiles": TILES, "side": 256, "land": {"0":
 HEIGHTS = {"op": "draw_heights", "name": "ground", "sheet": 0}
 FLOOR = {"op": "draw_floor", "name": "floor", "map": "m31_05_00_00"}
 CELLS = [[-1, 4, 1.0], [0, 4, 1.0], [0, 5, 1.0], [0, 7, 21.0]]
-FLOORS = {"31050000": {"cells": CELLS, "counts": [30, 25, 20, 3, 1, 90, 40, 2, 5, 640, 3000, 0], "pieces": GOOD}}
+FLOORS = {"31050000": {"cells": CELLS, "counts": [30, 25, 20, 3, 1, 90, 40, 2, 5, 640, 3000, 0, 6, 2, 11, 4],
+                       "pieces": GOOD}}
 
 
 CONVERTED = ({"op": "fetch_rows", "as": "t", "param": "WorldMapLegacyConvParam", "fields": ["id", *conversion.FIELDS]},)
@@ -113,9 +114,10 @@ class HeightsTest(tt.ReaderBase):
                           (0, 0, 0, 255)])
         said = self.said(seq)
         for want in ("the squares' own ground: 900 placement files read and 3 not, 2400 models read and 2 not, 4993 put "
-                     "in their places, 7 turned ones left out, 1 parts of models not read (first reason: ",
+                     "in their places, 7 turned ones or without a place left out, 1 parts of models not read (first reason: ",
                      "the far view's ground: 1 placement files read and 0 not, 60 models read and 0 not, 70 put",
-                     "3 level squares that touch no ground round them taken away, 12,675 samples of them",
+                     "3 level squares that touch no ground round them taken away, 12,675 samples of them; 21 models "
+                     "under 32 m across left out",
                      "4,321 samples from the squares, 1,234 from the far view, 0 from the maps put there; of 1,681 tiles 2 "
                      "have the squares' ground alone, 1 both, 1 the far view's alone, 1,677 none, and 0 have some of the "
                      "maps'", "not compared with where characters stand",
@@ -196,7 +198,9 @@ class HeightsTest(tt.ReaderBase):
                      "m12_07_00_00 is left out: 2 rows put it in places up to 500 metres apart",
                      "m12_09_00_00 is left out: no conversion row leads from it to that sheet",
                      "m12_01_00_00: 900 placement files read", "2 backdrops and 5 models for afar left out; the widest taken "
-                     "is 640 m across, the narrowest backdrop 3000 m",
+                     "is 640 m across, the smallest backdrop 3000 m",
+                     "m12_01_00_00: 6 turned ones: 11 characters stand on a floor of theirs when turned with the clock, 4 when "
+                     "turned against the clock; put as turned with the clock; 2 turned in another way left out",
                      "20 of them on the one shown and 5 under it", "4 cells of floor",
                      "m12_02_00_00 is left out: the game has no map of that number",
                      "777 from the maps put there", "and 1 have some of the maps'",
@@ -336,7 +340,7 @@ class HeightsTest(tt.ReaderBase):
     def test_the_helper_s_forms_are_the_library_s(self):
         sizes = [ctypes.sizeof(t) for t in (devkit_helper._Pieces, devkit_helper._Land, devkit_helper._TileGround,
                                             devkit_helper._Cell, devkit_helper._Cave, devkit_helper._Put)]
-        self.assertEqual(sizes, [32, 108, 16, 8, 84, 32])
+        self.assertEqual(sizes, [32, 112, 16, 8, 100, 32])
         self.assertLessEqual(devkit_helper.PART, devkit_text.FRAME_MAX)
         self.assertEqual(devkit_helper.TILES, heights.TILES ** 2)
         self.assertEqual(heights.SIDE, 64 * heights.TILES + 1)

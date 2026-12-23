@@ -57,7 +57,7 @@ class Pieces:
         said = "%d placement files read and %d not, %d models read and %d not, %d put in their places" % (
             self.maps, self.maps_refused, self.pieces, self.pieces_refused, self.placed - self.left_out)
         if self.left_out:
-            said += ", %d turned ones left out" % self.left_out
+            said += ", %d turned ones or without a place left out" % self.left_out
         if self.meshes_refused:
             said += ", %d parts of models not read" % self.meshes_refused
         why = "a file the map names isn't there" if self.why == NOT_FOUND else devkit_text.words(self.why)
@@ -384,7 +384,20 @@ def widths(floor: Floor) -> str:
     c = floor.counts
     said = "%d backdrops and %d models for afar left out; the widest taken is %d m across" % (
         c["backdrops"], c["coarse"], c["widest"])
-    return own(said + (", the narrowest backdrop %d m" % c["narrowest_backdrop"] if c["backdrops"] else ""))
+    # Not "narrowest": the game has a name inside that word, so the exported log would leave the whole line out (S49).
+    return own(said + (", the smallest backdrop %d m" % c["narrowest_backdrop"] if c["backdrops"] else ""))
+
+
+def turns(floor: Floor) -> str:
+    """Which way round the map's turned models go, as its characters say; "" when it has none."""
+    c = floor.counts
+    if not c["turned"] and not c["tilted"]:
+        return ""
+    a, b = c["turned_with"], c["turned_against"]
+    return own("%d turned ones: %d characters stand on a floor of theirs when turned with the clock, %d when turned "
+               "against the clock; %s; %d turned in another way left out" % (
+                   c["turned"], a, b, "left out, as neither has more" if a == b
+                   else "put as turned %s the clock" % ("with" if a > b else "against"), c["tilted"]))
 
 
 def seen_by(floor: Floor) -> str:

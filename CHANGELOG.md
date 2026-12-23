@@ -13,6 +13,16 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 
 
+## 0.2.56 - 2026-12-23
+
+- New: `draw_heights` and `draw_floor` show the pieces of a map that are turned (S114). EldenNet's reader tries both ways
+  round and takes the one that more of the map's characters stand on; the log says how many stood on each.
+- Changed: specks in empty squares of sea are gone from the ground, and so is the wide land round a castle that passed for
+  its floor. The log says how many models were left out for their size.
+- Fixed: the exported log left out each map's line that said how wide its models are, when it had a backdrop: one word of
+  ours holds one of the game's names. The line now says it in other words.
+- Needs EldenNet's devkit package devkit.11 (interface 7), and that package needs this version.
+
 ## 0.2.55 - 2026-12-23
 
 - Fixed: `draw_heights` failed with "EldenNet's reader could not be used (ArgumentError)". The helper process still

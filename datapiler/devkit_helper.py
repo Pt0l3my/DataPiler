@@ -31,7 +31,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 14                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 15                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -118,11 +118,21 @@ class _Talk(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("talk", "step", "flag", "on", "ways", "asks", "ask", "set", "clear")]
 
 
+class _Set(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "step", "flag", "event", "on", "how", "after", "ways", "asks", "ask", "set", "clear")]
+
+
+class _TalkFlag(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("talk", "turn", "flag", "does")]
+
+
 class _TalkCount(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "files", "talks", "unread", "why", "amiss", "given", "begun", "states", "unreached", "calls", "lost", "words", "odd",
         "sets", "unsettled", "elsewhere", "cut_short")] + [
-        ("takers", ctypes.c_uint32 * 24), ("odd_at", ctypes.c_uint32 * 16), ("head", ctypes.c_uint32 * 27)]
+        ("takers", ctypes.c_uint32 * 24), ("odd_at", ctypes.c_uint32 * 16), ("head", ctypes.c_uint32 * 27),
+        ("differs", ctypes.c_uint32 * 10), ("came_to", ctypes.c_uint32 * 6)]
 
 
 class _Mask(ctypes.Structure):
@@ -189,6 +199,8 @@ _TakeFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeBody = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeSwitch = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTalk = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeSet = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeTalkFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -277,6 +289,12 @@ def _declare(lib) -> None:
         lib.en_dk_talks.restype = ctypes.c_int32
         lib.en_dk_talks.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                     ctypes.c_uint32, _TakeTalk, ctypes.c_void_p, ctypes.POINTER(_TalkCount)]
+        lib.en_dk_sets.restype = ctypes.c_int32
+        lib.en_dk_sets.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                   _TakeSet, ctypes.c_void_p, ctypes.POINTER(_SwitchCount)]
+        lib.en_dk_talk_flags.restype = ctypes.c_int32
+        lib.en_dk_talk_flags.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                         _TakeTalkFlag, ctypes.c_void_p, ctypes.POINTER(_TalkCount)]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -417,6 +435,10 @@ def read(ask: dict, out: _Out) -> None:
             _places(lib, games, ask["maps"], int(ask["types"]), out)
         elif "characters" in ask:
             _switches(lib, games, ask["scripts"], ask["characters"], out)
+        elif "sets" in ask:
+            _sets(lib, games, ask["scripts"], ask["sets"], out)
+        elif "named" in ask:
+            _talk_flags(lib, games, ask["talks"], ask["named"], out)
         elif "talks" in ask:
             _talks(lib, games, ask["talks"], ask["flags"], out)
         elif "flags" in ask:
@@ -500,6 +522,18 @@ def _talks(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> N
     numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
     _maps(lib, games, maps, b"K", "talks", _Talk, _TakeTalk, _TalkCount, lambda game, number, callback, room, count:
           lib.en_dk_talks(game, number, numbers, len(wanted), 1, callback, room, count), out)
+
+
+def _sets(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> None:
+    numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
+    _maps(lib, games, maps, b"E", "script", _Set, _TakeSet, _SwitchCount, lambda game, number, callback, room, count:
+          lib.en_dk_sets(game, number, numbers, len(wanted), callback, room, count), out)
+
+
+def _talk_flags(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> None:
+    numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
+    _maps(lib, games, maps, b"L", "talks", _TalkFlag, _TakeTalkFlag, _TalkCount, lambda game, number, callback, room, count:
+          lib.en_dk_talk_flags(game, number, numbers, len(wanted), callback, room, count), out)
 
 
 def _tiles(lib, games: list, sheet: int, level: int, shrink: int, pieces: "str | int", whole: bool, out: _Out) -> None:

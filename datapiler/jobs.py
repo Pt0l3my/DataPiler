@@ -23,8 +23,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
-from . import VERSION, conversion, devkit_text, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
-from . import items, places, switches, talks, textdb, textures
+from . import VERSION, conversion, devkit_text, event_asks, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
+from . import items, places, switches, talk_lists, talks, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -35,7 +35,7 @@ MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
-       "read_switches", "read_talks", "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
+       "read_switches", "read_asks", "read_talks", "list_talks", "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
        "check_items", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
@@ -67,7 +67,8 @@ MAX_QUESTIONS = 128                      # check_names and check_items, over the
 MAX_ASKS = 2                             # how often a job asks about one number, each time with other words (DP38)
 MAX_WORDS = 3                            # the words of one question (DP38)
 WORD_LETTERS = (3, 32)                   # the letters of one word (DP38)
-MAX_FLAGS = 200                          # read_flags and read_talks, over the whole job (DP44, DP52)
+MAX_FLAGS = 200                          # read_flags, read_asks and read_talks, over the whole job (DP44, DP52, DP53)
+MAX_TALKS = talk_lists.TALKS_MOST        # list_talks, over the whole job (DP54)
 MAX_CHARACTERS = 500                     # rows of the table of characters: read_switches, over the whole job (DP50)
 MAX_SHARE_TABLES = 32
 MAX_COLUMNS = 64
@@ -120,13 +121,18 @@ ARGS: dict[str, dict[str, bool]] = {
     # S123 (DP50): which flags those scripts ask before they switch a character that the job names on or off
     "read_switches": {"as": True, "characters": True},
     # S125 (DP52): where the game's talk scripts set or clear a flag that the job names, and which flags they ask before
-    "read_talks": {"as": True, "flags": True},
+    # S126 (DP53): or a flag that an earlier read_asks found, by that step's table
+    "read_talks": {"as": True, "flags": False, "from": False},
+    # S126 (DP53): which flags the event scripts ask before they set a flag that the job names
+    "read_asks": {"as": True, "flags": True, "clears": False},
+    # S127 (DP54): every flag that the talk scripts named by the job set, clear or ask
+    "list_talks": {"as": True, "talks": True},
     "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
          "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags",
-         "read_switches", "read_talks")
+         "read_switches", "read_asks", "read_talks", "list_talks")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -172,6 +178,8 @@ GREAT_FIGHTS = "great_fights"  # DP43's label: a share file of the fights' numbe
 SCRIPT_FLAGS = "script_flags"  # DP44's label: a share file of the places that set a flag, for research (S119)
 SCRIPT_SWITCHES = "script_switches"  # DP50's label: a share file of what the scripts ask before they switch a character (S123)
 TALK_FLAGS = "talk_flags"      # DP52's label: a share file of the steps of talk scripts that set such a flag (S125)
+EVENT_ASKS = "event_asks"      # DP53's label: a share file of what the scripts ask before they set such a flag (S126)
+TALK_LISTS = "talk_lists"      # DP54's label: a share file of the flags of the talks that the job names (S127)
 # The research labels (DP21, DP37; S99), each with the params whose rows it lets into a share file whole, as fetch_rows
 # read them or a per-row filter of them, for research only; such a file is never committed. A label lets only its own
 # params' rows through, and every other table keeps DP8. Both checks use this one table: the job's (op_write_share)
@@ -190,10 +198,15 @@ SWITCHES_RULE = ("which flags the game's event scripts ask before they switch a 
                  "research alone, marked with the note `script_switches` (DP50)")
 TALKS_RULE = ("where the game's talk scripts set a flag or clear it, and what they ask before, goes into a share file for "
               "research alone, marked with the note `talk_flags` (DP52)")
+ASKS_RULE = ("which flags the game's event scripts ask before they set a flag goes into a share file for research alone, "
+             "marked with the note `event_asks` (DP53)")
+LISTS_RULE = ("which flags a talk script sets, clears and asks goes into a share file for research alone, marked with the note "
+              "`talk_lists` (DP54)")
 # What the game's scripts gave, by the step that read it: the label a share file of it needs, and the words that say so.
 SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIPT_FLAGS, FLAGS_RULE),
                 "read_switches": (SCRIPT_SWITCHES, SWITCHES_RULE),
-                "read_talks": (TALK_FLAGS, TALKS_RULE)}
+                "read_talks": (TALK_FLAGS, TALKS_RULE), "read_asks": (EVENT_ASKS, ASKS_RULE),
+                "list_talks": (TALK_LISTS, LISTS_RULE)}
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
@@ -405,7 +418,8 @@ class _Checker:
         self.families: set[str] = set()
         self.source_param: dict[int, str] = {}      # ops[i] -> the param its fetch_rows reads (DP21)
         self.questions = 0                           # of every check_names and check_items so far (DP38, DP47)
-        self.flags = 0                               # of every read_flags and read_talks so far (DP44, DP52)
+        self.flags = 0                               # of every read_flags, read_asks and read_talks so far (DP44)
+        self.talks = 0                               # of every list_talks so far (DP54)
         self.characters = 0                          # of every read_switches so far (DP50)
         self.asked: dict[tuple[str, int], list[frozenset[str]]] = {}   # what a question names -> the words of each about it
         self.checked: dict[str, set[str]] = {}       # param -> the fields an earlier check_fields names (DP24)
@@ -763,13 +777,54 @@ class _Checker:
 
     def op_read_talks(self, place: str, i: int, o: dict) -> None:
         # S125 (DP52): the steps of talk scripts that set or clear a flag named here, for a share file that says what it is for.
+        # S126 (DP53): or a flag that an earlier step found event scripts to ask, by that step's table.
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if ("flags" in o) == ("from" in o):
+            self.add(place, "needs `flags`, or `from` with the table of an earlier read_asks, and not both", i)
         if "flags" in o:
             self.flag_list(place + ".flags", o["flags"], i)
+        if "from" in o:
+            source = self.ref(place + ".from", o["from"], i)
+            lin = self.lineage.get(source[0]) if source is not None else None
+            if source is not None and not (lin is not None and lin.source_op == "read_asks" and
+                                           source[1] == list(event_asks.COLUMNS)):
+                self.add(place + ".from", "`%s` is not a table that read_asks made, whole or filtered (DP53)" % source[0], i)
         if as_ is not None:
             self.tables[as_] = list(talks.COLUMNS)
             self.lineage[as_] = Lineage("raw", i, "read_talks", None, (), True, False,
                                         "comes straight from read_talks (ops[%d])" % i, talks.REFERENCES)
+
+    def op_read_asks(self, place: str, i: int, o: dict) -> None:
+        # S126 (DP53): what the scripts ask before they set a flag named here, for a share file that says what it is for.
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if "flags" in o:
+            self.flag_list(place + ".flags", o["flags"], i)
+        if "clears" in o and not isinstance(o["clears"], bool):
+            self.add(place + ".clears", "must be true or false", i)
+        if as_ is not None:
+            self.tables[as_] = list(event_asks.COLUMNS)
+            self.lineage[as_] = Lineage("raw", i, "read_asks", None, (), True, False,
+                                        "comes straight from read_asks (ops[%d])" % i, event_asks.REFERENCES)
+
+    def op_list_talks(self, place: str, i: int, o: dict) -> None:
+        # S127 (DP54): the flags of the talk scripts named here, for a share file that says what it is for.
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if "talks" in o:
+            self.talk_list(place + ".talks", o["talks"], i)
+        if as_ is not None:
+            self.tables[as_] = list(talk_lists.COLUMNS)
+            self.lineage[as_] = Lineage("raw", i, "list_talks", None, (), True, False,
+                                        "comes straight from list_talks (ops[%d])" % i, talk_lists.REFERENCES)
+
+    def talk_list(self, place: str, v: object, i: int) -> None:
+        if not isinstance(v, list) or not v:
+            self.add(place, "must be a list of the talks' numbers", i)
+            return
+        self.talks += len(v)
+        if self.talks > MAX_TALKS:
+            self.add(place, "a job names %d talks at most (DP54)" % MAX_TALKS, i)
+            return
+        self.numbers(place, v, i, talks.TALK_MOST, "not a talk's number (a whole number from 1 to 999,999,999)")
 
     def character_list(self, place: str, v: object, i: int) -> None:
         if not isinstance(v, list) or not v:
@@ -1429,6 +1484,8 @@ _CHECKS = {
     "read_flags": _Checker.op_read_flags,
     "read_switches": _Checker.op_read_switches,
     "read_talks": _Checker.op_read_talks,
+    "read_asks": _Checker.op_read_asks,
+    "list_talks": _Checker.op_list_talks,
 }
 
 
@@ -1654,9 +1711,18 @@ def _line(o: dict) -> str:
                 "EldenNet's devkit: the map, the body, the event, which of the two, and up to eight flags - numbers only"
                 % _plural(len(o["characters"]), "character", "characters"))
     if op == "read_talks":
-        return ("where your game's own talk scripts set or clear %s that the job names, and which of these and up to eight other "
+        return ("where your game's own talk scripts set or clear %s, and which of the job's flags and up to eight other "
                 "flags they ask on the way there, through EldenNet's devkit - numbers only, nothing that is said, and no talk's own number"
-                % _plural(len(o["flags"]), "flag", "flags"))
+                % (_plural(len(o["flags"]), "flag", "flags") + " that the job names" if "flags" in o else
+                   "the flags that the event scripts ask, as `%s` has them" % o["from"]))
+    if op == "read_asks":
+        return ("which flags your game's own event scripts ask before they set %s that the job names%s, through EldenNet's devkit: "
+                "the map, the event's number, and of the flags asked the job's own and up to eight others - numbers only"
+                % (_plural(len(o["flags"]), "flag", "flags"), ", or take one back" if o.get("clears") else ""))
+    if op == "list_talks":
+        return ("which flags %s of your game's own set, clear and ask, through EldenNet's devkit - numbers only, %d rows at most, "
+                "nothing that is said, and no talk's own number"
+                % (_plural(len(o["talks"]), "talk script", "talk scripts"), talk_lists.ROWS_MOST))
     if op == "read_map_tiles":
         return ("the map tiles exported from Smithbox, anywhere in DataPiler's folder: sheet, level, column, row, code "
                 "and size - no image is opened beyond its size")
@@ -1921,9 +1987,17 @@ def summary(job: Job) -> str:
             reads.append("which flags the game's event scripts ask before they switch %s on or off, through EldenNet's devkit"
                          % _plural(sum(len(o["characters"]) for o in ops), "character that the job names",
                                    "characters that the job names"))
-        elif op == "read_talks":
-            reads.append("where the game's talk scripts set or clear %s, through EldenNet's devkit" % _plural(
+        elif op == "read_asks":
+            reads.append("which flags the game's event scripts ask before they set %s, through EldenNet's devkit" % _plural(
                 sum(len(o["flags"]) for o in ops), "flag that the job names", "flags that the job names"))
+        elif op == "read_talks":
+            named = sum(len(o.get("flags", ())) for o in ops)
+            reads.append("where the game's talk scripts set or clear %s, through EldenNet's devkit" % _and([
+                *([_plural(named, "flag that the job names", "flags that the job names")] if named else []),
+                *(["the flags that the event scripts ask"] if any("from" in o for o in ops) else [])]))
+        elif op == "list_talks":
+            reads.append("which flags %s of the game's set, clear and ask, through EldenNet's devkit" % _plural(
+                sum(len(o["talks"]) for o in ops), "talk script", "talk scripts"))
         elif op == "index_places":
             reads.append("the placed characters of %s through EldenNet's devkit" % (
                 "every map" if any(o["maps"] == "all" for o in ops) else _maps_short(_once(m for o in ops
@@ -2067,6 +2141,10 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(switches.COLUMNS)
         elif op == "read_talks":
             tables[o["as"]] = list(talks.COLUMNS)
+        elif op == "read_asks":
+            tables[o["as"]] = list(event_asks.COLUMNS)
+        elif op == "list_talks":
+            tables[o["as"]] = list(talk_lists.COLUMNS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

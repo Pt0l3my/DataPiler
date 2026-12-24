@@ -7,14 +7,16 @@ one refuses; that is what this is for (0.2.54 failed so).
 The library is the one that EldenNet's own tests build: it takes an invented game's archives. The game is written with
 the writers of EldenNet's `devkit/tests/library_test.py`: three map sheets that fill a part of their frame, ground in
 both open worlds, eight caves and ten castles, and one more map where scripts switch the first two characters that a job
-names, by a number of their own and by a group's, and talks that set and clear the first two flags that a job names. Smithbox's rows come from the tests' stand-in, one for each map that a job
-puts on a sheet. What reads on several threads does so on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
+names, by a number of their own and by a group's, one script sets the first flag that a job names once another is set, and
+talks set and clear the first two flags and set that other one, those that a job names among them. Smithbox's rows come
+from the tests' stand-in, one for each map that a job puts on a sheet. What reads on several threads does so on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
 Linux only."""
 
 import argparse
 import importlib.util
 import json
 import random
+import struct
 import sys
 import time
 import unittest
@@ -36,7 +38,7 @@ def writers(checkout: Path):
     return module
 
 
-def write_game(w, folder: Path, characters: list[int], flags: list[int]) -> None:
+def write_game(w, folder: Path, characters: list[int], flags: list[int], named: list[int]) -> None:
     h, rng = w.helpers(), random.Random(3)
     key = h.pair(rng)
     files = {**w.LAND, **w.CAVE_FILES, **{p.replace("m60", "m61"): c for p, c in w.LAND.items()}}
@@ -58,14 +60,17 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int]) -> None
               (2, 0, 0, (second, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),
               *[(2, 0, 0, (4, 0), (0, 0, 0), (0, 0, 0), w.NONE8)] * CROWD]
     files["/map/mapstudio/m13_00_00_00.msb.dcx"] = w.placement(["c1230"], stands)
-    files["/event/m13_00_00_00.emevd.dcx"] = w.script(w.SWITCHING)
     first, second = (*flags, 5, 6)[:2]
+    asks = (62, [(1003, 2, struct.pack("<BBBxI", 1, 1, 0, 3_443)), (2003, 66, struct.pack("<III", 0, first, 1))], [])
+    files["/event/m13_00_00_00.emevd.dcx"] = w.script([
+        (0, [*w.SWITCHING[0][1], (2000, 0, struct.pack("<2I", 0, 62))], []), *w.SWITCHING[1:], asks])
     talks = [w.talk_script([([(w.is_set(3_443), 1), (w.is_set(3_473), 2), (w.plain(1), 3)], []),
                             ([(w.is_set(3_453), 3), (w.plain(1), 2)], []), ([], [w.set_flag(first, 1)]), ([], [])]),
-             w.talk_script([([], [w.set_flag(second, 0)])])]
+             w.talk_script([([(w.is_set(3_443), 1), (w.plain(1), 2)], []), ([], [w.set_flag(3_443, 1)]),
+                            ([], [w.set_flag(second, 0)])])]
     for name in ("m13_00_00_00", "m14_00_00_00"):
         files["/script/talk/%s.talkesdbnd.dcx" % name] = h.binder(
-            [("t%09d.esd" % n, talks[n % 2]) for n in (1000, 712_000_001, 712_000_002)])
+            [("t%09d.esd" % n, talks[n % 2]) for n in (1000, 712_000_001, 712_000_002, *named)])
     index, data = h.archive(rng, files, key)
     (folder / "invented.bhd").write_bytes(index)
     (folder / "invented.bdt").write_bytes(data)
@@ -103,9 +108,9 @@ def main() -> int:
             return False
 
         def runTest(self):
-            named, flags = ([n for o in json.loads(self.path.read_bytes())["ops"] for n in o.get(k, ())]
-                            for k in ("characters", "flags"))
-            write_game(writers(a.eldennet), self.game_dir, named, flags)
+            named, flags, talks = ([n for o in json.loads(self.path.read_bytes())["ops"] for n in o.get(k, ())]
+                                   for k in ("characters", "flags", "talks"))
+            write_game(writers(a.eldennet), self.game_dir, named, flags, talks)
             self.put_library(body=a.library.read_bytes())
             raw = self.path.read_bytes()
             job = json.loads(raw)

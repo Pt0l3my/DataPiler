@@ -53,8 +53,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP51 (a slider for the processor's threads, 2026-12-24), the owner's request.
   DP52 (a): the talk scripts read for flags that the job names, asked and answered through EldenNet's Lodestar session
   (2026-12-24).
-  **DP53 is open:** which flags an event script checks before it sets or clears a flag that the job names.
-  **DP54 is open:** every flag of a talk script that the job names, as for the two talks of Ranni's doll.
+  DP53 (a): which flags an event script checks before it sets or clears a flag that the job names, and the talk scripts looked
+  through for those. DP54 (a): every flag of a talk script that the job names, ten talks a job. Both on 2026-12-24.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1283,7 +1283,7 @@ asks isn't told.
 
 ## DP53
 
-**What an event script checks before it sets a flag that the job names** · *2026-12-24 · Open*
+**What an event script checks before it sets a flag that the job names** · *2026-12-24 · Decided: (a)*
 
 **Question.** May a job also tell which flags the game's event scripts check before they set or clear a flag that the job names, and
 look in the same run for the talk scripts that set those flags?
@@ -1300,13 +1300,22 @@ what is checked only for steps that switch a character on or off.
 - **(b) The events only.** The same without the second look. It takes a second run for the talks.
 - **(c) No.** The steps without a number stay silent until they are confirmed in play.
 
+**Decision.** (a).
+
+**Owner's words.** "Allow both checks" (2026-12-24), to this question and DP54's.
+
 **What it gives up.** More flags leave the PC that nobody named: those that an event checks before a step that EldenNet looks for.
+
+**As built, 2026-12-24 (S126).** The step is `read_asks`, its label `event_asks`. It tells the steps that set a named flag, and those
+that take one back only when the job wants them, as one event often takes back all of a character's stages. `read_talks` takes the
+flags found from its table. The job doesn't name these, so in a talk's step they count towards the eight. The rows of both steps
+count together towards the 3,000.
 
 **Follows from.** DP44, DP50 and DP52; EldenNet's y1.68.
 
 ## DP54
 
-**Every flag of a talk script that the job names** · *2026-12-24 · Open*
+**Every flag of a talk script that the job names** · *2026-12-24 · Decided: (a)*
 
 **Question.** May a job name a few talk scripts of EldenNet's characters, and tell every flag that these set, clear or check, by number?
 
@@ -1321,6 +1330,14 @@ The bounds of DP52 rule out a list of every flag and say that anything else need
 - **(b) Yes, for the doll's two talks alone.**
 - **(c) No.** The doll's steps stay without a number until they are found in play.
 
+**Decision.** (a).
+
+**Owner's words.** "Allow both checks" (2026-12-24), to this question and DP53's.
+
 **What it gives up.** Flags leave the PC that nobody named: all those of a named talk.
+
+**As built, 2026-12-24 (S127).** The step is `list_talks`, its label `talk_lists`. A talk that would take the job past 500 rows is left
+out whole, in the job's order, and the log says so. A script can also ask for several flags at once, read as one number: the
+first of them is told as checked, and the log counts how often.
 
 **Follows from.** DP52; EldenNet's y1.67 and y1.68.

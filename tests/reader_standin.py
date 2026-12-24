@@ -15,8 +15,10 @@ map that is not in it is not there. "bodies": {"<map's number>": {"answer", "cha
 "scripts": {"<map's number>": {"answer", "amiss", "shared": numbers; "header": numbers; "fights": [[what, kind, event,
 entity, number, after], ...], "flags": [[flag, event, sets, how, kind, first, last], ...], "ranges", "odd_ranges": numbers, "switches":
 [[body, event, on, after, asks, ways, eight flags, eight set, eight clear], ...]}}, likewise; of its flags and switches those are handed
-over that were asked for. "talks": {"<map's number>": {"answer", "unread", "odd": numbers; "head", "takers", "odd_at": numbers; "steps": [[talk, step,
-flag, on, ways, asks, ask, set, clear], ...]}}, likewise; a step 0 says that a talk is there.
+over that were asked for; "sets": [[step, flag, event, on, how, after, ways, asks, ask, set, clear], ...], the same.
+"talks": {"<map's number>": {"answer", "unread", "amiss", "odd": numbers; "head", "takers", "odd_at", "differs", "came_to":
+numbers; "steps": [[talk, step, flag, on, ways, asks, ask, set, clear], ...], "flags": [[talk, turn, flag, does], ...]}},
+likewise; a step or turn 0 says that a talk is there.
 "masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
 colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
@@ -65,7 +67,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 14)
+        return self.plan.get("abi", 15)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -193,10 +195,28 @@ class Library:
         return self._script(game, number, context, self.switch, records, take, count._obj, (
             ("switches", 50), ("unreached", 1), ("jumps", 70), ("lost_jumps", there.get("lost_jumps", 2)), ("passed_over", 3)))
 
-    def en_dk_talks(self, game, number, wanted, wanted_count, besides, take, context, count):
-        assert game.value == 1 and 0 < wanted_count <= 1024 and besides == 1
-        time.sleep(self.plan.get("sleep", 0))
+    def en_dk_sets(self, game, number, wanted, wanted_count, take, context, count):
+        assert 0 < wanted_count <= 1024
         asked = [wanted[k] for k in range(wanted_count)]
+        return self._script(game, number, context, self.set, lambda t: [
+            s for s in t.get("sets", []) if s[1] in asked or t.get("stray")], take, count._obj, (
+            ("switches", 60), ("unreached", 1), ("jumps", 70), ("lost_jumps", 2), ("passed_over", 3)))
+
+    def en_dk_talk_flags(self, game, number, wanted, wanted_count, take, context, count):
+        assert 0 < wanted_count <= 10
+        asked = [wanted[k] for k in range(wanted_count)]
+        return self._talks(game, number, "flags", self.talk_flag, lambda f, there: f[1] == 0 or f[0] in asked or
+                           there.get("stray"), take, context, count)
+
+    def en_dk_talks(self, game, number, wanted, wanted_count, besides, take, context, count):
+        assert 0 < wanted_count <= 1024 and besides == 1
+        asked = [wanted[k] for k in range(wanted_count)]
+        return self._talks(game, number, "steps", self.talk, lambda s, there: s[1] == 0 or s[2] in asked or
+                           there.get("stray"), take, context, count)
+
+    def _talks(self, game, number, what, record, wanted, take, context, count):
+        assert game.value == 1
+        time.sleep(self.plan.get("sleep", 0))
         there = self.plan.get("talks", {}).get(str(number))
         if there is None:
             return 1
@@ -204,15 +224,16 @@ class Library:
             return there["answer"]
         c = count._obj
         c.files, c.unread, c.why = 9, there.get("unread", 0), 7 if there.get("unread") else 0
-        for name, many in (("head", 27), ("takers", 24), ("odd_at", 16)):
+        for name, many in (("head", 27), ("takers", 24), ("odd_at", 16), ("differs", 10), ("came_to", 6)):
             given = there.get(name, [])
             getattr(c, name)[:] = [*given, *[0] * (many - len(given))]
         for name, value in (("begun", 11), ("states", 500), ("unreached", 2), ("calls", 90), ("lost", 1), ("words", 800),
                             ("odd", there.get("odd", 3)), ("sets", 70), ("unsettled", 4), ("elsewhere", 5)):
             setattr(c, name, value)
-        for values in there["steps"]:
-            if values[1] == 0 or values[2] in asked or there.get("stray"):
-                step = self.talk()
+        c.amiss = there.get("amiss", 0)
+        for values in there.get(what, []):
+            if wanted(values, there):
+                step = record()
                 _fill(step, values)
                 if take(context, ctypes.addressof(step)):
                     return 10
@@ -352,6 +373,7 @@ def play(helper, plan: dict) -> None:
     Library.room = helper._Room
     Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
     Library.body, Library.switch, Library.talk = helper._Body, helper._Switch, helper._Talk
+    Library.set, Library.talk_flag = helper._Set, helper._TalkFlag
 
 
 if __name__ == "__main__":

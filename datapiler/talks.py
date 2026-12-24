@@ -1,7 +1,8 @@
 """Which flags the game's talk scripts set or clear, of those that a job names, and which they ask on the way there, read
 through EldenNet's devkit (DP52, settled S125). The job names the flags, and the reader hands over the steps that set or
 clear one of them (`devkit_helper.py`, `en_dk_talks`), each with the flags that are asked before it: those that the job
-names, and besides them eight others at most, else none.
+names, and besides them eight others at most, else none. Instead of naming them a job may take the flags that an earlier
+step of its own found the event scripts to ask (`event_asks.py`, DP53). Such flags count among the eight.
 
 A script is told by its block, the talk's number less its last six digits, and by its turn among the scripts of that
 block: neither the talk's number nor the map leaves the PC.
@@ -23,17 +24,15 @@ from typing import Callable, Iterable, Sequence
 
 from . import devkit_text, places, scripts
 
+TALK_MOST = 999_999_999                  # a talk's number: the nine digits of its script's name
 BLOCK = 1_000_000                        # the talks of one speaker, nearly always: 106 of 106 101 201
 ROWS_MOST = 3000                         # of the table: more than that, and the step fails (DP52)
-ASKS = 8                                 # flags told of one step besides those the job names: EN_DK_ASKS_MOST
-FLAGS_MOST = 200                         # that a job names: jobs.MAX_FLAGS
-MORE = 0x7FFFFFFF                        # EN_DK_ASKS_MORE: the script asks more than ASKS others, and none of them is told
-TOO_MANY = -1                            # the same in `flags`
-WAYS_MOST = 16                           # to one step that the reader tells apart
 HEAD = 27                                # numbers of a talk script's head
 TAKERS = 3                               # numbers of each thing that takes a flag: its bank, its kind, how often
 ODD_AT = 2                               # of each byte that isn't understood: the byte, how often
-LISTS = (("takers", 8 * TAKERS), ("odd_at", 8 * ODD_AT))
+DIFFERS = 10                             # numbers of a head that may differ: en_dk_talk_count's `differs`
+HEADS_TOLD = 3                           # maps' files whose first such head the log gives
+LISTS = (("takers", 8 * TAKERS), ("odd_at", 8 * ODD_AT), ("differs", DIFFERS), ("came_to", 6))
 
 # What read_talks makes, a row for each flag that a step asks, or one with `asked` 0. `script` is the script's turn in its
 # block, `step` the step's in its script. `flags` is how many flags are asked before the step, and `ways` how many ways lead
@@ -51,12 +50,7 @@ def _right(r: tuple) -> bool:
     _map, _talk, step, flag, on, ways, asks, ask, set_, clear = r
     if step == 0:                        # the script is there, and no more
         return not any(r[3:])
-    if flag == 0 or on not in (0, 1):
-        return False
-    if asks in (0, MORE):
-        return ask == set_ == clear == 0 and ways <= (WAYS_MOST if asks == 0 else 0)
-    return (asks <= ASKS + FLAGS_MOST and ask > 0 and ways <= WAYS_MOST and
-            (set_ | clear) >> max(ways, 1) == 0 and set_ & clear == 0)
+    return flag > 0 and on in (0, 1) and scripts.right_asks(ways, asks, ask, set_, clear)
 
 
 # a map's number, then the library's en_dk_talk: talk, step, flag, on, ways, asks, ask, set, clear
@@ -78,9 +72,21 @@ def candidates() -> list[int]:
     return places.candidates()
 
 
-def settle(got: scripts.Reading, wanted: Sequence[int]) -> list[tuple]:
-    """The rows as COLUMNS. A talk that several maps hold counts once; where its scripts differ, with the steps of each."""
-    named = set(wanted)
+def by_block(talks: Iterable[int]) -> dict[int, tuple[int, int]]:
+    """How each talk is told: its block, and its turn among those of `talks` that belong to it."""
+    out: dict[int, tuple[int, int]] = {}
+    turns: Counter = Counter()
+    for talk in sorted(set(talks)):
+        turns[talk // BLOCK] += 1
+        out[talk] = talk // BLOCK, turns[talk // BLOCK]
+    return out
+
+
+def settle(got: scripts.Reading, wanted: Sequence[int], named: Sequence[int] | None = None) -> list[tuple]:
+    """The rows as COLUMNS, of the flags `wanted`; `named` are those the job names itself, by default the same. A talk that
+    several maps hold counts once; where its scripts differ, with the steps of each."""
+    looked_for = set(wanted)
+    own = looked_for if named is None else set(named)
     found: dict[tuple[int, int, int], list[tuple]] = {}
     whose: dict[int, set[tuple]] = {}
     for map_, talk, step, *rest in got.rows:
@@ -88,20 +94,12 @@ def settle(got: scripts.Reading, wanted: Sequence[int]) -> list[tuple]:
         if step:
             found.setdefault((map_, talk, step), []).append(tuple(rest))
     for (_, talk, _), records in found.items():
-        heads = {r[:4] for r in records}
-        flag, on, ways, asks = records[0][:4]
-        asked = sorted(r[4:] for r in records if r[4])
-        if len(heads) != 1 or len(records) != max(len(asked), 1) or len(asked) != (0 if asks == MORE else asks) or \
-                len({a[0] for a in asked}) != len(asked) or sum(a[0] not in named for a in asked) > ASKS:
-            raise devkit_text.DevkitError("EldenNet's reader answered in a form DataPiler does not know")
-        whose[talk].add((flag, bool(on), TOO_MANY if asks == MORE else asks, ways, tuple(asked)))
-    turns: dict[int, int] = {}
+        flag, on = records[0][:2]
+        whose[talk].add((flag, bool(on), *scripts.asked_of(records, looked_for, own)))
     out = []
-    for talk in sorted(whose):
-        block = talk // BLOCK
-        turns[block] = turns.get(block, 0) + 1
+    for talk, turn in by_block(whose).items():
         for n, (flag, on, asks, ways, asked) in enumerate(sorted(whose[talk]), 1):
-            out += [(block, turns[block], n, flag, on, asks, ways, *a) for a in asked or ((0, 0, 0),)]
+            out += [(*turn, n, flag, on, asks, ways, *a) for a in asked or ((0, 0, 0),)]
     return out
 
 
@@ -119,14 +117,6 @@ def often(got: scripts.Reading, name: str, each: int) -> list[tuple[int, ...]]:
 def told(rows: Iterable[tuple], asked: Sequence[int]) -> dict[str, int]:
     """What the log says of the rows: numbers of numbers."""
     rows = list(rows)
-    steps = {r[:7] for r in rows}
-    sets, clears = ({s[3] for s in steps if s[4] is on} for on in (True, False))
-    needed: dict[tuple, bool] = {}
-    for r in rows:
-        whole = (1 << max(r[6], 1)) - 1
-        needed[r[:7]] = needed.get(r[:7], False) or whole in (r[8], r[9])
-    return {"asked": len(asked), "steps": len(steps), "scripts": len({s[:2] for s in steps}), "set": len(sets),
-            "cleared": len(clears), "never": len(set(asked) - sets - clears), "none": sum(1 for s in steps if s[5] == 0),
-            "some": sum(1 for s in steps if s[5] > 0), "many": sum(1 for s in steps if s[5] == TOO_MANY),
-            "ruled": sum(needed.values()), "several": sum(1 for s in steps if s[6] > 1),
-            "vague": sum(1 for s in steps if s[5] > 0 and s[6] == 0), "flags": len({r[7] for r in rows if r[7]})}
+    sets, clears = ({r[3] for r in rows if r[4] is on} for on in (True, False))
+    return {"asked": len(asked), "scripts": len({r[:2] for r in rows}), "set": len(sets), "cleared": len(clears),
+            "never": len(set(asked) - sets - clears), **scripts.told_of_steps(rows, 5)}

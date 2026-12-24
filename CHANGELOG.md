@@ -3,6 +3,19 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.68 - 2026-12-24
+
+- New: a job can ask which flags the game's event scripts check before they set a flag that it names (`read_asks`, DP53, S126): the
+  map, the event's number, and of the flags checked the job's own and up to eight others, each with whether it has to be set or
+  not. The steps that take a flag back are told when the job wants them. `read_talks` can then look for the flags found in the
+  talk scripts. At most 200 named flags and 3,000 rows a job, and a share file of it needs the new label `event_asks`.
+- New: a job can name up to ten talk scripts of EldenNet's characters and list every flag that they set, clear or check, in the
+  order of the script (`list_talks`, DP54, S127). At most 500 rows a job, and a share file of it needs the new label `talk_lists`.
+- Both give numbers only: no text, no number of a line, no name of a script and no number of a talk.
+- The log says which of its counts a talk script doesn't come to, and what it comes to instead. The lines about that were left out
+  of the last log, as they held a name of the game's.
+- Holds the reader devkit.20 (interface 15).
+
 ## 0.2.67 - 2026-12-24
 
 - New: a job can ask where the game's talk scripts set or clear a flag that it names, and which flags they check on the way there

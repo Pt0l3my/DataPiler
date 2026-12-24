@@ -69,7 +69,13 @@
             "$ref": "#/$defs/op_read_switches"
           },
           {
+            "$ref": "#/$defs/op_read_asks"
+          },
+          {
             "$ref": "#/$defs/op_read_talks"
+          },
+          {
+            "$ref": "#/$defs/op_list_talks"
           },
           {
             "$ref": "#/$defs/op_read_map_tiles"
@@ -1499,14 +1505,45 @@
         }
       }
     },
-    "op_read_talks": {
+    "op_read_asks": {
       "type": "object",
-      "description": "Where the talk scripts of the player's own game set or clear a flag that the job names, and which of these and up to eight other flags they ask on the way there, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each flag that a step asks, or one row for a step that asks none: block (the talk's number less its last six digits), script (its turn among the scripts of that block, from 1), step (the step's turn in the script), flag, sets (true: sets it, false: clears it), flags (how many are asked before the step, -1 for more than eight that the job does not name: then none is told), ways (how many ways lead to the step, at most 16; 0 when there are more or no flag is told), asked (one of the flags asked, 0 for none), set (the ways on which it has to be set: 1 for the first way, 2 for the second, 4 for the third and so on, added up) and clear (those on which it has to be clear, likewise; 0 in both: it is asked and either will do; with ways at 0, a 1 stands for every way). A talk goes round in circles: the ways are those of the first time. A flag without a row is set or cleared by no talk script that was read; the job's log counts the steps whose flag could not be settled. At most 200 flags a job, those of read_flags among them, and at most 3,000 rows, or the job fails. It may go to a share file for research only, with the label talk_flags (DP52).",
+      "description": "Which flags the event scripts of the player's own game ask before they set a flag that the job names, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each flag that a step asks, or one row for a step that asks none: map (0 for the script that belongs to none), event, step (the step's turn in this table among those of its event), flag, sets (true: sets it, false: takes it back), and then flags, ways, asked, set and clear as read_talks has them. Steps that take a flag back are told only with clears at true, as one event often takes back all of a character's stages. A flag that no row sets is set by no event script that was read: the game's own program may do it, or a talk (read_talks with from). At most 200 flags a job, those of read_flags and read_talks among them, and at most 3,000 rows a job together with those of read_talks, or the job fails. It may go to a share file for research only, with the label event_asks (DP53).",
       "additionalProperties": false,
       "required": [
         "op",
         "as",
         "flags"
+      ],
+      "properties": {
+        "op": {
+          "const": "read_asks"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "flags": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        },
+        "clears": {
+          "type": "boolean"
+        }
+      }
+    },
+    "op_read_talks": {
+      "type": "object",
+      "description": "Where the talk scripts of the player's own game set or clear a flag that the job names (flags), or one that the event scripts ask as an earlier read_asks found (from, that step's table, whole or filtered), and which of the job's flags and up to eight others they ask on the way there, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each flag that a step asks, or one row for a step that asks none: block (the talk's number less its last six digits), script (its turn among the scripts of that block, from 1), step (the step's turn in the script), flag, sets (true: sets it, false: clears it), flags (how many are asked before the step, -1 for more than eight that the job does not name: then none is told), ways (how many ways lead to the step, at most 16; 0 when there are more or no flag is told), asked (one of the flags asked, 0 for none), set (the ways on which it has to be set: 1 for the first way, 2 for the second, 4 for the third and so on, added up) and clear (those on which it has to be clear, likewise; 0 in both: it is asked and either will do; with ways at 0, a 1 stands for every way). A talk goes round in circles: the ways are those of the first time. A flag without a row is set or cleared by no talk script that was read; the job's log counts the steps whose flag could not be settled. At most 200 flags a job, those of read_flags and read_asks among them, and at most 3,000 rows a job together with those of read_asks, or the job fails. It may go to a share file for research only, with the label talk_flags (DP52, DP53).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as"
       ],
       "properties": {
         "op": {
@@ -1524,6 +1561,50 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4294967295
+          }
+        },
+        "from": {
+          "$ref": "#/$defs/table"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "flags"
+          ]
+        },
+        {
+          "required": [
+            "from"
+          ]
+        }
+      ]
+    },
+    "op_list_talks": {
+      "type": "object",
+      "description": "Every flag that a few talk scripts of the player's own game set, clear or ask, by the talks' numbers, read through EldenNet's devkit; needs no Smithbox, and waits while the game runs. The talks are those of characters that EldenNet has. Makes a table of numbers, in the order of each script: block (the talk's number less its last six digits), script (its turn among the scripts of that block, from 1), order (the flag's turn in the script), flag and does (1: sets it, 2: clears it, 3: asks for it). What is asked on the way to a step is not told. At most 10 talks a job and 500 rows: a talk that would take the job past that is left out whole, in the order of the list, and the job's log says so. It may go to a share file for research only, with the label talk_lists (DP54).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "talks"
+      ],
+      "properties": {
+        "op": {
+          "const": "list_talks"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "talks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
           }
         }
       }
@@ -1884,7 +1965,9 @@
               "great_fights",
               "script_flags",
               "script_switches",
-              "talk_flags"
+              "talk_flags",
+              "event_asks",
+              "talk_lists"
             ]
           }
         }

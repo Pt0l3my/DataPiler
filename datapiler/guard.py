@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 SHARE_FORMAT = "datapiler-share/1"
 LABELS: tuple[str, ...] = ("named_only", "vanilla_rows", "loaded_maps_only", "summary", "map_coords",
                            "key_layout", "maps_unread", "great_fights", "script_flags",
-                           "script_switches", "talk_flags")   # ours; snake_case ASCII
+                           "script_switches", "talk_flags", "event_asks", "talk_lists")   # ours; snake_case ASCII
 ENUMS: dict[str, tuple[str, ...]] = {"source": ("server", "guided")}
 MAX_BYTES = 4 * 1024 * 1024
 MAX_VALUES = 200_000
@@ -225,6 +225,10 @@ def fixed_words() -> frozenset[str]:
     words.update(c for c, _ in switches.COLUMNS)            # S123: read_switches's columns
     from . import talks
     words.update(c for c, _ in talks.COLUMNS)               # S125: read_talks's columns
+    from . import event_asks
+    words.update(c for c, _ in event_asks.COLUMNS)          # S126: read_asks's columns
+    from . import talk_lists
+    words.update(c for c, _ in talk_lists.COLUMNS)          # S127: list_talks's columns
     from . import items
     words.update(c for c, _ in items.COLUMNS)               # S121: check_items's columns
     from . import maptiles

@@ -330,8 +330,9 @@ class RunnerBinTest(tr.RunnerBase):
         self.assertEqual(sorted(before), ["job.json", "state.json"])
         self.assertEqual(self.r.removal_word(card["id"]), deleted.MOVE)
         self.assertEqual(self.r.act(card["id"], "remove"), {"ok": True})
+        # shown as done, a job may still be the current one for a moment: its removal then follows as that ends
+        self.assertTrue(tr.wait_for(lambda: not self.r.cards()))
         self.assertFalse(folder.exists())
-        self.assertEqual(self.r.cards(), [])
         self.assertIn("roster-counts.json", self.share_files())      # what the job wrote stays where it is
         [item] = self.items("job")
         self.assertEqual((item["name"], item["from"]), (card["id"], "Jobs: " + card["id"]))

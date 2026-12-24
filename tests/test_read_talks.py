@@ -17,7 +17,7 @@ from test_jobs_check import check, job, refusals
 from test_runner import wait_for
 
 CASTLE, SQUARE, CAVE = 10000000, 60433900, 31050000
-MORE = talks.MORE
+MORE = scripts.MORE
 ASKED = [9101, 310, 118]
 READ = {"op": "read_talks", "as": "said", "flags": ASKED}
 WRITE = {"op": "write_share", "name": "said", "tables": ["said"], "columns": {"said": [c for c, _ in talks.COLUMNS]},
@@ -48,10 +48,10 @@ def reading(*rows):
 class SettleTest(unittest.TestCase):
     def test_the_helper_hands_over_the_library_s_own_step(self):
         self.assertEqual(struct.calcsize("<9I") + 4, talks.RECORD.layout.size)
-        self.assertEqual([n for n, _ in devkit_helper._TalkCount._fields_], [*talks.COUNTS, *(k for k, _ in talks.LISTS), "head"])
-        self.assertEqual([t._length_ for _, t in devkit_helper._TalkCount._fields_[-3:]], [*(n for _, n in talks.LISTS), talks.HEAD])
-
-        self.assertEqual(talks.FLAGS_MOST, jobs.MAX_FLAGS)
+        self.assertEqual([n for n, _ in devkit_helper._TalkCount._fields_], [*talks.COUNTS, "takers", "odd_at", "head", "differs", "came_to"])
+        self.assertEqual([t._length_ for _, t in devkit_helper._TalkCount._fields_[-5:]],
+                         [n for name, n in (*talks.LISTS[:2], ("head", talks.HEAD), *talks.LISTS[2:])])
+        self.assertLessEqual(jobs.MAX_FLAGS, scripts.WANTED_MOST)
 
     def test_what_a_record_can_be(self):
         right = talks.RECORD.right
@@ -59,7 +59,7 @@ class SettleTest(unittest.TestCase):
                      (CAVE, 7, 1, 5, 1, 0, 1, 9, 1, 0), (CAVE, 7, 1, 5, 1, 0, 0, 0, 0, 0), (CAVE, 7, 1, 5, 1, 0, MORE, 0, 0, 0)):
             self.assertTrue(right(good), good)
         for bad in ((CAVE, 7, 0, 5, 1, 1, 0, 0, 0, 0), (CAVE, 7, 1, 0, 1, 1, 0, 0, 0, 0), (CAVE, 7, 1, 5, 2, 1, 0, 0, 0, 0),
-                    (CAVE, 7, 1, 5, 1, 17, 1, 9, 1, 0), (CAVE, 7, 1, 5, 1, 1, 209, 9, 1, 0), (CAVE, 7, 1, 5, 1, 1, 1, 0, 1, 0),
+                    (CAVE, 7, 1, 5, 1, 17, 1, 9, 1, 0), (CAVE, 7, 1, 5, 1, 1, 1033, 9, 1, 0), (CAVE, 7, 1, 5, 1, 1, 1, 0, 1, 0),
                     (CAVE, 7, 1, 5, 1, 1, 1, 9, 2, 0), (CAVE, 7, 1, 5, 1, 0, 1, 9, 2, 0), (CAVE, 7, 1, 5, 1, 1, 1, 9, 1, 1),
                     (CAVE, 7, 1, 5, 1, 1, MORE, 0, 0, 0), (CAVE, 7, 1, 5, 1, 0, MORE, 9, 0, 0), (CAVE, 7, 1, 5, 1, 1, 0, 9, 0, 0)):
             self.assertFalse(right(bad), bad)
@@ -90,6 +90,13 @@ class SettleTest(unittest.TestCase):
         self.assertEqual(len(talks.settle(step(*range(5, 17)), [5, 6, 7, 8])), 12)
         with self.assertRaises(DevkitError):
             talks.settle(step(*range(5, 17)), [5, 6, 7])
+
+    def test_flags_that_the_job_doesn_t_name_count_among_the_eight(self):
+        rows = reading(*((CAVE, 7, 1, 5, 1, 1, 10, f, 1, 0) for f in range(5, 15)))
+        everything = list(range(5, 15))                       # the reader was asked about all ten
+        self.assertEqual(len(talks.settle(rows, everything)), 10)
+        self.assertEqual(len(talks.settle(rows, everything, [5, 6])), 10)
+        self.assertEqual(talks.settle(rows, everything, [5]), [(0, 1, 1, 5, True, -1, 0, 0, 0, 0)])
 
     def test_what_the_log_says_of_them(self):
         self.assertEqual(talks.told(ROWS, [*ASKED, 4]), {
@@ -174,13 +181,19 @@ class ReadTalksTest(tt.ReaderBase):
 
     def test_what_can_t_be_read_is_marked_in_the_file_and_told_in_the_log(self):
         self.plan({"tables": {}, "talks": dict(SAID, **{str(SQUARE): {"answer": 4}, str(CAVE): {
-            "unread": 2, "head": [1, 3, 3, *range(24)], "steps": []}})})
+            "unread": 2, "head": [1, 3, 3, *range(24)], "steps": []},
+            str(CASTLE): dict(SAID[str(CASTLE)], amiss=3, head=[1, 4, 4, *range(24)], differs=[0, 0, 0, 0, 0, 0, 3], came_to=[
+                5, 60, 70, 80, 90, 65])})})
         _, seq = logbook.lines_after(0, limit=0)
         self.run_it()
         self.assertEqual(self.shared()["notes"], ["talk_flags", "maps_unread"])
         said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
         self.assertIn("a map's file was not read (", said)
-        self.assertIn("head's numbers: 1 3 3 0 1 2 3 4 ", said)
+        self.assertIn("does not know yet: take a newer DataPiler update): 1 3 3 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 "
+                      "20 21 22 23; and those it comes to: 0 0 0 0 0 0", said)
+        self.assertIn("states (read): 1 4 4 0 1 2", said)
+        self.assertIn("those it comes to: 5 60 70 80 90 65", said)
+        self.assertIn("talk scripts by what of these counts they don't come to: 0 0 0 0 0 0 3 0 0 0", said)
 
     def test_a_game_without_talks_fails_and_so_do_too_many_rows(self):
         self.plan({"tables": {}, "talks": {}})

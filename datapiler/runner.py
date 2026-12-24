@@ -34,8 +34,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
-from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talks, textures
+from . import catalogue, conversion, deleted, devkit, devkit_text, event_asks, events, fields, fileio, gamefiles, hardware, jobs
+from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talks, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -68,8 +68,8 @@ LINK_WAITS = {
     "blocked": "the game is running",
     "no_libs": "the server link needs its libraries - restart DataPiler and answer Y",
 }
-# S98 (DP36), S125 (DP52): these wait while the game runs, and are stopped when it starts
-GAME_CLOSED = ("probe_exe", "read_talks")
+# S98 (DP36), S125 (DP52), S127 (DP54): these wait while the game runs, and are stopped when it starts
+GAME_CLOSED = ("probe_exe", "read_talks", "list_talks")
 GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
@@ -78,7 +78,8 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers",
-         "read_switches": "map numbers", "read_talks": "map numbers"}
+         "read_switches": "map numbers", "read_asks": "map numbers", "read_talks": "map numbers",
+         "list_talks": "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -193,7 +194,8 @@ class _Ctx:
     unit: str = "rows"
     by_pick: dict = field(default_factory=dict)      # DP40: a pick of filter's -> the characters picked by it so far
     unread: bool = False                              # S104: index_places left out maps that could not be read
-    talk_rows: int = 0                                # S125: of every read_talks so far
+    asks_rows: int = 0                                # S125, S126: of every read_asks and read_talks so far
+    list_rows: int = 0                                # S127: of every list_talks so far
     note: str | None = None                           # S101: what an Extract row that is done has to add
     card: "_Card | None" = None                       # the job's card (None for an Extract row)
     vprov: dict | None = None                         # DP23 (S71): the provenance at the run's start
@@ -2036,8 +2038,12 @@ class Runner:
             return self._read_flags(ctx, i, o)
         if op == "read_switches":
             return self._read_switches(ctx, i, o)
+        if op == "read_asks":
+            return self._read_asks(ctx, i, o)
         if op == "read_talks":
             return self._read_talks(ctx, i, o)
+        if op == "list_talks":
+            return self._list_talks(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2451,62 +2457,133 @@ class Runner:
         ctx.tables[o["as"]] = (list(switches.COLUMNS), rows)
         return got.asked, got.asked
 
-    def _read_talks(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
-        """S125 (DP52): where the game's talk scripts set or clear a flag that the job names, and which flags they ask on the
-        way there. The log holds counts only, which bear out how the scripts are read or don't; of the first that could not
-        be read, or doesn't come to its own counts, in each map's file also its head: sizes and counts alone."""
+    def _read_asks(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S126 (DP53): which flags the game's event scripts ask before they set a flag that the job names, or take it back
+        when it wants that too. The log holds counts only."""
+        clears = bool(o.get("clears"))
+        got = self._read_scripts(ctx, i, "read_asks", lambda library, exe, maps, **more: event_asks.read(
+            library, exe, maps, o["flags"], **more))
+        rows, kinds = event_asks.settle(got, o["flags"], clears)
+        n, c = logbook.n, event_asks.told(rows, o["flags"])
+        ctx.log.info("op %s read_asks: %s steps set or take back some flag, %s of them with no way to them; %s steps go to "
+                     "another step, %s of them to one that isn't there; %s left out", i, n(got.total("switches")),
+                     n(got.total("unreached")), n(got.total("jumps")), n(got.total("lost_jumps")), n(got.total("passed_over")))
+        ctx.log.info("op %s read_asks: %s steps set a flag asked about, %s take one back: %s; of those told %s do it to a "
+                     "range, %s to one of a range, %s as the map starts, %s after some time alone", i, n(kinds["sets"]),
+                     n(kinds["clears"]), own("told too" if clears else "not told"), n(kinds["ranges"]), n(kinds["picks"]),
+                     n(kinds["at_once"]), n(kinds["in_time"]))
+        ctx.log.info("op %s read_asks: %s steps in %s events for %s flags asked about; %s are set, %s are set by no script "
+                     "that was read", i, n(c["steps"]), n(c["events"]), n(c["asked"]), n(c["set"]), n(c["never"]))
+        self._asks_told(ctx, i, "read_asks", rows, c)
+        ctx.tables[o["as"]] = (list(event_asks.COLUMNS), rows)
+        return got.asked, got.asked
+
+    def _asks_told(self, ctx: _Ctx, i: int, op: str, rows: list[tuple], c: dict[str, int]) -> None:
+        """What the steps of a table ask, in numbers, and that the job's tables of this kind keep to their bound together."""
+        n = logbook.n
+        ctx.log.info("op %s %s: %s rows; %s steps ask no flag, %s up to %s besides those asked about, %s more; %s have a flag "
+                     "that every way needs, %s several ways, %s more ways than are followed; %s different flags", i, own(op),
+                     n(len(rows)), n(c["none"]), n(c["some"]), n(scripts.ASKS), n(c["many"]), n(c["ruled"]), n(c["several"]),
+                     n(c["vague"]), n(c["flags"]))
+        ctx.asks_rows += len(rows)
+        if ctx.asks_rows > talks.ROWS_MOST:
+            raise _Fail("%s rows, and a job may give %s at most (DP52, DP53): it has to name fewer flags"
+                        % (n(ctx.asks_rows), n(talks.ROWS_MOST)))
+
+    def _talk_scripts(self, ctx: _Ctx, i: int, op: str, ask: Callable[..., scripts.Reading]) -> scripts.Reading:
+        """The game's talk scripts through EldenNet's reader (S125, S127): ask(library, executable, the maps' numbers, and
+        read's own words) reads them. The log holds counts only, which bear out how the scripts are read or don't; of the first
+        that could not be read, or doesn't come to its own counts, in each map's file also its head and what it came to: sizes
+        and counts alone."""
         self._safe_use_told()
         asked = talks.candidates()
         ctx.on_op(i, "running", 0, len(asked), None)
 
         def read(library: devkit_text.Library, exe: Path) -> scripts.Reading:
-            ctx.log.info("op %s read_talks: EldenNet's reader (sha256 %s) looks for the game's talk scripts (%s numbers)", i,
+            ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) looks for the game's talk scripts (%s numbers)", i, own(op),
                          own(library.sha256[:12]), logbook.n(len(asked)))
-            return talks.read(library, exe, asked, o["flags"], cancel=ctx.cancel, launch=self.devkit_helper,
-                              progress=lambda done: ctx.on_op(i, "running", done, len(asked), None),
-                              game_running=self._game_runs)
+            return ask(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
+                       progress=lambda done: ctx.on_op(i, "running", done, len(asked), None), game_running=self._game_runs)
 
         got = self._read_devkit(scripts.TIMEOUT // 60, read)
+        got.asked = len(asked)
         n, sum_ = logbook.n, got.total
-        ctx.log.info("op %s read_talks: game version %s; %s of %s archives opened, threads: %s; %s maps' files read, %s not", i,
+        ctx.log.info("op %s %s: game version %s; %s of %s archives opened, threads: %s; %s maps' files read, %s not", i, own(op),
                      own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"), n(got.usable),
                      n(got.archives), n(got.threads), n(len(got.scripts) - len(got.refused)), n(len(got.refused)))
-        ctx.log.info("op %s read_talks: %s files in them, %s talk scripts read, %s not; %s don't come to the counts they state; "
-                     "%s states, %s of them with no way to them; %s parts that nothing calls", i, n(sum_("files")),
+        ctx.log.info("op %s %s: %s files in them, %s talk scripts read, %s not; %s don't come to the counts they state; "
+                     "%s states, %s of them with no way to them; %s parts that nothing calls", i, own(op), n(sum_("files")),
                      n(sum_("talks")), n(sum_("unread")), n(sum_("amiss")), n(sum_("states")), n(sum_("unreached")),
                      n(sum_("begun")))
-        ctx.log.info("op %s read_talks: %s calls of another part, %s of them of one that isn't there; %s sums worked out, %s of "
-                     "them not to the end; %s scripts cut short", i, n(sum_("calls")), n(sum_("lost")), n(sum_("words")),
-                     n(sum_("odd")), n(sum_("cut_short")))
-        ctx.log.info("op %s read_talks: %s steps set or clear some flag, %s of them one that could not be settled; %s steps of "
-                     "another kind name a flag asked about", i, n(sum_("sets")), n(sum_("unsettled")), n(sum_("elsewhere")))
+        ctx.log.info("op %s %s: %s calls of another part, %s of them of one that isn't there; %s sums worked out, %s of "
+                     "them not to the end; %s scripts cut short", i, own(op), n(sum_("calls")), n(sum_("lost")),
+                     n(sum_("words")), n(sum_("odd")), n(sum_("cut_short")))
+        ctx.log.info("op %s %s: %s steps set or clear some flag, %s of them one that could not be settled; %s steps of "
+                     "another kind name a flag asked about", i, own(op), n(sum_("sets")), n(sum_("unsettled")),
+                     n(sum_("elsewhere")))
         for what, name, each in (("steps of another kind, by bank and kind", "takers", talks.TAKERS),
                                  ("sums that stop, by the byte", "odd_at", talks.ODD_AT)):
             most = talks.often(got, name, each)[:places.MOST_TOLD]
             told = ", ".join("%s %s times" % (":".join(str(x) for x in one[:-1]), n(one[-1])) for one in most)
             if most:
-                ctx.log.info("op %s read_talks: %s: %s", i, own(what), own(told))
+                ctx.log.info("op %s %s: %s: %s", i, own(op), own(what), own(told))
+        if sum_("amiss"):
+            differs = " ".join(str(sum(s.lists["differs"][k] for s in got.scripts)) for k in range(talks.DIFFERS))
+            ctx.log.info("op %s %s: talk scripts by what of these counts they don't come to: %s", i, own(op), own(differs))
         for s in got.refused[:places.MOST_TOLD]:
-            ctx.log.info("op %s read_talks: a map's file was not read (%s)", i, own(devkit_text.words(s.answer)))
-        for s in [s for s in got.scripts if any(s.header)][:places.MOST_TOLD]:
-            ctx.log.info("op %s read_talks: a talk script is laid out otherwise (%s); its head's numbers: %s", i,
-                         own(devkit_text.words(s.count["why"]) if s.count["unread"] else "its counts"),
-                         own(" ".join(str(x) for x in s.header)))
+            ctx.log.info("op %s %s: a map's file was not read (%s)", i, own(op), own(devkit_text.words(s.answer)))
+        # in words that no line left out by the log's filter had (en-0077)
+        for s in [s for s in got.scripts if any(s.header)][:talks.HEADS_TOLD]:
+            states, comes_to = (" ".join(str(x) for x in numbers) for numbers in (s.header, s.lists["came_to"]))
+            ctx.log.info("op %s %s: the counts that one of the talk scripts states (%s): %s; and those it comes to: %s", i,
+                         own(op), own(devkit_text.words(s.count["why"]) if s.count["unread"] else "read"), own(states),
+                         own(comes_to))
         ctx.unread = ctx.unread or bool(got.refused) or bool(sum_("unread"))
-        rows = talks.settle(got, o["flags"])
-        c = talks.told(rows, o["flags"])
+        return got
+
+    def _read_talks(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S125 (DP52): where the game's talk scripts set or clear a flag that the job names, and which flags they ask on the
+        way there; S126 (DP53): or a flag that read_asks found, by its table."""
+        named = o.get("flags")
+        wanted = named or sorted({r[event_asks.ASKED] for r in ctx.tables[o["from"]][1]} - {0})
+        if named is None:
+            named = [f for other in ctx.job.ops for f in other.get("flags", ())]
+            ctx.log.info("op %s read_talks: %s flags that the event scripts ask, %s of them named by the job", i,
+                         logbook.n(len(wanted)), logbook.n(len(set(wanted) & set(named))))
+            if len(wanted) > scripts.WANTED_MOST:
+                raise _Fail("the event scripts ask %s flags, and one reading looks for %s at most: the job has to name fewer"
+                            % (logbook.n(len(wanted)), logbook.n(scripts.WANTED_MOST)))
+        if not wanted:
+            ctx.tables[o["as"]] = (list(talks.COLUMNS), [])
+            return 0, 0
+        got = self._talk_scripts(ctx, i, "read_talks", lambda library, exe, maps, **more: talks.read(
+            library, exe, maps, wanted, **more))
+        rows = talks.settle(got, wanted, named)
+        n, c = logbook.n, talks.told(rows, wanted)
         ctx.log.info("op %s read_talks: %s steps in %s scripts for %s flags asked about; %s are set, %s are cleared, %s are "
                      "neither in any talk script that was read", i, n(c["steps"]), n(c["scripts"]), n(c["asked"]), n(c["set"]),
                      n(c["cleared"]), n(c["never"]))
-        ctx.log.info("op %s read_talks: %s rows; %s steps ask no flag, %s up to %s besides those asked about, %s more; %s have a flag "
-                     "that every way needs, %s several ways, %s more ways than are followed; %s different flags", i, n(len(rows)), n(c["none"]),
-                     n(c["some"]), n(talks.ASKS), n(c["many"]), n(c["ruled"]), n(c["several"]), n(c["vague"]), n(c["flags"]))
-        ctx.talk_rows += len(rows)
-        if ctx.talk_rows > talks.ROWS_MOST:
-            raise _Fail("%s rows, and a job may give %s at most (DP52): it has to name fewer flags"
-                        % (n(ctx.talk_rows), n(talks.ROWS_MOST)))
+        self._asks_told(ctx, i, "read_talks", rows, c)
         ctx.tables[o["as"]] = (list(talks.COLUMNS), rows)
-        return len(asked), len(asked)
+        return got.asked, got.asked
+
+    def _list_talks(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S127 (DP54): every flag that the talk scripts named by the job set, clear or ask, in the order of the script."""
+        got = self._talk_scripts(ctx, i, "list_talks", lambda library, exe, maps, **more: talk_lists.read(
+            library, exe, maps, o["talks"], **more))
+        told = talk_lists.settle(got, o["talks"], talk_lists.ROWS_MOST - ctx.list_rows)
+        n = logbook.n
+        ctx.log.info("op %s list_talks: %s of %s talk scripts asked about are there, %s of them not the same on every map; %s "
+                     "rows, for %s times a flag is set, %s cleared, %s asked and %s asked as the first of several", i,
+                     n(told.there), n(told.asked), n(told.several), n(len(told.rows)),
+                     *(n(told.does[k]) for k in (talk_lists.SETS, talk_lists.CLEARS, talk_lists.ASKS, talk_lists.COUNTS)))
+        if told.left_out:
+            rows = ", ".join("{:,}".format(k) for k in told.left_out)
+            ctx.log.info("op %s list_talks: %s talk scripts are left out, as the job would pass %s rows with them; they would "
+                         "take %s", i, n(len(told.left_out)), n(talk_lists.ROWS_MOST), own(rows))
+        ctx.list_rows += len(told.rows)
+        ctx.tables[o["as"]] = (list(talk_lists.COLUMNS), told.rows)
+        return got.asked, got.asked
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is
@@ -3437,8 +3514,9 @@ class Runner:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
                                                  "check_game_tiles", "unpack_game_file", "read_text",
-                                                 "read_fights", "read_flags", "read_switches", "read_talks"):
-            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125: what fields, files or scripts are, never rows of a game table
+                                                 "read_fights", "read_flags", "read_switches", "read_talks",
+                                                 "read_asks", "list_talks"):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S127: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

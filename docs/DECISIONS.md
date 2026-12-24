@@ -53,6 +53,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP51 (a slider for the processor's threads, 2026-12-24), the owner's request.
   DP52 (a): the talk scripts read for flags that the job names, asked and answered through EldenNet's Lodestar session
   (2026-12-24).
+  **DP53 is open:** which flags an event script checks before it sets or clears a flag that the job names.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1278,3 +1279,26 @@ on the maps can tell which one it is. Neither the talk's number nor the map is i
 asks isn't told.
 
 **Follows from.** DP39, DP43, DP44 and DP50; EldenNet's K572, K577 and K583, and its review sheet B59.
+
+## DP53
+
+**What an event script checks before it sets a flag that the job names** · *2026-12-24 · Open*
+
+**Question.** May a job also tell which flags the game's event scripts check before they set or clear a flag that the job names, and
+look in the same run for the talk scripts that set those flags?
+
+**Why.** The first run of DP52 read all 358 talk scripts. No talk sets the stage of a character: 180 of the 191 flags asked about are set
+by none. An event sets them, and it LIKELY waits for a flag that a talk sets. DP44 tells only where a flag is set, and DP50 tells
+what is checked only for steps that switch a character on or off.
+
+**Options.**
+- **(a) Yes (recommended).** For each step of an event script that sets or clears a named flag: the map, the event's number, set or
+  cleared, and the flags that the same event checks before it, each with whether it has to be set or not. The named flags are told, and
+  eight others at most, else none. Then the talk scripts are looked through for those flags as well, as DP52 has it. Numbers only, at
+  most 200 named flags and 3,000 rows a job, on the owner's PC, and the share file is for research and never committed.
+- **(b) The events only.** The same without the second look. It takes a second run for the talks.
+- **(c) No.** The steps without a number stay silent until they are confirmed in play.
+
+**What it gives up.** More flags leave the PC that nobody named: those that an event checks before a step that EldenNet looks for.
+
+**Follows from.** DP44, DP50 and DP52; EldenNet's y1.68.

@@ -57,7 +57,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   through for those. DP54 (a): every flag of a talk script that the job names, ten talks a job. Both on 2026-12-24.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit. DP55 (a count of the game's icons and character textures), recommended: yes, along with the
-  next job that is needed anyway.
+  next job that is needed anyway. DP56 (the flags of the talk that the sites of grace share, for Melina's steps),
+  recommended: yes.
 
 ## DP51
 
@@ -1364,3 +1365,23 @@ count gets no run of its own, and goes along with the next job that is needed an
 **What it gives up.** Nothing of an image: how many there are, and in what form they are stored.
 
 **Follows from.** EldenNet's O78 and its proposal 0013 §18.5.
+
+## DP56
+
+**Every flag of the talk that the sites of grace share** · *2026-12-24 · Open*
+
+**Question.** May a job list the flags of the talk that the sites of grace share, by number, as DP54 allows for the talks of EldenNet's
+characters?
+
+**Why.** Three steps of Melina's quest are still without a number. No event script sets hers, and no character's talk does (EldenNet's
+y1.69). She speaks where the player rests, so her part LIKELY lies in the talk of the sites of grace, number 1000, which stands on 292
+maps (EldenNet's y1.33). DP54 allows a character's talks only, and this one belongs to a place.
+
+**Options.**
+- **(a) Yes (recommended).** That one talk, in a job of its own, with DP54's bounds: by number, whether each flag is set, cleared or
+  checked, 500 rows at most and otherwise none, on the owner's PC with the game closed, and the share file for research and never committed.
+- **(b) No.** Melina's three steps stay silent until they are found in play.
+
+**What it gives up.** Flags that have nothing to do with Melina leave the PC as well, by number: those of the sites of grace themselves.
+
+**Follows from.** DP54; EldenNet's y1.33 and y1.69.

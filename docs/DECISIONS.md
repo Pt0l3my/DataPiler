@@ -49,7 +49,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP47 (a): the names check for items' names too, by the flags they set. DP48 (a): the flag search for numbers that
   EldenNet holds as leads, with the range a step takes. Both from EldenNet's K538.
   DP49 (a): an item looked up by the words of its name, from EldenNet's log y1.62.
-  DP50 (which flags the scripts ask before a named character is there), from EldenNet's K554, open.
+  DP50 (a): which flags the scripts ask before a named character is there, from EldenNet's K554 (decided on 2026-12-24).
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1172,7 +1172,7 @@ table of item lots.
 
 ## DP50
 
-**Which flags the scripts ask before a named character is there** · *2026-12-23 · Open*
+**Which flags the scripts ask before a named character is there** · *2026-12-24 · Decided by the owner, as recommended*
 
 **Question.** EldenNet's characters go through 201 stages after their first, and 96 of them wait for a step that has no number. Many
 of these characters move about: the game has a body for them in each of their places, and its event scripts LIKELY switch each body
@@ -1206,5 +1206,9 @@ bear it out, as with DP43. For the owner it is one update and one run of about t
 scripts ask or set.
 
 **Recommendation.** (a).
+
+**Decision.** (a), within its bounds.
+
+**Owner's words.** "Allow character flags".
 
 **Follows from.** DP8, DP40, DP43, DP44 and DP48; EldenNet's K554 and its tracks §37.

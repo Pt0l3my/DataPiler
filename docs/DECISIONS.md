@@ -55,10 +55,10 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   (2026-12-24).
   DP53 (a): which flags an event script checks before it sets or clears a flag that the job names, and the talk scripts looked
   through for those. DP54 (a): every flag of a talk script that the job names, ten talks a job. Both on 2026-12-24.
+  DP55 (a): a count of the game's icons and character textures. DP56 (a): every flag of the talk that the sites of grace
+  share, for Melina's steps. Both on 2026-12-24.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit. DP55 (a count of the game's icons and character textures), recommended: yes, along with the
-  next job that is needed anyway. DP56 (the flags of the talk that the sites of grace share, for Melina's steps),
-  recommended: yes.
+  source at a named commit.
 
 ## DP51
 
@@ -1346,7 +1346,7 @@ first of them is told as checked, and the log counts how often.
 
 ## DP55
 
-**A count of the game's icons and character textures** · *2026-12-24 · Open*
+**A count of the game's icons and character textures** · *2026-12-24 · Decided: (a)*
 
 **Question.** May a job count the game's icons and its characters' textures, by format, size and number of levels?
 
@@ -1362,13 +1362,17 @@ count gets no run of its own, and goes along with the next job that is needed an
 - **(b) The icons alone.** The first version of the page shows only those. The characters' textures would need a second run later.
 - **(c) No.** The page waits until somebody needs it, and the count is asked for then.
 
+**Decision.** (a).
+
+**Owner's words.** "Allow both" (2026-12-24), to this question and DP56's.
+
 **What it gives up.** Nothing of an image: how many there are, and in what form they are stored.
 
 **Follows from.** EldenNet's O78 and its proposal 0013 §18.5.
 
 ## DP56
 
-**Every flag of the talk that the sites of grace share** · *2026-12-24 · Open*
+**Every flag of the talk that the sites of grace share** · *2026-12-24 · Decided: (a)*
 
 **Question.** May a job list the flags of the talk that the sites of grace share, by number, as DP54 allows for the talks of EldenNet's
 characters?
@@ -1381,6 +1385,10 @@ maps (EldenNet's y1.33). DP54 allows a character's talks only, and this one belo
 - **(a) Yes (recommended).** That one talk, in a job of its own, with DP54's bounds: by number, whether each flag is set, cleared or
   checked, 500 rows at most and otherwise none, on the owner's PC with the game closed, and the share file for research and never committed.
 - **(b) No.** Melina's three steps stay silent until they are found in play.
+
+**Decision.** (a).
+
+**Owner's words.** "Allow both" (2026-12-24), to this question and DP55's.
 
 **What it gives up.** Flags that have nothing to do with Melina leave the PC as well, by number: those of the sites of grace themselves.
 

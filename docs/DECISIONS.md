@@ -1176,8 +1176,8 @@ table of item lots.
 
 **Question.** EldenNet's characters go through 201 stages after their first, and 96 of them wait for a step that has no number. Many
 of these characters move about: the game has a body for them in each of their places, and its event scripts LIKELY switch each body
-on or off by a flag. That flag is the step. DP44 and DP48 only look for flags that the job names, so they can't find a flag that
-nobody knows yet. May DataPiler tell which flags a script asks before it switches a named character's body on or off?
+on or off by a flag. That flag is the step. EldenNet has already listed the bodies for 30 of the steps, 45 in all. DP44 and DP48 only
+look for flags that the job names, so they can't find a flag that nobody knows yet. May DataPiler tell which flags a script asks before it switches a named character's body on or off?
 
 **Options.**
 (a) **Yes, for the characters that the job names** (recommended), within the bounds below.

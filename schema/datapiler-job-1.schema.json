@@ -78,6 +78,9 @@
             "$ref": "#/$defs/op_list_talks"
           },
           {
+            "$ref": "#/$defs/op_count_images"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -1582,7 +1585,7 @@
     },
     "op_list_talks": {
       "type": "object",
-      "description": "Every flag that a few talk scripts of the player's own game set, clear or ask, by the talks' numbers, read through EldenNet's devkit; needs no Smithbox, and waits while the game runs. The talks are those of characters that EldenNet has. Makes a table of numbers, in the order of each script: block (the talk's number less its last six digits), script (its turn among the scripts of that block, from 1), order (the flag's turn in the script), flag and does (1: sets it, 2: clears it, 3: asks for it). What is asked on the way to a step is not told. At most 10 talks a job and 500 rows: a talk that would take the job past that is left out whole, in the order of the list, and the job's log says so. It may go to a share file for research only, with the label talk_lists (DP54).",
+      "description": "Every flag that a few talk scripts of the player's own game set, clear or ask, by the talks' numbers, read through EldenNet's devkit; needs no Smithbox, and waits while the game runs. The talks are those of characters that EldenNet has, or, in a job of its own, the one that the sites of grace share (DP56). Makes a table of numbers, in the order of each script: block (the talk's number less its last six digits), script (its turn among the scripts of that block, from 1), order (the flag's turn in the script), flag and does (1: sets it, 2: clears it, 3: asks for it). What is asked on the way to a step is not told. At most 10 talks a job and 500 rows: a talk that would take the job past that is left out whole, in the order of the list, and the job's log says so. It may go to a share file for research only, with the label talk_lists (DP54).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1606,6 +1609,27 @@
             "minimum": 1,
             "maximum": 999999999
           }
+        }
+      }
+    },
+    "op_count_images": {
+      "type": "object",
+      "description": "In which forms the images of the player's own game are stored, counted through EldenNet's devkit; needs no Smithbox, and waits while the game runs. Two kinds: 1, the icons, and 2, the characters' textures. Makes two tables of counts. The one named by forms has a row for each form: kind, format (1 to 7: BC1 to BC7; 8 to 10: plain pixels, RGBA, BGRA and BGR; 0: another, told by code), code, width, height, levels and images (how many have it), of up to 200 packs of each kind, spread evenly. The one named by packs has a row for each kind: answer (0: counted), first, second and third (packs in each of the places looked in), packs, numbers (different items or characters), others, opened, unread, why, images, odd, odd_why and largest (bytes of the largest pack, unpacked). No picture, no name and no number of an item or a character is told. Once a job, and at most 500 rows: the rarest forms are left out, and the job's log says how many. It may go to a share file for research only, with the label image_counts (DP55).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "forms",
+        "packs"
+      ],
+      "properties": {
+        "op": {
+          "const": "count_images"
+        },
+        "forms": {
+          "$ref": "#/$defs/table"
+        },
+        "packs": {
+          "$ref": "#/$defs/table"
         }
       }
     },
@@ -1967,7 +1991,8 @@
               "script_switches",
               "talk_flags",
               "event_asks",
-              "talk_lists"
+              "talk_lists",
+              "image_counts"
             ]
           }
         }

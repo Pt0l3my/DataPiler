@@ -8,7 +8,8 @@ The library is the one that EldenNet's own tests build: it takes an invented gam
 the writers of EldenNet's `devkit/tests/library_test.py`: three map sheets that fill a part of their frame, ground in
 both open worlds, eight caves and ten castles, and one more map where scripts switch the first two characters that a job
 names, by a number of their own and by a group's, one script sets the first flag that a job names once another is set, and
-talks set and clear the first two flags and set that other one, those that a job names among them. Smithbox's rows come
+talks set and clear the first two flags and set that other one, those that a job names among them. It has 300 icons and 225
+characters' packs of images. Smithbox's rows come
 from the tests' stand-in, one for each map that a job puts on a sheet. What reads on several threads does so on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
 Linux only."""
 
@@ -57,6 +58,10 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
                   for _, c, r, _, _ in places]
     files["/menu/71_maptile.mtmskbnd.dcx"] = h.binder(masks)
     files["/menu/71_maptile.tpfbhd"], files["/menu/71_maptile.tpfbdt"] = w.split_binder(tiles)
+    files["/menu/hi/00_solo.tpfbhd"], files["/menu/hi/00_solo.tpfbdt"] = w.split_binder(
+        [("x\\MENU_Knowledge_%05d.tpf.dcx" % k, w.tile(w.FIRST * (1 + k % 3), 4)) for k in range(300)])
+    for k in range(0, 9000, 40):
+        files["/chr/c%04d_%s.texbnd.dcx" % (k, "hl"[k // 40 % 2])] = h.binder([("c%04d.tpf" % k, w.tile(w.SECOND))])
     first, second = (*characters, 1, 2)[:2]
     stands = [(2, 0, 12_080_700, (first, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),
               (2, 0, 0, (second, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),

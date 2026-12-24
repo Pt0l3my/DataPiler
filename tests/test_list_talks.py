@@ -43,22 +43,31 @@ class SettleTest(unittest.TestCase):
             self.assertFalse(right(bad), bad)
 
     def test_a_talk_that_would_pass_the_bound_is_left_out_whole(self):
-        rows = [(CASTLE, t, 0, 0, 0) for t in (1, 2, 3)] + [
-            (CASTLE, t, k + 1, 100 * t + k, 1) for t, many in ((1, 4), (2, 3), (3, 2)) for k in range(many)]
+        rows = [r for t, many in ((1, 4), (2, 3), (3, 2)) for r in (
+            (CASTLE, t, 0, 0, 0), *((CASTLE, t, k + 1, 100 * t + k, 1) for k in range(many)))]
         got = talk_lists.settle(reading(*rows), [3, 1, 2], 5)
         self.assertEqual([r[:3] for r in got.rows], [(0, 2, 1), (0, 2, 2), (0, 2, 3), (0, 3, 1), (0, 3, 2)])
         self.assertEqual((got.there, got.left_out, got.does[1]), (3, [4], 5))
 
     def test_a_talk_of_several_maps_counts_once(self):
-        there = [(m, 7, 0, 0, 0) for m in (CASTLE, SQUARE)]
-        got = talk_lists.settle(reading(*there, (CASTLE, 7, 1, 5, 1), (SQUARE, 7, 1, 5, 1)), [7])
+        there = [(m, 7, 0, 0, 0) for m in (CASTLE, SQUARE, SQUARE)]          # and twice in one map's file
+        got = talk_lists.settle(reading(there[0], (CASTLE, 7, 1, 5, 1), *[there[1], (SQUARE, 7, 1, 5, 1)] * 2), [7])
         self.assertEqual((got.rows, got.several), ([(0, 1, 1, 5, 1)], 0))
-        got = talk_lists.settle(reading(*there, (CASTLE, 7, 1, 5, 1), (SQUARE, 7, 1, 6, 1), (SQUARE, 7, 2, 5, 1)), [7])
+        got = talk_lists.settle(reading(there[0], (CASTLE, 7, 1, 5, 1), there[1], (SQUARE, 7, 1, 6, 1), (SQUARE, 7, 2, 5, 1)), [7])
         self.assertEqual((len(got.rows), got.several), (2, 1))
 
     def test_turns_out_of_order_are_no_answer(self):
-        with self.assertRaises(DevkitError):
-            talk_lists.settle(reading((CASTLE, 7, 2, 5, 1)), [7])
+        for rows in ([(CASTLE, 7, 2, 5, 1)], [(CASTLE, 7, 1, 5, 1)], [(CASTLE, 7, 0, 0, 0), (CASTLE, 7, 2, 5, 1)],
+                     [(CASTLE, 7, 0, 0, 0), (SQUARE, 7, 1, 5, 1)]):
+            with self.assertRaises(DevkitError):
+                talk_lists.settle(reading(*rows), [7])
+
+    def test_a_list_that_the_reader_cut_is_never_told(self):
+        # 501 of a talk with more still, of which two are the same once told
+        cut = [(CASTLE, 7, 0, 0, 0), (CASTLE, 7, 1, 5, 3), (CASTLE, 7, 2, 5, 4), *[(CASTLE, 7, k, 5 + k, 1) for k in range(3, 502)]]
+        got = talk_lists.settle(reading(*cut), [7])
+        self.assertEqual((got.rows, got.left_out), ([], [501]))
+        self.assertEqual(len(talk_lists.settle(reading(*cut[:-1]), [7]).rows), 499)
 
 
 class JobTest(unittest.TestCase):

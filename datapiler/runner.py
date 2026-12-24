@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, event_asks, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talks, textures
+from . import fights, flags, heights, images, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talks, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -68,8 +68,8 @@ LINK_WAITS = {
     "blocked": "the game is running",
     "no_libs": "the server link needs its libraries - restart DataPiler and answer Y",
 }
-# S98 (DP36), S125 (DP52), S127 (DP54): these wait while the game runs, and are stopped when it starts
-GAME_CLOSED = ("probe_exe", "read_talks", "list_talks")
+# S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55): these wait while the game runs, and are stopped when it starts
+GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images")
 GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
@@ -79,7 +79,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers",
          "read_switches": "map numbers", "read_asks": "map numbers", "read_talks": "map numbers",
-         "list_talks": "map numbers"}
+         "list_talks": "map numbers", "count_images": "kinds"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2044,6 +2044,8 @@ class Runner:
             return self._read_talks(ctx, i, o)
         if op == "list_talks":
             return self._list_talks(ctx, i, o)
+        if op == "count_images":
+            return self._count_images(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2584,6 +2586,43 @@ class Runner:
         ctx.list_rows += len(told.rows)
         ctx.tables[o["as"]] = (list(talk_lists.COLUMNS), told.rows)
         return got.asked, got.asked
+
+    def _count_images(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S128 (DP55): in which forms the game's icons and characters' textures are stored. The reader counts; nothing of a
+        picture or its number reaches DataPiler. What the log says stands in the tables too."""
+        self._safe_use_told()
+        n, many = logbook.n, len(images.KINDS)
+        ctx.on_op(i, "running", 0, many, None)
+
+        def read(library: devkit_text.Library, exe: Path) -> images.Reading:
+            ctx.log.info("op %s count_images: EldenNet's reader (sha256 %s) counts the game's images, %s packs of a kind at most",
+                         i, own(library.sha256[:12]), n(images.PACKS_MOST))
+            return images.read(library, exe, cancel=ctx.cancel, launch=self.devkit_helper,
+                               progress=lambda done: ctx.on_op(i, "running", done, many, None), game_running=self._game_runs)
+
+        got = self._read_devkit(images.TIMEOUT // 60, read)
+        ctx.log.info("op %s count_images: game version %s; %s of %s archives opened", i,
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"), n(got.usable),
+                     n(got.archives))
+        for k in got.kinds:
+            c, words = k.count, own(images.WORDS[k.kind])
+            if k.answer != images.OK:
+                ctx.log.info("op %s count_images: %s: not counted (%s)", i, words, own(images.words(k.answer)))
+                continue
+            ctx.log.info("op %s count_images: %s: %s packs with %s different numbers; %s opened, %s of them could not be read; "
+                         "%s images in %s forms, %s of no known form; the largest pack has %s bytes", i, words, n(c["packs"]),
+                         n(c["numbers"]), n(c["opened"]), n(c["unread"]), n(c["images"]), n(c["forms"]), n(c["odd"]),
+                         n(c["largest"]))
+        why = images.refused(got)
+        if why is not None:
+            raise _Fail(why)
+        forms, packs, left = images.settle(got)
+        if left:
+            ctx.log.info("op %s count_images: %s forms are left out, the rarest, as a job gives %s rows at most", i, n(left),
+                         n(images.ROWS_MOST))
+        ctx.tables[o["forms"]] = (list(images.FORMS), forms)
+        ctx.tables[o["packs"]] = (list(images.PACKS), packs)
+        return many, many
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is
@@ -3515,8 +3554,8 @@ class Runner:
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
                                                  "check_game_tiles", "unpack_game_file", "read_text",
                                                  "read_fights", "read_flags", "read_switches", "read_talks",
-                                                 "read_asks", "list_talks"):
-            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S127: what fields, files or scripts are, never rows of a game table
+                                                 "read_asks", "list_talks", "count_images"):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

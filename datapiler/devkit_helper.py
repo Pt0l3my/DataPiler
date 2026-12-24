@@ -9,14 +9,15 @@ In: one line of JSON, {"library": full path, "executable": full path} and what t
 "maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them;
 "sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, and
 "puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies;
-or "floor", a map's number, for the floor someone gets to on foot there. "workers": how many threads may read maps,
+"floor", a map's number, for the floor someone gets to on foot there; or "images", kinds of images, and "packs", how many
+packs of a kind may be opened, for how many images have which form. "workers": how many threads may read maps,
 scripts and pictures at a time (DP51); what goes out is the same, and in the same order, with one thread or with many.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
 picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels; `G`: the library's
 en_dk_tile_ground of every tile, `H`: a sheet's heights, `W`: whose ground was read at each of them, `C`: the library's
-en_dk_cell of a floor, all as they are.
+en_dk_cell of a floor, `N`: its en_dk_form of a kind of images, all as they are.
 
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
@@ -31,7 +32,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 15                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 16                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -145,6 +146,15 @@ class _MaskCount(ctypes.Structure):
                 ("given", ctypes.c_uint32)]
 
 
+class _Form(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("format", "code", "width", "height", "levels", "images")]
+
+
+class _FormCount(ctypes.Structure):
+    _fields_ = [("largest", ctypes.c_uint64), ("places", ctypes.c_uint32 * 3)] + [(name, ctypes.c_uint32) for name in (
+        "packs", "numbers", "others", "opened", "unread", "why", "images", "odd", "odd_why", "forms", "unused")]
+
+
 class _Picture(ctypes.Structure):
     _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32),
                 ("seen", ctypes.c_uint32)]
@@ -183,6 +193,7 @@ class _Cave(ctypes.Structure):
 
 
 _TakeMask = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeForm = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakePlace = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 class _Flag(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in ("flag", "event", "sets", "how", "kind", "first", "last")]
@@ -263,6 +274,9 @@ def _declare(lib) -> None:
                                      ctypes.POINTER(_PlaceCount)]
         lib.en_dk_masks.restype = ctypes.c_int32
         lib.en_dk_masks.argtypes = [ctypes.c_void_p, _TakeMask, ctypes.c_void_p, ctypes.POINTER(_MaskCount)]
+        lib.en_dk_forms.restype = ctypes.c_int32
+        lib.en_dk_forms.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, _TakeForm, ctypes.c_void_p,
+                                    ctypes.POINTER(_FormCount)]
         lib.en_dk_tile.restype = ctypes.c_int32
         lib.en_dk_tile.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 7, ctypes.c_void_p, ctypes.c_uint32,
                                    ctypes.POINTER(_Picture)]
@@ -449,6 +463,8 @@ def read(ask: dict, out: _Out) -> None:
             _land(lib, game, int(ask["land"]), ask["puts"], out)
         elif "floor" in ask:
             _floor(lib, game, int(ask["floor"]), out)
+        elif "images" in ask:
+            _forms(lib, game, ask["images"], int(ask["packs"]), out)
         elif "sheet" in ask:
             _tiles(lib, games, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], ask["whole"], out)
         else:
@@ -580,6 +596,18 @@ def _tiles(lib, games: list, sheet: int, level: int, shrink: int, pieces: "str |
         return lambda tiles: [one(tile) for tile in tiles]
 
     _each(games, there, TILES_AT_ONCE, made, lambda data: out.frame(b"I", data))
+
+
+def _forms(lib, game, kinds: list[int], packs: int, out: _Out) -> None:
+    for kind in kinds:
+        raised: list[BaseException] = []
+        count = _FormCount()
+        answer = int(lib.en_dk_forms(game, kind, packs, _TakeForm(_guarded(
+            lambda _context, form: out.add(b"N", ctypes.string_at(form, ctypes.sizeof(_Form))), raised)), None, ctypes.byref(count)))
+        if raised:
+            raise raised[0]
+        out.step("forms", kind=kind, answer=answer, places=list(count.places),
+                 **{name: int(getattr(count, name)) for name, _ in _FormCount._fields_[2:-1]}, largest=int(count.largest))
 
 
 def _memory() -> int:

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
 from . import VERSION, conversion, devkit_text, event_asks, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
-from . import items, places, switches, talk_lists, talks, textdb, textures
+from . import images, items, places, switches, talk_lists, talks, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -35,8 +35,8 @@ MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
-       "read_switches", "read_asks", "read_talks", "list_talks", "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
-       "check_items", "filter",
+       "read_switches", "read_asks", "read_talks", "list_talks", "count_images", "read_map_tiles", "check_map_tiles",
+       "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "check_items", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
 
@@ -127,12 +127,14 @@ ARGS: dict[str, dict[str, bool]] = {
     "read_asks": {"as": True, "flags": True, "clears": False},
     # S127 (DP54): every flag that the talk scripts named by the job set, clear or ask
     "list_talks": {"as": True, "talks": True},
+    # S128 (DP55): in which forms the game's icons and characters' textures are stored, counted
+    "count_images": {"forms": True, "packs": True},
     "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
          "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags",
-         "read_switches", "read_asks", "read_talks", "list_talks")
+         "read_switches", "read_asks", "read_talks", "list_talks", "count_images")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -180,6 +182,7 @@ SCRIPT_SWITCHES = "script_switches"  # DP50's label: a share file of what the sc
 TALK_FLAGS = "talk_flags"      # DP52's label: a share file of the steps of talk scripts that set such a flag (S125)
 EVENT_ASKS = "event_asks"      # DP53's label: a share file of what the scripts ask before they set such a flag (S126)
 TALK_LISTS = "talk_lists"      # DP54's label: a share file of the flags of the talks that the job names (S127)
+IMAGE_COUNTS = "image_counts"  # DP55's label: a share file of the counts of the images' forms (S128)
 # The research labels (DP21, DP37; S99), each with the params whose rows it lets into a share file whole, as fetch_rows
 # read them or a per-row filter of them, for research only; such a file is never committed. A label lets only its own
 # params' rows through, and every other table keeps DP8. Both checks use this one table: the job's (op_write_share)
@@ -202,11 +205,14 @@ ASKS_RULE = ("which flags the game's event scripts ask before they set a flag go
              "marked with the note `event_asks` (DP53)")
 LISTS_RULE = ("which flags a talk script sets, clears and asks goes into a share file for research alone, marked with the note "
               "`talk_lists` (DP54)")
+IMAGES_RULE = ("in which forms the game's images are stored goes into a share file for research alone, marked with the note "
+               "`image_counts` (DP55)")
 # What the game's scripts gave, by the step that read it: the label a share file of it needs, and the words that say so.
 SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIPT_FLAGS, FLAGS_RULE),
                 "read_switches": (SCRIPT_SWITCHES, SWITCHES_RULE),
                 "read_talks": (TALK_FLAGS, TALKS_RULE), "read_asks": (EVENT_ASKS, ASKS_RULE),
-                "list_talks": (TALK_LISTS, LISTS_RULE)}
+                "list_talks": (TALK_LISTS, LISTS_RULE),
+                "count_images": (IMAGE_COUNTS, IMAGES_RULE)}                 # and of the images, their counts
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
@@ -420,6 +426,7 @@ class _Checker:
         self.questions = 0                           # of every check_names and check_items so far (DP38, DP47)
         self.flags = 0                               # of every read_flags, read_asks and read_talks so far (DP44)
         self.talks = 0                               # of every list_talks so far (DP54)
+        self.images = False                          # whether a count_images came already (DP55)
         self.characters = 0                          # of every read_switches so far (DP50)
         self.asked: dict[tuple[str, int], list[frozenset[str]]] = {}   # what a question names -> the words of each about it
         self.checked: dict[str, set[str]] = {}       # param -> the fields an earlier check_fields names (DP24)
@@ -815,6 +822,18 @@ class _Checker:
             self.tables[as_] = list(talk_lists.COLUMNS)
             self.lineage[as_] = Lineage("raw", i, "list_talks", None, (), True, False,
                                         "comes straight from list_talks (ops[%d])" % i, talk_lists.REFERENCES)
+
+    def op_count_images(self, place: str, i: int, o: dict) -> None:
+        # S128 (DP55): counts of the images' forms, in two tables, for a share file that says what it is for.
+        if self.images:
+            self.add(place, "a job counts the images once (DP55)", i)
+        self.images = True
+        for key, columns in (("forms", images.FORMS), ("packs", images.PACKS)):
+            made = self.new_table("%s.%s" % (place, key), o.get(key), i) if key in o else None
+            if made is not None:
+                self.tables[made] = list(columns)
+                self.lineage[made] = Lineage("raw", i, "count_images", None, (), True, False,
+                                             "comes straight from count_images (ops[%d])" % i, ())
 
     def talk_list(self, place: str, v: object, i: int) -> None:
         if not isinstance(v, list) or not v:
@@ -1486,6 +1505,7 @@ _CHECKS = {
     "read_talks": _Checker.op_read_talks,
     "read_asks": _Checker.op_read_asks,
     "list_talks": _Checker.op_list_talks,
+    "count_images": _Checker.op_count_images,
 }
 
 
@@ -1723,6 +1743,10 @@ def _line(o: dict) -> str:
         return ("which flags %s of your game's own set, clear and ask, through EldenNet's devkit - numbers only, %d rows at most, "
                 "nothing that is said, and no talk's own number"
                 % (_plural(len(o["talks"]), "talk script", "talk scripts"), talk_lists.ROWS_MOST))
+    if op == "count_images":
+        return ("in which formats and sizes your game's own icons and characters' textures are stored, through EldenNet's devkit: of "
+                "%d packs of each at most, how many images have which - counts only, no picture, and no item's or character's number"
+                % images.PACKS_MOST)
     if op == "read_map_tiles":
         return ("the map tiles exported from Smithbox, anywhere in DataPiler's folder: sheet, level, column, row, code "
                 "and size - no image is opened beyond its size")
@@ -1998,6 +2022,8 @@ def summary(job: Job) -> str:
         elif op == "list_talks":
             reads.append("which flags %s of the game's set, clear and ask, through EldenNet's devkit" % _plural(
                 sum(len(o["talks"]) for o in ops), "talk script", "talk scripts"))
+        elif op == "count_images":
+            reads.append("in which forms the game's icons and characters' textures are stored, as counts, through EldenNet's devkit")
         elif op == "index_places":
             reads.append("the placed characters of %s through EldenNet's devkit" % (
                 "every map" if any(o["maps"] == "all" for o in ops) else _maps_short(_once(m for o in ops
@@ -2145,6 +2171,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(event_asks.COLUMNS)
         elif op == "list_talks":
             tables[o["as"]] = list(talk_lists.COLUMNS)
+        elif op == "count_images":
+            tables[o["forms"]], tables[o["packs"]] = list(images.FORMS), list(images.PACKS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

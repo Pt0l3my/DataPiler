@@ -3,7 +3,8 @@ job names talks of characters that EldenNet has, ten at most, and the reader han
 (`devkit_helper.py`, `en_dk_talk_flags`), each once for each of the three. What is asked on the way to a step isn't told.
 
 A talk is told by its block and its turn in there, as `talks.py` has it, and never by its number. A job gives ROWS_MOST rows at
-most. A talk that would take it past that is left out whole, in the job's order, and the log counts it.
+most. A talk that would take it past that is left out whole, in the job's order, and the log counts it. The reader hands over
+one flag more than that of a talk with more still (EN_DK_TALK_FLAGS_MOST), so a list that it cut is always left out.
 
 Like all of the game's numbers they stay on the PC, but for a share file for research that carries the label
 `talk_lists`. Such a file is never committed."""
@@ -61,24 +62,27 @@ class Told:
 
 def settle(got: scripts.Reading, wanted: Sequence[int], room: int = ROWS_MOST) -> Told:
     """`room`: how many rows the job may still give."""
-    lists: dict[int, dict[int, list[tuple]]] = {}
+    lists: dict[int, list[list[tuple]]] = {}             # of each talk one for each script of its, on whichever map
+    now: tuple[int, int] | None = None
     for map_, talk, turn, flag, does in got.rows:
-        flags = lists.setdefault(talk, {}).setdefault(map_, [])
-        if turn:
-            if turn != len(flags) + 1:
-                raise DevkitError("EldenNet's reader answered in a form DataPiler does not know")
-            flags.append((flag, does))
+        if turn == 0:
+            now = map_, talk
+            lists.setdefault(talk, []).append([])
+        elif now != (map_, talk) or turn != len(lists[talk][-1]) + 1:
+            raise DevkitError("EldenNet's reader answered in a form DataPiler does not know")
+        else:
+            lists[talk][-1].append((flag, does))
     out = Told(asked=len(wanted))
     turns = talks.by_block(lists)
     for talk in wanted:
         if talk not in lists:
             continue
         out.there += 1
-        out.several += len({tuple(flags) for flags in lists[talk].values()}) > 1
-        flags = max(lists[talk].values(), key=len)
+        out.several += len({tuple(flags) for flags in lists[talk]}) > 1
+        flags = max(lists[talk], key=len)
         told = dict.fromkeys((flag, ASKS if does == COUNTS else does) for flag, does in flags)
-        if len(out.rows) + len(told) > room:
-            out.left_out.append(len(told))
+        if len(flags) > ROWS_MOST or len(out.rows) + len(told) > room:
+            out.left_out.append(max(len(told), len(flags) if len(flags) > ROWS_MOST else 0))
             continue
         for _, does in flags:
             out.does[does] += 1

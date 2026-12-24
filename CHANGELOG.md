@@ -3,9 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
-## 0.2.69 - unreleased
+## 0.2.69 - 2026-12-24
 
-- Holds the reader devkit.21 (interface 15). Two kinds of question that an event script asks about several flags at once were told the
+- New: a job can count in which formats and sizes the game's icons and its characters' textures are stored (`count_images`, DP55,
+  S128), for the page that is to show them one day. Of each kind up to 200 packs are opened, on your PC and with the game closed.
+  Counts only: no picture, no name and no number of an item or a character. At most 500 rows a job, and a share file of it needs the
+  new label `image_counts`.
+- `list_talks`: a talk with more than 500 flags is always left out whole, as DP54 has it. The reader stopped at 500, so the first 500
+  of a longer list would have been told as if they were all. No answer so far was near that.
+- Holds the reader devkit.22 (interface 16). Two kinds of question that an event script asks about several flags at once were told the
   wrong way round: "one of them is set" and "one of them is not". The answers of `read_asks` and `read_switches` made before this hold
   the two swapped.
 - The talk scripts' counts: the reader now looks for a copy of a script's first state behind its states, and counts it. The log of the

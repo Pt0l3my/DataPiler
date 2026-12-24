@@ -1368,6 +1368,9 @@ count gets no run of its own, and goes along with the next job that is needed an
 
 **What it gives up.** Nothing of an image: how many there are, and in what form they are stored.
 
+**As built (0.2.69, S128).** `count_images`, with the reader devkit.22, which counts by itself and hands over the counts alone. The number of
+packs, and how many could not be read, go into the share file beside the forms, under the label `image_counts`.
+
 **Follows from.** EldenNet's O78 and its proposal 0013 §18.5.
 
 ## DP56
@@ -1391,5 +1394,7 @@ maps (EldenNet's y1.33). DP54 allows a character's talks only, and this one belo
 **Owner's words.** "Allow both" (2026-12-24), to this question and DP55's.
 
 **What it gives up.** Flags that have nothing to do with Melina leave the PC as well, by number: those of the sites of grace themselves.
+
+**As built.** Nothing new: `list_talks` (DP54, S127) with that one talk, in a job of its own.
 
 **Follows from.** DP54; EldenNet's y1.33 and y1.69.

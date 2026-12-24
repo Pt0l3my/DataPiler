@@ -24,6 +24,8 @@ likewise; a step or turn 0 says that a talk is there.
 colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
 "outside": {"<sheet>/<level>/<column>/<row>": [left, top, right, bottom]}, what of a tile is map, the rest of which only
 the whole tile shows; "seam": a column that is a little see-through in every whole tile.
+"images": {"<kind>": {"counts": the numbers of en_dk_form_count in its order, without the last two, "places": three numbers,
+"forms": [[format, code, width, height, levels, images], ...]}}, or a number for a kind that is refused.
 "land": {"<sheet>": {"boxes": [[column, row, width, height, decimetres], ...], laid one over the other on a sheet with no
 ground, "slope": decimetres more for each sample eastward, "tiles": {"<column>/<row>": [squares, afar, none]}, "tile": the
 same for all the others, "cut": 1 when there was too much, "pieces": two lists of eight numbers}}, or a number for a sheet
@@ -67,7 +69,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 15)
+        return self.plan.get("abi", 16)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -274,6 +276,24 @@ class Library:
         c.sheets, c.refused = 1, self.plan.get("masks_refused", 0)
         return self.plan.get("masks_answer", 0)
 
+    def en_dk_forms(self, game, kind, most, take, context, count):
+        assert game.value == 1 and most == 200
+        time.sleep(self.plan.get("sleep", 0))
+        there = self.plan.get("images", {}).get(str(kind), 1)
+        if isinstance(there, int):
+            return there
+        c = count._obj
+        c.places[:] = there["places"]
+        c.largest, *rest = there["counts"]
+        for (name, _), value in zip(c._fields_[2:], rest):
+            setattr(c, name, value)
+        for values in there["forms"]:
+            form = self.form(*values)
+            c.forms += 1
+            if take(None, ctypes.addressof(form)):
+                return 10
+        return 0
+
     def en_dk_tile(self, game, sheet, level, column, row, pieces, what, shrink, pixels, room, picture):
         assert game.value == 1 and shrink in (1, 2, 4, 8) and what in (0, 1)
         time.sleep(self.plan.get("sleep", 0))
@@ -372,6 +392,7 @@ def play(helper, plan: dict) -> None:
     helper._keeper = lambda lib, taker: taker(lib.en_dk_keep.call)
     Library.room = helper._Room
     Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
+    Library.form = helper._Form
     Library.body, Library.switch, Library.talk = helper._Body, helper._Switch, helper._Talk
     Library.set, Library.talk_flag = helper._Set, helper._TalkFlag
 

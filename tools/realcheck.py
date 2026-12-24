@@ -10,8 +10,10 @@ both open worlds, eight caves and ten castles, and one more map where scripts sw
 names, by a number of their own and by a group's, one script sets the first flag that a job names once another is set, and
 talks set and clear the first two flags and set that other one, those that a job names among them. It has 300 icons and 225
 characters' packs of images. Smithbox's rows come
-from the tests' stand-in, one for each map that a job puts on a sheet. What reads on several threads does so on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
-Linux only."""
+from the tests' stand-in: one for each map that a job puts on a sheet, or characters and finds with invented names, where a
+job asks about names. Every other name that it asks about holds the words asked for. What reads on several threads does so
+on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows,
+and ends with 1 when a job fails. Linux only."""
 
 import argparse
 import importlib.util
@@ -86,6 +88,32 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
     (folder / "eldenring.exe").write_bytes(h.executable(h.der(key[0])))
 
 
+def named_rows(db, job: dict) -> dict[str, dict[int, dict]]:
+    """Imports invented names, and gives the rows by table that a job's questions about names need: `check_names` for the
+    characters' own (`NpcParam`), `check_items` for what is found on the maps. Empty where it asks nothing of the kind."""
+    ops, found = job["ops"], {}
+    asked = [q for o in ops if o["op"] == "check_names" and o["text"] == "character_names" for q in o["questions"]]
+    items = [q for o in ops if o["op"] == "check_items" for q in o["questions"]]
+    if not asked and not items:
+        return found
+    names = {9_000 + n: "Fennow %d" % n for n in range(40)}
+    for n, q in enumerate(asked):
+        names.setdefault(q["id"], " ".join(q["words"]).title() if n % 2 == 0 else "Oxlip %d" % n)
+    db.import_export({"Name": "item", "FmgWrappers": [{"Name": "Invented", "ID": 9001, "Fmg": {
+        "Name": "Invented", "Entries": [{"ID": i, "Text": t} for i, t in sorted(names.items())]}}]},
+        container="item", language="engus", sha256="1" * 64)
+    found["NpcParam"] = {n: {"nameId": i} for n, i in enumerate(sorted(names) * 8)}
+    if items:
+        db.import_tables({10: {9_100 + n: " ".join(q["words"]).title() if n % 2 == 0 else "Quillon %d" % n
+                               for n, q in enumerate(items)}},
+                         container="item_dlc02", language="engus", sha256="1" * 64, skipped=0)
+        lots = {f for o in ops if o["op"] == "fetch_rows" and o["param"] == "ItemLotParam_map" for f in o["fields"][1:]}
+        found["ItemLotParam_map"] = {n: dict(dict.fromkeys(lots, 0), getItemFlagId=q.get("flag", 0),
+                                             lotItemId01=9_100 + n, lotItemCategory01=1) for n, q in enumerate(items)}
+        found["ItemLotParam_map"].update({500 + n: dict.fromkeys(lots, 0) for n in range(200)})      # and empty ones
+    return found
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--eldennet", type=Path, required=True)
@@ -134,9 +162,14 @@ def main() -> int:
             rows = [r for area, n in puts for r in test_heights.rows(
                 ((n // 1_000_000, n // 10_000 % 100, n // 100 % 100), (0, 0, 0), (area, 41, 38), (0, 100, 0)))]
             self.r.work = lambda: (hardware.AUTO, hardware.AUTO)
+            given, types = named_rows(self.db, job), self.link.field_types
             _, seq = logbook.lines_after(0, limit=0)
             with mock.patch.object(self.r, "_devkit_told", lambda: True), self.with_rows(*rows), \
                  mock.patch.object(test_runner, "wait_for", self.wait):
+                if given:                                        # its own tables in place of a map's rows for every one
+                    self.link._table = lambda param: given.get(param, {})
+                    self.link.field_types = lambda param: (dict.fromkeys(next(iter(given[param].values())), "s32")
+                                                           if param in given else types(param))
                 try:
                     self.run_job(raw)
                 finally:

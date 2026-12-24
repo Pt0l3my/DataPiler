@@ -1,4 +1,4 @@
-"""DP29 (S83): the PC's hardware, read on any system, and what the image steps may use."""
+"""DP29 (S83), DP51 (S124): the PC's hardware, read on any system, and what a step may use."""
 
 import _repo  # noqa: F401
 

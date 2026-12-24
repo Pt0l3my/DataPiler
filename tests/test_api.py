@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import datapiler
-from datapiler import api, events, logbook, paths, settings, winapi
+from datapiler import api, events, hardware, logbook, paths, settings, winapi
 from datapiler.api import Api, Live
 from datapiler.logbook import own
 from datapiler.server import Bad
@@ -393,7 +393,8 @@ class ApiTest(ApiBase):
 
     def test_settings_get(self):
         r = self.get("/api/settings")
-        self.assertEqual(set(r), {"settings", "server", "session", "folders", "expansion", "shown"})
+        self.assertEqual(set(r), {"settings", "server", "session", "folders", "expansion", "shown", "threads"})
+        self.assertEqual(r["threads"], hardware.scan().logical)
         self.assertEqual(r["server"], "127.0.0.1:22720")
         self.assertEqual(r["session"], {"link": False, "debug": False})
         self.assertEqual(set(r["settings"]), set(settings.KEYS) - {"recent"})     # recent is in folders (§6)

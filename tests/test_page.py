@@ -132,6 +132,14 @@ class Page02Test(unittest.TestCase):
         self.assertNotIn("MuiCache", self.page)
         self.assertNotIn("Windows recorded", self.page)          # DP13: no record of programs started
 
+    def test_s124_the_slider_of_the_processor_s_threads(self):
+        """DP51: from 1 to as many as the PC has, which the API says; automatic is saved as 0, as before the slider."""
+        slider = next(a for t, a in self.parser.tags if a.get("id") == "s_work_cores")
+        self.assertEqual((slider["type"], slider["min"], slider["step"]), ("range", "1", "1"))
+        js = self.files["app.js"]
+        self.assertIn("THREADS.most = r.threads", js)
+        self.assertIn("out[k] = THREADS.auto ? 0 : Number(", js)
+
     def test_the_picker_draws_shown_names_and_goes_up_by_the_parent(self):
         """The reviews' SEC-2, C5 and C9: a listed folder is drawn by its shown name (masked with Mask paths on) and
         opened by its real path; Up opens the parent the API sends, never the crumb before the last."""

@@ -3,6 +3,19 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.66 - 2026-12-24
+
+- New: a slider for the CPU threads in Settings, from 1 to as many as your PC has (DP51, S124). It takes the place of **Cores for
+  image steps**, and what you had set there stays. It now also counts for everything that reads many of the game's own files:
+  characters on maps, the great fights, the flags, the characters' steps, and the map pictures. Automatic is every thread but one.
+- Faster: EldenNet's reader keeps the parts of the game's index that it has decrypted, for as long as it reads. Until now it
+  decrypted them again for each of the 32,217 numbers a map can have, which was probably most of the 45 seconds of such a step, and
+  of the 91 seconds of the one that goes through them twice.
+- What Smithbox reads (rows, and maps loaded in it) takes as long as before: DataPiler waits for Smithbox there.
+- The log says how many threads a reading had. One line of `read_switches` is worded anew, as Save logs left it out: a word in it
+  is a name in the game.
+- Holds the reader devkit.18 (interface 13).
+
 ## 0.2.65 - 2026-12-24
 
 - New: a job can ask which flags the game's event scripts check before they switch a character on or off (`read_switches`, DP50,

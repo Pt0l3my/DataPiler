@@ -2139,10 +2139,13 @@ class Runner:
                          "Viewer into a folder inside DataPiler's folder", i)
         return len(rows), n["found"]
 
+    def _work(self) -> "hardware.Work":
+        """What a step may use now, from the PC's hardware and the Settings caps (S83, S124)."""
+        return hardware.plan(hardware.scan(), *self.work())
+
     def _plan(self, ctx: _Ctx, i: int, op: str) -> "hardware.Work":
-        """DP29 (S83): what an image step may use now, from the PC's hardware and the Settings caps; logged as counts."""
-        cores, memory_mb = self.work()
-        w = hardware.plan(hardware.scan(), cores, memory_mb)
+        """DP29 (S83): what an image step may use now, logged as counts."""
+        w = self._work()
         ctx.log.info("op %s %s: up to %s worker processes and %s MB for decoded tiles; PNGs decoded by %s", i, own(op),
                      logbook.n(w.workers), logbook.n(w.memory // 2 ** 20),
                      own("Windows' own decoder" if textures.native_decoding() else "DataPiler's own decoder"))
@@ -2264,7 +2267,8 @@ class Runner:
         if exe is None:
             raise _Fail(GAME_DIR_UNSET)
         try:
-            return reading(devkit_text.locate(self.devkit_dir() or ""), exe)
+            library = devkit_text.locate(self.devkit_dir() or "")
+            return reading(replace(library, workers=self._work().workers), exe)
         except devkit.DevkitError as e:
             raise _Fail(e.why) from None
         except devkit.Stopped as e:
@@ -2293,9 +2297,9 @@ class Runner:
                          own(library.sha256[:12]), logbook.n(len(asked)))
             got = places.read(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
                               progress=lambda done: ctx.on_op(i, "running", done, len(asked), None))
-            ctx.log.info("op %s index_places: game version %s; %s of %s archives opened; %s maps, %s characters", i,
-                         own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
-                         logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.maps)),
+            ctx.log.info("op %s index_places: game version %s; %s of %s archives opened, threads: %s; %s maps, %s "
+                         "characters", i, own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                         logbook.n(got.usable), logbook.n(got.archives), logbook.n(got.threads), logbook.n(len(got.maps)),
                          logbook.n(len(got.places)))
             index.write(got, mark)
             return True
@@ -2360,10 +2364,10 @@ class Runner:
         got.asked = len(asked) * rounds
         if not got.scripts:                       # nobody to ask the scripts about: they were not read
             return got
-        ctx.log.info("op %s %s: game version %s; %s of %s archives opened; %s scripts read, %s not", i, own(op),
-                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
-                     logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.scripts) - len(got.refused)),
-                     logbook.n(len(got.refused)))
+        ctx.log.info("op %s %s: game version %s; %s of %s archives opened, threads: %s; %s scripts read, %s not", i,
+                     own(op), own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                     logbook.n(got.usable), logbook.n(got.archives), logbook.n(got.threads),
+                     logbook.n(len(got.scripts) - len(got.refused)), logbook.n(len(got.refused)))
         amiss = sum(1 for s in got.scripts if s.count["amiss"])
         versions_ = sorted({s.count["version"] for s in got.scripts if s.answer == devkit_text.OK})
         shared = next(s for s in got.scripts if s.answer == devkit_text.OK).count
@@ -2422,8 +2426,8 @@ class Runner:
                      "their own (%s like their map's), %s in groups: %s numbers of groups (%s like their map's), %s different",
                      i, n(c["met"]), n(c["asked"]), n(c["bodies"]), n(c["own"]), n(c["own_of_map"]), n(c["in_groups"]),
                      n(c["group_numbers"]), n(c["groups_of_map"]), n(c["groups"]))
-        ctx.log.info("op %s read_switches: %s steps switch a body, whoever it is, %s of them can't be reached; %s steps jump or "
-                     "end, %s of them lead nowhere; %s steps passed over", i, n(got.total("switches")),
+        ctx.log.info("op %s read_switches: %s steps switch some body, %s of them with no way to them; %s steps go to another "
+                     "step, %s of them to one that isn't there; %s left out", i, n(got.total("switches")),
                      n(got.total("unreached")), n(got.total("jumps")), n(got.total("lost_jumps")), n(got.total("passed_over")))
         ctx.log.info("op %s read_switches: %s steps for %s numbers of bodies and %s of groups; %s bodies of %s characters are "
                      "switched, %s of them off as the map starts, %s with no flag asked, and %s of those that are off are "
@@ -2832,9 +2836,10 @@ class Runner:
                                     progress=lambda d, t: ctx.on_op(i, "running", d, t, None), **more)
                 others = ", ".join("%d (%d times)" % x for x in sorted(got.answers.items()) if x[0] != devkit_text.OK)
                 version = "v" + ".".join(str(x) for x in got.version) if got.version else "not known"
-                ctx.log.info("op %s %s: game version %s; %s of %s archives opened; %s places in the level's masks, a "
-                             "tile at %s of them, %s of those read; answers of the others: %s", i, own(op),
-                             own(version), logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.masks)),
+                ctx.log.info("op %s %s: game version %s; %s of %s archives opened, threads: %s; %s places in the "
+                             "level's masks, a tile at %s of them, %s of those read; answers of the others: %s", i, own(op),
+                             own(version), logbook.n(got.usable), logbook.n(got.archives), logbook.n(got.threads),
+                             logbook.n(len(got.masks)),
                              logbook.n(got.tiles), logbook.n(got.answers.get(devkit_text.OK, 0)), own(others or "none"))
                 if got.refused:
                     ctx.log.warn("op %s %s: %s of the game's lists of masks have a form the reader does not know", i,

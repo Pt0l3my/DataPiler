@@ -220,7 +220,7 @@ const CARD_TITLES = {
   game: ["The game", "Read from its folder and its exe's version resource - nothing in it is changed"],
   project: ["The project", "Smithbox's project folder: never the game's folder, never inside it"],
   link: ["Server link", "Read calls only, from a fixed list; off at every start; closed at once if the game starts"],
-  pc: ["This PC", "What the image steps (tile checks and overviews) may use: worker processes on the processor's cores and memory for decoded tiles, set in Settings. Read on this PC, shown here only; the graphics card is shown, never used"],
+  pc: ["This PC", "What DataPiler's own work may use: the processor's threads (reading the game's files, tile checks and overviews) and, for the image steps, memory for decoded tiles, both set in Settings. Read on this PC, shown here only; the graphics card is shown, never used"],
 };
 function fmtBytes(n) {
   if (n == null) return "not read";
@@ -232,8 +232,8 @@ function pcCard(h) {
   line(true, "Processor: " + fmtN(pc.logical || 0) + " logical cores" + (pc.physical ? ", " + fmtN(pc.physical) + " physical" : ""), pc.cpu || null);
   line(true, "Memory: " + fmtBytes(pc.memory) + " in all, " + fmtBytes(pc.free) + " free");
   line(null, "Graphics: " + ((pc.graphics && pc.graphics.length) ? pc.graphics.join(", ") : "not read on this system"), "shown only: copying small tiles to it costs about what it saves");
-  line(true, "Image steps use " + fmtN(w.workers || 1) + (w.workers === 1 ? " worker process" : " worker processes") + " and up to " + fmtBytes(w.memory) + " for decoded tiles",
-       (w.auto_workers ? "cores: automatic (every core but one)" : "cores: set in Settings") + " · " + (w.auto_memory ? "memory: automatic (a quarter of the free memory)" : "memory: set in Settings"));
+  line(true, "DataPiler uses " + fmtN(w.workers || 1) + (w.workers === 1 ? " CPU thread" : " CPU threads") + " and up to " + fmtBytes(w.memory) + " for decoded tiles",
+       (w.auto_workers ? "threads: automatic (every one but one)" : "threads: set in Settings") + " · " + (w.auto_memory ? "memory: automatic (a quarter of the free memory)" : "memory: set in Settings"));
   return out;
 }
 function checkRow(c) {
@@ -1112,15 +1112,29 @@ function saveLogs() {
 
 // ---- Settings
 const FIELDS = ["smithbox_dir", "game_dir", "project_dir", "workspace_dir", "share_dir", "devkit_dir", "language", "expansion", "port", "log_max_mb", "log_keep", "work_cores", "work_memory_mb"];
-const NUMS = { port: true, log_max_mb: true, log_keep: true, work_cores: true, work_memory_mb: true };
-const BLANK_ZERO = { port: true, work_cores: true, work_memory_mb: true };   // blank: any free port, or automatic
+const NUMS = { port: true, log_max_mb: true, log_keep: true, work_memory_mb: true };
+const BLANK_ZERO = { port: true, work_memory_mb: true };   // blank: any free port, or automatic
 // The six folder fields: drawn read-only as their masks while Mask paths on this page is on, and left out of Save.
 const PATH_FIELDS = { smithbox_dir: true, game_dir: true, project_dir: true, workspace_dir: true, share_dir: true, devkit_dir: true };
 function masked() { return !!(SETTINGS && SETTINGS.settings && SETTINGS.settings.mask_paths); }
+// The slider of the processor's threads (S124): from 1 to as many as the PC has. 0 is saved for automatic, which is every
+// one but one; the slider then stands there and says so, until it is moved.
+const THREADS = { most: 1, auto: true, saved: 0 };
+function paintThreads(set) {
+  const s = $("s_work_cores");
+  THREADS.auto = !set;
+  s.max = String(THREADS.most);
+  s.value = String(set ? Math.min(set, THREADS.most) : Math.max(1, THREADS.most - 1));
+  $("workSaid").textContent = s.value + " of " + THREADS.most + (THREADS.auto ? " (automatic)" : "") + (set === THREADS.saved ? "" : ", not saved yet");
+  $("workAuto").disabled = THREADS.auto;
+}
 function loadSettings() {
   return api("/api/settings").then((r) => {
     SETTINGS = r;
-    FIELDS.forEach((k) => { const v = r.settings[k]; $("s_" + k).value = BLANK_ZERO[k] && !v ? "" : String(v == null ? "" : v); $("s_" + k).classList.remove("bad"); });
+    THREADS.most = r.threads || 1;
+    THREADS.saved = r.settings.work_cores;
+    paintThreads(THREADS.saved);
+    FIELDS.forEach((k) => { if (k === "work_cores") return; const v = r.settings[k]; $("s_" + k).value = BLANK_ZERO[k] && !v ? "" : String(v == null ? "" : v); $("s_" + k).classList.remove("bad"); });
     $("sServer").textContent = r.server || "";
     paintSession(r.session);
     $("sErr").textContent = "";
@@ -1137,6 +1151,7 @@ function saveSettings() {
   const out = {};
   let bad = null;
   FIELDS.forEach((k) => {
+    if (k === "work_cores") { out[k] = THREADS.auto ? 0 : Number($("s_" + k).value); return; }
     if (masked() && PATH_FIELDS[k]) return;      // not editable while masked: the app keeps them as they are
     const raw = $("s_" + k).value.trim();
     $("s_" + k).classList.remove("bad");
@@ -1248,6 +1263,8 @@ $("copyVis").addEventListener("click", copyVisible);
 $("copyShare").addEventListener("click", copyForSharing);
 $("saveLogs").addEventListener("click", saveLogs);
 $("sSave").addEventListener("click", saveSettings);
+$("s_work_cores").addEventListener("input", () => paintThreads(Number($("s_work_cores").value)));
+$("workAuto").addEventListener("click", () => paintThreads(0));
 $("sLink").addEventListener("click", () => {
   const on = !(ST && ST.session.link);
   linkSwitch(on).then(() => poll().then(() => paintSession(ST && ST.session))).catch((e) => note(e.message));

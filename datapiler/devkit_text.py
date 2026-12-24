@@ -59,7 +59,7 @@ _NONE = 0xFFFFFFFF
 FRAME_MAX = 1024 * 1024
 BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over; the game's English text is a few MB
 OK, NOT_FOUND = 0, 1
-ABI = 12                                 # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
+ABI = 13                                 # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
 
 # The library's answers (eldennet_devkit.h), in DataPiler's words
 WORDS: dict[int, str] = {
@@ -81,6 +81,7 @@ WORDS: dict[int, str] = {
 class Library:
     path: Path
     sha256: str
+    workers: int = 1                     # threads that may read with it at a time, for what is read in many pieces (S124)
 
 
 @dataclass
@@ -228,7 +229,7 @@ def session(library: Library, executable: Path, ask: Mapping[str, object], frame
     watcher = threading.Thread(target=watch, daemon=True, name="datapiler-devkit-text")
     watcher.start()
     try:
-        whole = dict(ask, library=str(library.path), executable=str(executable))
+        whole = dict(ask, library=str(library.path), executable=str(executable), workers=library.workers)
         try:
             proc.stdin.write(json.dumps(whole).encode("ascii") + b"\n")
             proc.stdin.close()

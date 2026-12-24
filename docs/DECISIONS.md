@@ -50,8 +50,29 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   EldenNet holds as leads, with the range a step takes. Both from EldenNet's K538.
   DP49 (a): an item looked up by the words of its name, from EldenNet's log y1.62.
   DP50 (a): which flags the scripts ask before a named character is there, from EldenNet's K554 (decided on 2026-12-24).
+  DP51 (a slider for the processor's threads, 2026-12-24), the owner's request.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
+
+## DP51
+
+**A slider for the processor's threads** · *2026-12-24 · The owner's request*
+
+**Owner's words.** "can we speed up datapiler by allowing it to use more CPU threads? could be a slider with range of 1 to <max CPU
+threads on the PC)."
+
+**What takes the time.** In the owner's runs of 2026-12-23 and 2026-12-24 a step that reads the game's event scripts or placement
+files took 44 to 47 seconds, and the one that goes through the maps' numbers twice 91. Nearly all of it was one thing done again and
+again: a map has one of 32,217 possible numbers, each is looked for in seven archives, and each look decrypted parts of the
+archive's index that the look before had decrypted already. Rows (35 to 63 seconds) and maps loaded in Smithbox (up to 805) are
+Smithbox's own work, for which DataPiler only waits.
+
+**Decision.** Built as asked, in two parts. The slider goes from 1 to the threads the PC has and counts for all that DataPiler works
+out itself: the image steps, as before (DP29), and now the readings through EldenNet's reader too. And the reader keeps the decrypted
+rows of the index in memory while it reads, which gains more than threads can. They are never written or shown, and are wiped when
+the reading ends. *Automatic* stays every thread but one.
+
+**Follows from.** DP29 and DP39.
 
 ## DP1
 
@@ -576,6 +597,8 @@ so en-0029 takes an estimated 20 to 60 minutes.
 on whole images.
 
 **Decision.** (b), the same day: (a), with the hardware shown on the Status page (0.2.33, S83).
+
+*Later (2026-12-24):* the cap on the cores is a slider now and counts for more than the image steps (DP51, S124).
 
 **Owner's words.** "so currently the CPU is only using 1 core for the jobs? let's go with (b)".
 

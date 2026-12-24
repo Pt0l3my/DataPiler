@@ -148,6 +148,9 @@ button.dtoggle:hover { color: var(--text); }
 
 /* Settings */
 .form { display: grid; grid-template-columns: 210px 1fr; gap: 8px 12px; align-items: center; }
+.form .slide { display: flex; align-items: center; gap: 12px; }
+.form .slide input[type=range] { flex: 1; max-width: 420px; min-width: 120px; accent-color: var(--acc); }
+.form .slide #workSaid { min-width: 170px; }
 .form input[type=text], .form select { width: 100%; background: var(--card2); border: 1px solid var(--edge); color: var(--text);
                          border-radius: 6px; padding: 5px 8px; font: 12px Consolas, monospace; }
 .form select { width: auto; min-width: 160px; justify-self: start; }

@@ -105,6 +105,7 @@ class Reading:
     version: tuple[int, ...] | None = None
     archives: int = 0
     usable: int = 0
+    threads: int = 1                     # that read the game's files
     asked: int = 0
     maps: list[Map] = field(default_factory=list)
     places: list[tuple] = field(default_factory=list)      # as the table `places` has them
@@ -134,7 +135,7 @@ def _frames(stream, asked: int, progress: Callable[[int], None]) -> Reading:
         name = data["step"]
         if name == "open":
             out.version = devkit_text.version_of(data)
-            out.archives, out.usable = int(data["archives"]), int(data["usable"])
+            out.archives, out.usable, out.threads = (int(data[k]) for k in ("archives", "usable", "threads"))
         elif name == "map":
             m = Map(*(int(data[k]) for k in ("map", "answer", *_COUNTS)))
             told = m.answer in (OK, UNSUPPORTED)

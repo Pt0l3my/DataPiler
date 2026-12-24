@@ -106,7 +106,7 @@ def _frames(stream, asked: int, rows: frozenset[int], progress: Callable[[int], 
         name = data["step"] if kind == b"J" else ""
         if name == "open":
             out.version = devkit_text.version_of(data)
-            out.archives, out.usable = int(data["archives"]), int(data["usable"])
+            out.archives, out.usable, out.threads = (int(data[k]) for k in ("archives", "usable", "threads"))
         elif name == "bodies":
             m = Map(int(data["map"]), int(data["answer"]), *(int(data[k]) for k in BODY_COUNTS))
             if len(now) != m.given or any(r[0] != m.number or r[2] not in rows for r in now):

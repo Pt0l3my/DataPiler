@@ -205,7 +205,7 @@ class GameTilesTest(tt.ReaderBase):
         def step(name: str, **more) -> bytes:
             return frame(b"J", json.dumps(dict(more, step=name)).encode())
 
-        begin = step("library", abi=devkit_text.ABI) + step("open", answer=0, version=None, archives=1, usable=1, oodle=0)
+        begin = step("library", abi=devkit_text.ABI) + step("open", answer=0, version=None, archives=1, usable=1, oodle=0, threads=1)
         masks = frame(b"M", struct.pack("<6I", 0, 2, 0, 0, 1, 1))
         told = step("masks", answer=0, sheets=1, refused=0, why=0, given=1)
         tile = frame(b"I", struct.pack("<6I", 0, 0, 1, 0, 1, 1) + bytes(4))

@@ -49,7 +49,7 @@ class Settings:
     log_keep: int = 5
     mask_paths: bool = False            # DP14: the page draws the log's masks in place of paths (S35)
     map_opengl: bool = True             # DP20: map jobs run on Smithbox's OpenGL build only (S64)
-    work_cores: int = 0                 # DP29 (S83): worker processes for the image steps; 0: every core but one
+    work_cores: int = 0                 # DP29, DP51 (S124): the processor's threads a step may use; 0: every one but one
     work_memory_mb: int = 0             # DP29 (S83): memory for decoded tiles; 0: a quarter of the free memory
     link_auto: bool = False             # DP31 (S90): the server link switched on by itself once Smithbox's server answers
     devkit_dir: str = ""                # DP36 (S98): the folder of EldenNet's other devkit tools
@@ -125,7 +125,7 @@ _LABEL = {
     "port": "the page's port", "log_max_mb": "the log's size", "log_keep": "the number of log files kept",
     "expansion": "whether the expansion is installed", "mask_paths": "Mask paths on this page",
     "map_opengl": "Map jobs on Smithbox's OpenGL build only",
-    "work_cores": "the cores for image steps", "work_memory_mb": "the memory for image steps",
+    "work_cores": "the CPU threads", "work_memory_mb": "the memory for image steps",
     "link_auto": "Link to Smithbox's server by itself",
     "devkit_dir": "the EldenNet devkit folder",
     "recent": "the folders used before",

@@ -1,13 +1,14 @@
-"""The PC's hardware, and how much of it DataPiler's image steps use (DP29 (b), settled S83).
+"""The PC's hardware, and how much of it DataPiler uses (DP29 (b), settled S83; DP51, settled S124).
 
-`scan` reads, once a minute at most, what the image steps need: the logical and physical cores, the memory in all and
+`scan` reads, once a minute at most, what the heavy steps need: the logical and physical cores, the memory in all and
 free, and, for the Status page alone, the processor's and the graphics cards' names. On Windows it reads them through
 ctypes (explicit argtypes, as winapi.py does) and the registry; elsewhere it gives what the standard library knows, so
 every test runs on Linux too. Nothing here is ever logged but counts, nor written to a share file: the names stay on the
 Status page, on the PC.
 
-`plan` turns the scan and the two Settings caps into what a step may use: worker processes (by default every logical
-core but one, so the PC stays responsive) and memory for decoded tiles (by default a quarter of the free memory). The
+`plan` turns the scan and the two Settings caps into what a step may use: threads of the processor (by default every one
+but one, so the PC stays responsive), as worker processes for the image steps and as threads for what EldenNet's reader
+reads, and memory for decoded tiles (by default a quarter of the free memory). The
 graphics card is shown, never used (DP29: copying small images to it costs about what it saves)."""
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ class Hardware:
 
 @dataclass(frozen=True)
 class Work:
-    workers: int                # worker processes an image step may run
+    workers: int                # worker processes an image step may run, or threads that may read the game's files
     memory: int                 # bytes of decoded tiles kept, in all workers together
     auto_workers: bool
     auto_memory: bool
@@ -53,7 +54,7 @@ class Work:
 
 
 def plan(hw: Hardware, cores: int = AUTO, memory_mb: int = AUTO) -> Work:
-    """S83: what an image step may use. cores: the Settings cap (0: every logical core but one); memory_mb: likewise
+    """S83, S124: what a step may use. cores: the Settings cap (0: every logical core but one); memory_mb: likewise
     (0: a quarter of the free memory, within MEMORY_MIN and MEMORY_MAX_AUTO)."""
     logical = max(1, hw.logical)
     workers = max(1, logical - 1) if cores == AUTO else max(1, min(cores, logical))

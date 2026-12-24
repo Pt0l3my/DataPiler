@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
-from . import (NAME, VERSION, deleted, detect as detect_mod, devkit_text, dirs as dirs_mod, events,
+from . import (NAME, VERSION, deleted, detect as detect_mod, devkit_text, dirs as dirs_mod, events, hardware,
                fileio, link as link_mod, logbook, logpack, paths as paths_mod, places, sevenzip, settings as
                settings_mod, winapi)
 from .logbook import own
@@ -263,7 +263,6 @@ class Api:
             block = extract_block(extract.get("rows") or [])
         state = getattr(self.link, "state", "off") if self.link is not None else "off"
         self.live.session.link = state in ("on", "blocked")
-        from . import hardware
         hw = hardware.scan()
         work = hardware.plan(hw, self.live.settings.work_cores, self.live.settings.work_memory_mb)
         return {
@@ -857,6 +856,7 @@ class Api:
         exp = [detect_mod.view("expansion", c, s, root) for c in self._found("expansion")]
         sess = self.live.session
         return {"settings": cfg, "server": SERVER, "session": {"link": sess.link, "debug": sess.debug},
+                "threads": hardware.scan().logical,           # S124: as far as the slider goes
                 "folders": folders, "expansion": {"found": exp, "notes": self._notes("expansion")},
                 "shown": {k: dirs_mod.shown(getattr(s, k), mask_on)
                           for k in ("workspace_dir", "share_dir", "devkit_dir")}}

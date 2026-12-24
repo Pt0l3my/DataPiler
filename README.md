@@ -259,11 +259,14 @@ counts, and how many of the game's characters stand on the ground that was found
 
 ## Using the PC
 
-The image steps (map tile checks and overviews) use the processor's cores, one worker process each, and keep decoded
-tiles in memory; on Windows the PNG tiles are decoded by Windows' own decoder, checked at each start against
-DataPiler's own. By default they use every core but one and a quarter of the free memory; **Cores for image steps**
-and **Memory for image steps** in Settings change that. The Status page's **This PC** card shows what the PC has and
-what the image steps use. The graphics card is shown, not used: for many small tiles it would not be faster.
+What DataPiler does itself uses several of the processor's threads at a time: reading the game's own files through EldenNet's
+reader (characters on maps, event scripts, map pictures), and the image steps (map tile checks and overviews), which also keep
+decoded tiles in memory. By default that is every thread but one, and a quarter of the free memory. The slider **CPU
+threads** and **Memory for image steps** in Settings change that. The Status page's **This PC** card shows what the PC has and
+what DataPiler uses. On Windows the PNG tiles are decoded by Windows' own decoder, checked at each start against
+DataPiler's own. The graphics card is shown, not used: for many small tiles it would not be faster.
+
+More threads don't help where DataPiler waits for Smithbox: fetching rows, and loading maps in it.
 
 ## Game files unpacked by Smithbox
 

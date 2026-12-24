@@ -9,7 +9,8 @@ In: one line of JSON, {"library": full path, "executable": full path} and what t
 "maps" (map numbers, 60433900 for m60_43_39_00) and "types" (bit n for the parts of type n) for what stands in them;
 "sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, and
 "puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies;
-or "floor", a map's number, for the floor someone gets to on foot there.
+or "floor", a map's number, for the floor someone gets to on foot there. "workers": how many threads may read maps,
+scripts and pictures at a time (DP51); what goes out is the same, and in the same order, with one thread or with many.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
@@ -20,14 +21,17 @@ en_dk_cell of a floor, all as they are.
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
 
+import collections
 import ctypes
 import json
 import os
+import queue
 import struct
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
-ABI = 12                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 13                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -44,6 +48,12 @@ TILES = 41 * 41                          # of a sheet's heights
 CELLS = 1024 * 1024                      # of a floor, for which there is room at the first asking
 BINDERS = (0, 1)                         # the items' texts, the menus' texts
 LAYERS = (2, 1, 0)                       # the newest first: it holds the older ones' tables too
+WORKERS_MOST = 256
+PLACEMENTS, SCRIPTS = 0, 1               # what en_dk_there looks for
+MAPS_AT_ONCE = 32                        # maps' numbers that a thread takes at a time; most of them are no map's
+TILES_AT_ONCE = 4
+RECORDS = 512                            # of one map, for which there is room at the first asking
+AHEAD = 4                                # so many takings for each thread may wait for those before them to go out
 # LoadLibraryEx: the library's own folder and System32, and no other place
 SEARCH = 0x00000100 | 0x00000800
 
@@ -51,6 +61,11 @@ SEARCH = 0x00000100 | 0x00000800
 class _About(ctypes.Structure):
     _fields_ = [("has_version", ctypes.c_uint32), ("version", ctypes.c_uint32 * 4), ("archives", ctypes.c_uint32),
                 ("usable", ctypes.c_uint32), ("oodle", ctypes.c_uint32)]
+
+
+class _Room(ctypes.Structure):
+    _fields_ = [("at", ctypes.c_void_p), ("bytes", ctypes.c_uint64), ("used", ctypes.c_uint64),
+                ("record", ctypes.c_uint32), ("zero", ctypes.c_uint32)]
 
 
 class _Count(ctypes.Structure):
@@ -212,6 +227,13 @@ def _declare(lib) -> None:
     lib.en_dk_text.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, _Take,
                                ctypes.c_void_p, ctypes.POINTER(_Count)]
     if int(lib.en_dk_abi()) == ABI:
+        lib.en_dk_keep.restype = ctypes.c_int32
+        lib.en_dk_keep.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        lib.en_dk_there.restype = ctypes.c_int32
+        lib.en_dk_there.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                    ctypes.POINTER(ctypes.c_uint8)]
+        lib.en_dk_open_again.restype = ctypes.c_int32
+        lib.en_dk_open_again.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
         lib.en_dk_places.restype = ctypes.c_int32
         lib.en_dk_places.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, _TakePlace, ctypes.c_void_p,
                                      ctypes.POINTER(_PlaceCount)]
@@ -254,6 +276,112 @@ def _guarded(take, raised: list[BaseException]):
     return call
 
 
+def _again(lib, game, most: int) -> list:
+    """The open game, and for each further thread the same game once more; fewer when the library gives no more."""
+    games = [game]
+    while len(games) < min(most, WORKERS_MOST):
+        other = ctypes.c_void_p()
+        if int(lib.en_dk_open_again(game, ctypes.byref(other))) != OK:
+            break
+        games.append(other)
+    return games
+
+
+def _each(games: list, things, at_once: int, made, hand) -> None:
+    """hand(what a thing gives) for each of the things, one after the other and on this thread, while a thread for each
+    of the games reads them, `at_once` things at a time. made(game) gives the call that reads so many, for one thread."""
+    calls = [made(game) for game in games]
+    if len(calls) == 1:
+        for at in range(0, len(things), at_once):
+            for got in calls[0](things[at:at + at_once]):
+                hand(got)
+        return
+    free: queue.SimpleQueue = queue.SimpleQueue()
+    for call in calls:
+        free.put(call)
+
+    def some(taken) -> list:
+        call = free.get()
+        try:
+            return list(call(taken))
+        finally:
+            free.put(call)
+
+    waiting: collections.deque = collections.deque()
+    pool = ThreadPoolExecutor(len(calls))
+    try:
+        for at in range(0, len(things), at_once):
+            waiting.append(pool.submit(some, things[at:at + at_once]))
+            if len(waiting) >= AHEAD * len(calls):
+                for got in waiting.popleft().result():
+                    hand(got)
+        while waiting:
+            for got in waiting.popleft().result():
+                hand(got)
+    finally:
+        pool.shutdown(cancel_futures=True)       # and waits for what is being read: the games are closed after this
+
+
+def _keeper(lib, taker):
+    """The library's own callback, which puts the records into a _Room: with one of Python's the threads would wait for each
+    other at every record."""
+    return ctypes.cast(lib.en_dk_keep, taker)
+
+
+def _reader(lib, game, what: int, size: int, callback, counts, call):
+    """What reads some maps' numbers for `_maps`: of each the records, each of `size` bytes, that call(the number, the
+    callback, the room, the counts) puts there, one after the other, its answer and its counts."""
+    place = ctypes.create_string_buffer(size * RECORDS)
+    room = _Room(ctypes.addressof(place), len(place), 0, size)
+
+    def some(numbers: list[int]):
+        there = (ctypes.c_uint8 * len(numbers))()
+        answer = int(lib.en_dk_there(game, what, (ctypes.c_uint32 * len(numbers))(*numbers), len(numbers), there))
+        if answer != OK:
+            raise ValueError(answer)             # a number that can't be a map's
+        return [one(number) if is_there else (number, b"", NOT_FOUND, None) for number, is_there in zip(numbers, there)]
+
+    def one(number: int):
+        nonlocal place
+        while True:
+            room.used, count = 0, counts()
+            answer = int(call(number, callback, ctypes.byref(room), ctypes.byref(count)))
+            if room.used <= room.bytes:
+                break
+            place = ctypes.create_string_buffer(room.used)
+            room.at, room.bytes = ctypes.addressof(place), len(place)
+        records = ctypes.string_at(place, room.used) if room.used else b""
+        return number, records, answer, count if answer != NOT_FOUND else None
+    return some
+
+
+def _maps(lib, games: list, maps: list[int], letter: bytes, step: str, record, taker, counts, call, out: _Out,
+          seen=lambda record: None) -> None:
+    """call(game, a map's number, the callback, the room, the counts) for each map: every record it gives goes out with the map's
+    number before it, and a step with the counts for every map or script there is. Most of the numbers are no map's."""
+    done, size, callback = 0, ctypes.sizeof(record), _keeper(lib, taker)
+
+    def hand(got) -> None:
+        nonlocal done
+        number, records, answer, count = got
+        now = MAP.pack(number)
+        for at in range(0, len(records), size):
+            data = records[at:at + size]
+            seen(data)
+            out.add(letter, now + data)
+        if count is not None:
+            header = {"header": list(count.header)} if hasattr(count, "header") else {}
+            out.step(step, map=number, answer=answer, **header,
+                     **{name: int(getattr(count, name)) for name, _ in counts._fields_ if name != "header"})
+        done += 1
+        if done % LOOKED == 0:
+            out.step("looked", maps=done)
+
+    what = SCRIPTS if step == "script" else PLACEMENTS
+    _each(games, maps, MAPS_AT_ONCE, lambda game: _reader(lib, game, what, size, callback, counts,
+                                                          lambda *asked: call(game, *asked)), hand)
+
+
 def read(ask: dict, out: _Out) -> None:
     lib = _load(ask["library"])
     _declare(lib)
@@ -264,29 +392,32 @@ def read(ask: dict, out: _Out) -> None:
     game = ctypes.c_void_p()
     about = _About()
     answer = int(lib.en_dk_open(ask["executable"].encode("utf-8"), ctypes.byref(game), ctypes.byref(about)))
+    many = any(k in ask for k in ("maps", "scripts", "sheet"))
+    games = _again(lib, game, int(ask.get("workers", 1)) if many else 1) if answer == OK else []
     out.step("open", answer=answer, version=list(about.version) if about.has_version else None,
-             archives=int(about.archives), usable=int(about.usable), oodle=int(about.oodle))
+             archives=int(about.archives), usable=int(about.usable), oodle=int(about.oodle), threads=len(games))
     if answer != OK:
         return
     try:
         if "maps" in ask:
-            _places(lib, game, ask["maps"], int(ask["types"]), out)
+            _places(lib, games, ask["maps"], int(ask["types"]), out)
         elif "characters" in ask:
-            _switches(lib, game, ask["scripts"], ask["characters"], out)
+            _switches(lib, games, ask["scripts"], ask["characters"], out)
         elif "flags" in ask:
-            _flags(lib, game, ask["scripts"], ask["flags"], out)
+            _flags(lib, games, ask["scripts"], ask["flags"], out)
         elif "scripts" in ask:
-            _fights(lib, game, ask["scripts"], out)
+            _fights(lib, games, ask["scripts"], out)
         elif "land" in ask:
             _land(lib, game, int(ask["land"]), ask["puts"], out)
         elif "floor" in ask:
             _floor(lib, game, int(ask["floor"]), out)
         elif "sheet" in ask:
-            _tiles(lib, game, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], ask["whole"], out)
+            _tiles(lib, games, int(ask["sheet"]), int(ask["level"]), int(ask["shrink"]), ask["pieces"], ask["whole"], out)
         else:
             _texts(lib, game, ask["language"].encode("ascii"), out)
     finally:
-        lib.en_dk_close(game)
+        for one in games:
+            lib.en_dk_close(one)
     out.step("done")
 
 
@@ -311,101 +442,45 @@ def _texts(lib, game, language: bytes, out: _Out) -> None:
                 break
 
 
-def _places(lib, game, maps: list[int], types: int, out: _Out) -> None:
-    raised: list[BaseException] = []
-    now = b""
-    size = ctypes.sizeof(_Place)
-
-    def take(_context, place) -> None:
-        out.add(b"P", now + ctypes.string_at(place, size))
-
-    callback = _TakePlace(_guarded(take, raised))
-    for i, number in enumerate(maps):
-        now = MAP.pack(number)
-        count = _PlaceCount()
-        answer = int(lib.en_dk_places(game, number, types, callback, None, ctypes.byref(count)))
-        if raised:
-            raise raised[0]
-        if answer != NOT_FOUND:              # most of the numbers asked for are no map's
-            out.step("map", map=number, answer=answer,
-                     **{name: int(getattr(count, name)) for name, _ in _PlaceCount._fields_})
-        if (i + 1) % LOOKED == 0:
-            out.step("looked", maps=i + 1)
+def _places(lib, games: list, maps: list[int], types: int, out: _Out) -> None:
+    _maps(lib, games, maps, b"P", "map", _Place, _TakePlace, _PlaceCount, lambda game, number, callback, room, count:
+          lib.en_dk_places(game, number, types, callback, room, count), out)
 
 
-def _fights(lib, game, maps: list[int], out: _Out) -> None:
-    _scripts(maps, b"F", _Fight, _TakeFight, _FightCount, lambda number, callback, count: lib.en_dk_fights(
-        game, number, callback, None, count), out)
+def _fights(lib, games: list, maps: list[int], out: _Out) -> None:
+    _maps(lib, games, maps, b"F", "script", _Fight, _TakeFight, _FightCount, lambda game, number, callback, room, count:
+          lib.en_dk_fights(game, number, callback, room, count), out)
 
 
-def _flags(lib, game, maps: list[int], wanted: list[int], out: _Out) -> None:
+def _flags(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> None:
     numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
-    _scripts(maps, b"G", _Flag, _TakeFlag, _FlagCount, lambda number, callback, count: lib.en_dk_flags(
-        game, number, numbers, len(wanted), callback, None, count), out)
+    _maps(lib, games, maps, b"G", "script", _Flag, _TakeFlag, _FlagCount, lambda game, number, callback, room, count:
+          lib.en_dk_flags(game, number, numbers, len(wanted), callback, room, count), out)
 
 
-def _switches(lib, game, maps: list[int], rows: list[int], out: _Out) -> None:
+def _switches(lib, games: list, maps: list[int], rows: list[int], out: _Out) -> None:
     """The bodies of these rows on every map, and then each script's steps that switch one of them, or a group that one of
     them belongs to, on or off."""
-    raised: list[BaseException] = []
     named: set[int] = set()
-    now = b""
-    size = ctypes.sizeof(_Body)
 
-    def take(_context, given) -> None:
-        data = ctypes.string_at(given, size)
+    def seen(data: bytes) -> None:
         body = _Body.from_buffer_copy(data)
         named.update((body.entity, *body.groups))
-        out.add(b"B", now + data)
 
-    callback = _TakeBody(_guarded(take, raised))
     wanted = (ctypes.c_int32 * len(rows))(*rows)
-    stand = [n for n in maps if n != NO_MAP]
-    for i, number in enumerate(stand):
-        now = MAP.pack(number)
-        count = _BodyCount()
-        answer = int(lib.en_dk_bodies(game, number, wanted, len(rows), callback, None, ctypes.byref(count)))
-        if raised:
-            raise raised[0]
-        if answer != NOT_FOUND:
-            out.step("bodies", map=number, answer=answer,
-                     **{name: int(getattr(count, name)) for name, _ in _BodyCount._fields_})
-        if (i + 1) % LOOKED == 0:
-            out.step("looked", maps=i + 1)
+    _maps(lib, games, [n for n in maps if n != NO_MAP], b"B", "bodies", _Body, _TakeBody, _BodyCount,
+          lambda game, number, callback, room, count: lib.en_dk_bodies(game, number, wanted, len(rows), callback, room, count),
+          out, seen)
     named.discard(0)
     out.step("named", numbers=len(named))
     if not named or len(named) > BODIES_MOST:
         return
     numbers = (ctypes.c_uint32 * len(named))(*sorted(named))
-    _scripts(maps, b"S", _Switch, _TakeSwitch, _SwitchCount, lambda number, callback, count: lib.en_dk_switches(
-        game, number, numbers, len(numbers), callback, None, count), out)
+    _maps(lib, games, maps, b"S", "script", _Switch, _TakeSwitch, _SwitchCount, lambda game, number, callback, room, count:
+          lib.en_dk_switches(game, number, numbers, len(numbers), callback, room, count), out)
 
 
-def _scripts(maps: list[int], letter: bytes, record, taker, counts, call, out: _Out) -> None:
-    """call(a map's number, the callback, the counts) for each map: every record it gives goes out with the map's number
-    before it, and a step with the counts for every script there is."""
-    raised: list[BaseException] = []
-    now = b""
-    size = ctypes.sizeof(record)
-
-    def take(_context, given) -> None:
-        out.add(letter, now + ctypes.string_at(given, size))
-
-    callback = taker(_guarded(take, raised))
-    for i, number in enumerate(maps):
-        now = MAP.pack(number)
-        count = counts()
-        answer = int(call(number, callback, ctypes.byref(count)))
-        if raised:
-            raise raised[0]
-        if answer != NOT_FOUND:
-            out.step("script", map=number, answer=answer, header=list(count.header),
-                     **{name: int(getattr(count, name)) for name, _ in counts._fields_ if name != "header"})
-        if (i + 1) % LOOKED == 0:
-            out.step("looked", maps=i + 1)
-
-
-def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", whole: bool, out: _Out) -> None:
+def _tiles(lib, games: list, sheet: int, level: int, shrink: int, pieces: "str | int", whole: bool, out: _Out) -> None:
     """`whole`: each tile as the game has it, and not the map alone."""
     raised: list[BaseException] = []
     size = ctypes.sizeof(_Mask)
@@ -420,29 +495,35 @@ def _tiles(lib, game, sheet: int, level: int, shrink: int, pieces: "str | int", 
                 there.append((m.column, m.row, m.pieces))
 
     count = _MaskCount()
-    answer = int(lib.en_dk_masks(game, _TakeMask(_guarded(take, raised)), None, ctypes.byref(count)))
+    answer = int(lib.en_dk_masks(games[0], _TakeMask(_guarded(take, raised)), None, ctypes.byref(count)))
     if raised:
         raise raised[0]
     out.step("masks", answer=answer, sheets=int(count.sheets), refused=int(count.refused), why=int(count.why),
              given=int(count.given))
     if answer != OK:
         return
-    pixels = ctypes.create_string_buffer(ROOM)
-    picture = _Picture()
 
-    def ask(column: int, row: int, which: int) -> int:
-        return int(lib.en_dk_tile(game, sheet, level, column, row, which, 1 if whole else 0, shrink, pixels, ROOM,
-                                  ctypes.byref(picture)))
+    def made(game):
+        pixels = ctypes.create_string_buffer(ROOM)
+        picture = _Picture()
 
-    for column, row, mask in there:
-        # a number asks for the one variant where the game has it, and for the bare tile elsewhere
-        which = mask if pieces == "all" else 0 if pieces == "none" else int(pieces)
-        answer = ask(column, row, which)
-        if answer == NOT_FOUND and which and pieces != "all":
-            which = 0
+        def ask(column: int, row: int, which: int) -> int:
+            return int(lib.en_dk_tile(game, sheet, level, column, row, which, 1 if whole else 0, shrink, pixels, ROOM,
+                                      ctypes.byref(picture)))
+
+        def one(tile: tuple[int, int, int]) -> bytes:
+            column, row, mask = tile
+            # a number asks for the one variant where the game has it, and for the bare tile elsewhere
+            which = mask if pieces == "all" else 0 if pieces == "none" else int(pieces)
             answer = ask(column, row, which)
-        data = ctypes.string_at(pixels, picture.bytes) if answer == OK else b""
-        out.frame(b"I", TILE.pack(column, row, which, answer, picture.width, picture.height) + data)
+            if answer == NOT_FOUND and which and pieces != "all":
+                which = 0
+                answer = ask(column, row, which)
+            data = ctypes.string_at(pixels, picture.bytes) if answer == OK else b""
+            return TILE.pack(column, row, which, answer, picture.width, picture.height) + data
+        return lambda tiles: [one(tile) for tile in tiles]
+
+    _each(games, there, TILES_AT_ONCE, made, lambda data: out.frame(b"I", data))
 
 
 def _memory() -> int:

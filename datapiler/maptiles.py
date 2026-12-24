@@ -64,6 +64,7 @@ class Level:
     version: tuple[int, ...] | None = None
     archives: int = 0
     usable: int = 0
+    threads: int = 1                     # that read the game's files
     refused: int = 0                     # lists of masks the reader did not know, of any sheet
     masks: dict[tuple[int, int], int | None] = field(default_factory=dict)      # None where the game draws nothing
     tiles: int = 0
@@ -115,7 +116,7 @@ def _frames(stream, sheet: int, level: int, take: Callable[[Level, Tile], None],
             progress(out.tiles, out.tiles + len(drawn))
         elif data["step"] == "open":
             out.version = devkit_text.version_of(data)
-            out.archives, out.usable = int(data["archives"]), int(data["usable"])
+            out.archives, out.usable, out.threads = (int(data[k]) for k in ("archives", "usable", "threads"))
         elif data["step"] == "masks" and drawn is None:
             if data["answer"] != OK:
                 raise DevkitError(own("the game has no list of its map's pictures") if data["answer"] == NOT_FOUND

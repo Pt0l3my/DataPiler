@@ -34,6 +34,7 @@ class Reading:
     version: tuple[int, ...] | None = None
     archives: int = 0
     usable: int = 0
+    threads: int = 1                     # that read the game's files
     asked: int = 0                       # numbers of maps
     scripts: list[Script] = field(default_factory=list)
     rows: list[tuple] = field(default_factory=list)          # the map's number, then the library's record
@@ -85,7 +86,7 @@ def gather(steps: Iterable[tuple], record: Record, progress: Callable[[int], Non
         name = data["step"]
         if name == "open":
             out.version = devkit_text.version_of(data)
-            out.archives, out.usable = int(data["archives"]), int(data["usable"])
+            out.archives, out.usable, out.threads = (int(data[k]) for k in ("archives", "usable", "threads"))
         elif name == "script":
             s = Script(int(data["map"]), int(data["answer"]), {k: int(data[k]) for k in record.counts},
                        tuple(int(x) for x in data["header"]))

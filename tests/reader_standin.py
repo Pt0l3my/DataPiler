@@ -4,7 +4,7 @@ helper, its callback and its frames are the ones that run on the owner's PC, and
 argument that ctypes would refuse for the real library is refused here (`Call`). Run as `python -I reader_standin.py
 <helper> <plan>`. Every text it holds is invented.
 
-The plan: {"abi", "open", "oodle": numbers; "tables": {"<binder>/<layer>": {"<table>": {"<number>": text or null}}};
+The plan: {"abi", "open", "oodle": numbers; "games": how many of the open game it gives; "tables": {"<binder>/<layer>": {"<table>": {"<number>": text or null}}};
 "answers": {"<binder>/<layer>": number}; "refused": {"<binder>/<layer>": number}; "die_at": a number at which the
 process ends; "sleep": seconds before the first text; "raw": bytes, in hexadecimal, sent in place of everything}.
 A binder and layer that is not in "tables" is not there.
@@ -64,7 +64,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 12)
+        return self.plan.get("abi", 13)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -75,6 +75,28 @@ class Library:
         about._obj.oodle = self.plan.get("oodle", 0)
         game._obj.value = 1
         return self.plan.get("open", 0)
+
+    def en_dk_keep(self, room, record):
+        r = self.room.from_address(room)
+        if r.bytes >= r.used + r.record:
+            ctypes.memmove(r.at + r.used, record, r.record)
+        r.used += r.record
+        return 0
+
+    def en_dk_there(self, game, what, maps, map_count, there):
+        assert game.value == 1 and 0 < map_count <= 65536
+        kinds = ("scripts",) if what else ("maps", "bodies")
+        for k in range(map_count):
+            there[k] = any(str(maps[k]) in self.plan.get(kind, {}) for kind in kinds)
+        return 0
+
+    def en_dk_open_again(self, game, again):
+        assert game.value == 1 and not self.plan.get("open")
+        self.opened = getattr(self, "opened", 1) + 1
+        if self.opened > self.plan.get("games", 256):
+            return 101
+        again._obj.value = 1
+        return 0
 
     def en_dk_close(self, game):
         assert game.value == 1
@@ -120,19 +142,19 @@ class Library:
             place.type, place.model, place.entity, place.character = type_, model, entity, row is not None
             place.row, place.talk = row or 0, talk or 0
             place.position[:] = at
-            if take(None, ctypes.addressof(place)):
+            if take(context, ctypes.addressof(place)):
                 return 10
             c.given += 1
         return there.get("answer", 0)
 
     def en_dk_fights(self, game, number, take, context, count):
-        return self._script(game, number, self.fight, lambda there: there["fights"], take, count._obj, (
+        return self._script(game, number, context, self.fight, lambda there: there["fights"], take, count._obj, (
             ("nameless", 4), ("hidden", 5), ("falls", 6)))
 
     def en_dk_flags(self, game, number, wanted, wanted_count, take, context, count):
         asked = [wanted[k] for k in range(wanted_count)]
         there = self.plan.get("scripts", {}).get(str(number), {})
-        return self._script(game, number, self.flag, lambda t: [f for f in t.get("flags", []) if f[0] in asked], take,
+        return self._script(game, number, context, self.flag, lambda t: [f for f in t.get("flags", []) if f[0] in asked], take,
                             count._obj, (("alone", 7), ("ranges", there.get("ranges", 2)),
                                          ("odd_ranges", there.get("odd_ranges", 0)), ("own", 1)))
 
@@ -151,7 +173,7 @@ class Library:
             if row in asked or there.get("stray"):
                 body = self.body(entity, row, type_)
                 body.groups[:] = groups
-                if take(None, ctypes.addressof(body)):
+                if take(context, ctypes.addressof(body)):
                     return 10
                 c.given += 1
         return 0
@@ -167,10 +189,10 @@ class Library:
                 if head[0] in asked or t.get("stray"):
                     yield *head, *((ctypes.c_uint32 * 8)(*x) for x in (flags, set_, clear))
 
-        return self._script(game, number, self.switch, records, take, count._obj, (
+        return self._script(game, number, context, self.switch, records, take, count._obj, (
             ("switches", 50), ("unreached", 1), ("jumps", 70), ("lost_jumps", there.get("lost_jumps", 2)), ("passed_over", 3)))
 
-    def _script(self, game, number, record, records, take, c, more):
+    def _script(self, game, number, context, record, records, take, c, more):
         assert game.value == 1
         time.sleep(self.plan.get("sleep", 0))
         there = self.plan.get("scripts", {}).get(str(number))
@@ -187,7 +209,7 @@ class Library:
         for values in records(there):
             given = record()
             _fill(given, values)
-            if take(None, ctypes.addressof(given)):
+            if take(context, ctypes.addressof(given)):
                 return 10
             c.given += 1
         return 0
@@ -291,10 +313,17 @@ def main() -> int:
     spec = importlib.util.spec_from_file_location("devkit_helper", sys.argv[1])
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
+    play(helper, plan)
+    return helper.main()
+
+
+def play(helper, plan: dict) -> None:
+    """The library in the helper's hands: this one."""
     helper._load = lambda path: Library(plan)
+    helper._keeper = lambda lib, taker: taker(lib.en_dk_keep.call)
+    Library.room = helper._Room
     Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
     Library.body, Library.switch = helper._Body, helper._Switch
-    return helper.main()
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ The library is the one that EldenNet's own tests build: it takes an invented gam
 the writers of EldenNet's `devkit/tests/library_test.py`: three map sheets that fill a part of their frame, ground in
 both open worlds, eight caves and ten castles, and one more map where scripts switch the first two characters that a job
 names, by a number of their own and by a group's. Smithbox's rows come from the tests' stand-in, one for each map that a job
-puts on a sheet. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
+puts on a sheet. What reads on several threads does so on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
 Linux only."""
 
 import argparse
@@ -75,7 +75,7 @@ def main() -> int:
     import _repo  # noqa: F401
     import test_heights
     import test_runner
-    from datapiler import devkit_text, link, logbook, textures
+    from datapiler import devkit_text, hardware, link, logbook, textures
 
     class RealReader(test_heights.HeightsTest):
         def __init__(self, path: Path):
@@ -105,6 +105,7 @@ def main() -> int:
                     for m in o.get("maps", ())]
             rows = [r for area, n in puts for r in test_heights.rows(
                 ((n // 1_000_000, n // 10_000 % 100, n // 100 % 100), (0, 0, 0), (area, 41, 38), (0, 100, 0)))]
+            self.r.work = lambda: (hardware.AUTO, hardware.AUTO)
             _, seq = logbook.lines_after(0, limit=0)
             with mock.patch.object(self.r, "_devkit_told", lambda: True), self.with_rows(*rows), \
                  mock.patch.object(test_runner, "wait_for", self.wait):

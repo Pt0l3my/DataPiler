@@ -185,8 +185,8 @@ class ReadSwitchesTest(tt.ReaderBase):
                       "groups are used",
                       "3 of 4 characters asked about stand somewhere, with 4 bodies, 3 with a number of their own (3 like their "
                       "map's), 3 in groups: 4 numbers of groups (3 like their map's), 3 different",
-                      "150 steps switch a body, whoever it is, 3 of them can't be reached; 210 steps jump or end, 6 of them lead "
-                      "nowhere; 9 steps passed over",
+                      "150 steps switch some body, 3 of them with no way to them; 210 steps go to another step, 6 of them to one "
+                      "that isn't there; 9 left out",
                       "5 steps for 2 numbers of bodies and 2 of groups; 4 bodies of 3 characters are switched, 3 of them off as "
                       "the map starts, 1 with no flag asked, and 1 of those that are off are switched on somewhere",
                       "6 rows, 4 as the map starts (1 steps after some time alone); 1 ask no flag, 4 up to 8, 1 more; 1 have a "

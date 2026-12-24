@@ -1034,6 +1034,9 @@ def _w_overview(places: list[tuple[int, int]]) -> list[tuple]:
     return [_overview_place(_W["judge"], o, xy) for xy in places]
 
 
+PROCESSES_MOST = 61         # Windows waits for no more at once: the pool refuses a larger number there
+
+
 def _pool(workers: int, init: tuple, fn: Callable[[list], list], chunks: list[list], cancel: threading.Event | None,
           got: Callable[[int, list], None]) -> list[list]:
     """S83: fn over every chunk in `workers` worker processes (Python's own, started afresh: the spawn method, as on
@@ -1043,7 +1046,7 @@ def _pool(workers: int, init: tuple, fn: Callable[[list], list], chunks: list[li
     import concurrent.futures as cf
     import multiprocessing as mp
 
-    pool = cf.ProcessPoolExecutor(max_workers=min(workers, len(chunks)), mp_context=mp.get_context("spawn"),
+    pool = cf.ProcessPoolExecutor(max_workers=min(workers, len(chunks), PROCESSES_MOST), mp_context=mp.get_context("spawn"),
                                   initializer=_w_init, initargs=init)
     try:
         pending = {pool.submit(fn, ch): k for k, ch in enumerate(chunks)}

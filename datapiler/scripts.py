@@ -1,7 +1,7 @@
-"""The game's event scripts through EldenNet's devkit, as far as DataPiler asks about them: the great fights' numbers
+"""The game's scripts through EldenNet's devkit, as far as DataPiler asks about them: the great fights' numbers
 (`fights.py`, DP43), where a script sets a flag that a job names (`flags.py`, DP44), and what it asks before it switches a
-named character on or off (`switches.py`, DP50). All ask for the script of every number a map can have, and get records of
-numbers; what they have in common is here."""
+named character on or off (`switches.py`, DP50); and of its talk scripts, where they set or clear such a flag (`talks.py`,
+DP52). All ask for the scripts of every number a map can have, and get records of numbers; what they have in common is here."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ class Script:
     answer: int
     count: dict[str, int]
     header: tuple[int, ...] = ()
+    lists: dict[str, tuple[int, ...]] = field(default_factory=dict)
 
 
 @dataclass
@@ -55,6 +56,10 @@ class Record:
     layout: struct.Struct
     counts: tuple[str, ...]
     right: Callable[[tuple], bool]
+    step: str = "script"                 # the helper's step after each map's records
+    head: tuple[str, int] = ("header", HEADER)       # what it says of a script that isn't known, and how many numbers
+    what: str = "event script"
+    lists: tuple[tuple[str, int], ...] = ()          # further numbers of a script, and how many of each
 
 
 def candidates() -> list[int]:
@@ -68,11 +73,12 @@ def map_of(number: int) -> int:
 
 def read(library: devkit_text.Library, executable: Path, ask: dict, record: Record, *, cancel: threading.Event,
          timeout: float = TIMEOUT, launch: Callable[[], Sequence[str]] = devkit_text.command,
-         progress: Callable[[int], None] = lambda done: None) -> Reading:
+         progress: Callable[[int], None] = lambda done: None, game_running: Callable[[], bool] = lambda: False) -> Reading:
     """The records of every script that `ask` names and the game has. progress(maps asked for). Raises as
     devkit_text.session does, and DevkitError when no script could be read; one that could not be is in `refused`."""
     return devkit_text.session(library, executable, ask, lambda stream: gather(
-        devkit_text.steps(stream, (record.letter,)), record, progress, Reading()), cancel=cancel, timeout=timeout, launch=launch)
+        devkit_text.steps(stream, (record.letter,)), record, progress, Reading()), cancel=cancel, timeout=timeout, launch=launch,
+                               game_running=game_running)
 
 
 def gather(steps: Iterable[tuple], record: Record, progress: Callable[[int], None], out: Reading) -> Reading:
@@ -87,10 +93,11 @@ def gather(steps: Iterable[tuple], record: Record, progress: Callable[[int], Non
         if name == "open":
             out.version = devkit_text.version_of(data)
             out.archives, out.usable, out.threads = (int(data[k]) for k in ("archives", "usable", "threads"))
-        elif name == "script":
+        elif name == record.step:
             s = Script(int(data["map"]), int(data["answer"]), {k: int(data[k]) for k in record.counts},
-                       tuple(int(x) for x in data["header"]))
-            if len(s.header) != HEADER or len(now) != s.count["given"] or any(
+                       tuple(int(x) for x in data[record.head[0]]),
+                       {k: tuple(int(x) for x in data[k]) for k, _ in record.lists})
+            if len(s.header) != record.head[1] or any(len(s.lists[k]) != many for k, many in record.lists) or len(now) != s.count["given"] or any(
                     r[0] != s.number or not record.right(r) for r in now):
                 raise _Wrong
             out.scripts.append(s)
@@ -98,8 +105,8 @@ def gather(steps: Iterable[tuple], record: Record, progress: Callable[[int], Non
                 out.rows.extend(now)
             now = []
             if len(out.rows) > MOST:
-                raise DevkitError("the game's event scripts gave more than %s records: more than there can be"
-                                  % "{:,}".format(MOST))
+                raise DevkitError("the game's %ss gave more than %s records: more than there can be"
+                                  % (record.what, "{:,}".format(MOST)))
         elif name == "looked":
             progress(int(data["maps"]))
         else:
@@ -108,6 +115,6 @@ def gather(steps: Iterable[tuple], record: Record, progress: Callable[[int], Non
         raise _Wrong
     if all(s.answer != OK for s in out.scripts):
         first = next((s.answer for s in out.scripts), NOT_FOUND)
-        raise DevkitError("the game has no event script this reader finds" if first == NOT_FOUND
+        raise DevkitError("the game has no %s this reader finds" % record.what if first == NOT_FOUND
                           else devkit_text.words(first))
     return out

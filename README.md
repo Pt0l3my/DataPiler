@@ -366,7 +366,7 @@ shared then.
   game file, and uses none of Smithbox's me3 features.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
-  a job's `index_places`, `read_fights`, `read_flags` and `read_switches` steps (DP39, DP43, DP44, DP50). The tool comes from the folder you set. The reader comes with DataPiler's update
+  a job's `index_places`, `read_fights`, `read_flags`, `read_switches` and `read_talks` steps (DP39, DP43, DP44, DP50, DP52). The tool comes from the folder you set. The reader comes with DataPiler's update
   (DP45). Each runs only once it matches its package's `SHA256SUMS`.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
@@ -376,15 +376,17 @@ shared then.
   from Smithbox, a filter or distinct of one, or a count of one by a column of ids (a row id, a name number, a message
   id, a placement's character, dialogue or model id); a count by other columns is a summary. The guard, which checks
   every share file before it is written, then refuses a file whose tables from one game table cover, together, more
-  than half of that table's rows (DP8). Five labels of DataPiler's own lift both rules for a few tables, for research
+  than half of that table's rows (DP8). Six labels of DataPiler's own lift both rules for a few tables, for research
   only and never to be published: a share file marked `map_coords` may hold the map tables' rows whole (DP21),
   one marked `key_layout` the rows of the game's key-assignment tables (`KeyAssignParam`, or its three tables
   `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37), one marked `great_fights` the numbers
   that the game's event scripts hold of its great fights: whose name is on a health bar and which flags are set when the
   foe falls (`read_fights`, DP43), one marked `script_flags` where those scripts set a flag that the job names, or
-  take it back, with the range of flags that the step takes, for 200 flags at most (`read_flags`, DP44, DP48), and one marked
+  take it back, with the range of flags that the step takes, for 200 flags at most (`read_flags`, DP44, DP48), one marked
   `script_switches` which flags those scripts check before they switch a character that the job names on or off, up to eight
-  for each step and for 500 characters at most (`read_switches`, DP50). Nothing else of a script is handed on. Each label lets through only its own tables. Extract's own share files hold counts only.
+  for each step and for 500 characters at most (`read_switches`, DP50), and one marked `talk_flags` where the game's
+  talk scripts set or clear such a flag and which of the job's flags and up to eight others they check before (`read_talks`, DP52).
+  Nothing else of a script is handed on. Each label lets through only its own tables. Extract's own share files hold counts only.
 - **Two steps say something about a name, and only yes or no** (`check_names`, DP38, DP42, and `check_items`, DP47, DP49): a job may ask whether the
   names of characters or places with given numbers hold words that the job itself gives, one to three a question and at most 128 questions. The
   answers, yes, no or no text, go into its share file as numbers. The name stays on your PC and is never shown, in

@@ -24,10 +24,13 @@ SWITCH = [0, 700, 1, 0, 1, 1, [3443, *[0] * 7], [1, *[0] * 7], [0] * 8]
 SCRIPTS = {str(n): {"switches": [[body, *SWITCH[1:]] for body in (1000 + k, 5000, 99)],
                     "flags": [[3443, 700, 1, 0, 5, 3443, 3443]], "fights": [[1, 3, 700, n % 1000, 5, 0]]}
            for k, n in enumerate(MAPS) if k % 7 == 0}
-PLAN = {"tables": {}, "maps": THERE, "bodies": BODIES, "scripts": SCRIPTS, "side": 4,
+TALKS = {str(n): {"steps": [[712000000 + k, *([0] * 8)], [712000000 + k, 1, 3443, 1, 1, 1, 3463, 1, 0]]}
+         for k, n in enumerate(MAPS) if k % 11 == 0}
+PLAN = {"tables": {}, "maps": THERE, "bodies": BODIES, "scripts": SCRIPTS, "talks": TALKS, "side": 4,
         "masks": [[0, 1, x, y, 1, 3] for x in range(9) for y in range(7)],
         "tiles": {"0/1/%d/%d/3" % (x, y): [x, y, 9, 255] if (x + y) % 6 else 4 for x in range(9) for y in range(7)}}
 ASKS = {"maps": {"maps": MAPS, "types": 4}, "fights": {"scripts": MAPS}, "flags": {"scripts": MAPS, "flags": [3443]},
+        "talks": {"talks": MAPS, "flags": [3443]},
         "switches": {"scripts": [helper.NO_MAP, *MAPS], "characters": [9101]},
         "pictures": {"sheet": 0, "level": 1, "shrink": 1, "pieces": "all", "whole": True}}
 

@@ -31,7 +31,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 13                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 14                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -49,7 +49,7 @@ CELLS = 1024 * 1024                      # of a floor, for which there is room a
 BINDERS = (0, 1)                         # the items' texts, the menus' texts
 LAYERS = (2, 1, 0)                       # the newest first: it holds the older ones' tables too
 WORKERS_MOST = 256
-PLACEMENTS, SCRIPTS = 0, 1               # what en_dk_there looks for
+PLACEMENTS, SCRIPTS, TALKS = 0, 1, 2     # what en_dk_there looks for
 MAPS_AT_ONCE = 32                        # maps' numbers that a thread takes at a time; most of them are no map's
 TILES_AT_ONCE = 4
 RECORDS = 512                            # of one map, for which there is room at the first asking
@@ -112,6 +112,17 @@ class _SwitchCount(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
         "cut_short", "switches", "unreached", "jumps", "lost_jumps", "passed_over")] + [("header", ctypes.c_uint32 * 16)]
+
+
+class _Talk(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("talk", "step", "flag", "on", "ways", "asks", "ask", "set", "clear")]
+
+
+class _TalkCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "files", "talks", "unread", "why", "amiss", "given", "begun", "states", "unreached", "calls", "lost", "words", "odd",
+        "sets", "unsettled", "elsewhere", "cut_short")] + [
+        ("takers", ctypes.c_uint32 * 24), ("odd_at", ctypes.c_uint32 * 16), ("head", ctypes.c_uint32 * 27)]
 
 
 class _Mask(ctypes.Structure):
@@ -177,6 +188,7 @@ _TakeFight = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeBody = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeSwitch = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeTalk = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -262,6 +274,9 @@ def _declare(lib) -> None:
         lib.en_dk_switches.restype = ctypes.c_int32
         lib.en_dk_switches.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                        _TakeSwitch, ctypes.c_void_p, ctypes.POINTER(_SwitchCount)]
+        lib.en_dk_talks.restype = ctypes.c_int32
+        lib.en_dk_talks.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                    ctypes.c_uint32, _TakeTalk, ctypes.c_void_p, ctypes.POINTER(_TalkCount)]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -370,14 +385,13 @@ def _maps(lib, games: list, maps: list[int], letter: bytes, step: str, record, t
             seen(data)
             out.add(letter, now + data)
         if count is not None:
-            header = {"header": list(count.header)} if hasattr(count, "header") else {}
-            out.step(step, map=number, answer=answer, **header,
-                     **{name: int(getattr(count, name)) for name, _ in counts._fields_ if name != "header"})
+            said = {name: getattr(count, name) for name, _ in counts._fields_}
+            out.step(step, map=number, answer=answer, **{k: v if isinstance(v, int) else list(v) for k, v in said.items()})
         done += 1
         if done % LOOKED == 0:
             out.step("looked", maps=done)
 
-    what = SCRIPTS if step == "script" else PLACEMENTS
+    what = {"script": SCRIPTS, "talks": TALKS}.get(step, PLACEMENTS)
     _each(games, maps, MAPS_AT_ONCE, lambda game: _reader(lib, game, what, size, callback, counts,
                                                           lambda *asked: call(game, *asked)), hand)
 
@@ -392,7 +406,7 @@ def read(ask: dict, out: _Out) -> None:
     game = ctypes.c_void_p()
     about = _About()
     answer = int(lib.en_dk_open(ask["executable"].encode("utf-8"), ctypes.byref(game), ctypes.byref(about)))
-    many = any(k in ask for k in ("maps", "scripts", "sheet"))
+    many = any(k in ask for k in ("maps", "scripts", "talks", "sheet"))
     games = _again(lib, game, int(ask.get("workers", 1)) if many else 1) if answer == OK else []
     out.step("open", answer=answer, version=list(about.version) if about.has_version else None,
              archives=int(about.archives), usable=int(about.usable), oodle=int(about.oodle), threads=len(games))
@@ -403,6 +417,8 @@ def read(ask: dict, out: _Out) -> None:
             _places(lib, games, ask["maps"], int(ask["types"]), out)
         elif "characters" in ask:
             _switches(lib, games, ask["scripts"], ask["characters"], out)
+        elif "talks" in ask:
+            _talks(lib, games, ask["talks"], ask["flags"], out)
         elif "flags" in ask:
             _flags(lib, games, ask["scripts"], ask["flags"], out)
         elif "scripts" in ask:
@@ -478,6 +494,12 @@ def _switches(lib, games: list, maps: list[int], rows: list[int], out: _Out) -> 
     numbers = (ctypes.c_uint32 * len(named))(*sorted(named))
     _maps(lib, games, maps, b"S", "script", _Switch, _TakeSwitch, _SwitchCount, lambda game, number, callback, room, count:
           lib.en_dk_switches(game, number, numbers, len(numbers), callback, room, count), out)
+
+
+def _talks(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> None:
+    numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
+    _maps(lib, games, maps, b"K", "talks", _Talk, _TakeTalk, _TalkCount, lambda game, number, callback, room, count:
+          lib.en_dk_talks(game, number, numbers, len(wanted), 1, callback, room, count), out)
 
 
 def _tiles(lib, games: list, sheet: int, level: int, shrink: int, pieces: "str | int", whole: bool, out: _Out) -> None:

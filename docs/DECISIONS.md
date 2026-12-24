@@ -51,6 +51,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP49 (a): an item looked up by the words of its name, from EldenNet's log y1.62.
   DP50 (a): which flags the scripts ask before a named character is there, from EldenNet's K554 (decided on 2026-12-24).
   DP51 (a slider for the processor's threads, 2026-12-24), the owner's request.
+  DP52 (a): the talk scripts read for flags that the job names, asked and answered through EldenNet's Lodestar session
+  (2026-12-24).
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1242,3 +1244,37 @@ clear). So the row says how many ways there are, and for each flag on which of t
 stays one row for each step and says nothing else of how the event is built.
 
 **Follows from.** DP8, DP40, DP43, DP44 and DP48; EldenNet's K554 and its tracks §37.
+
+## DP52
+
+**The talk scripts, read for flags that the job names** · *2026-12-24 · Decided by the owner*
+
+**Question.** "May the devkit read the game's talk scripts on your PC, numbers only?" Before it the owner had been told: their own
+files, with the game closed, and flag numbers only, no dialogue.
+
+**Why.** Of the steps that EldenNet's characters go through, 61 of 26 characters have no number yet, and most of them LIKELY happen
+in a talk. No event script says when: a talk script of the game's sets the flag. DP44 and DP50 couldn't see these scripts.
+
+**Decision.** Yes.
+
+**Owner's words.** "Allow talk scripts" (2026-12-24). The owner gave this answer in EldenNet's Lodestar session, and three of
+EldenNet's sessions passed it on in the same words. The owner was told so when 0.2.66 was sent, with the bounds.
+
+**The bounds.** As EldenNet's Engine session set them down from what the owner was told (K572):
+- A job names its flags, at most 200, as under DP44. Told is where a talk script sets one of them or clears it, and which flags it
+  asks on the way there, as DP50 has it for the event scripts: at most eight, else none. The flags that the job names itself
+  don't count towards the eight, as they are numbers that EldenNet sends (K583).
+- Numbers only: no text, no number of a line, no name of a script, and no list of every flag that a script sets.
+- A script is told by its block, and a second one of the same block by a count.
+- On the owner's PC, with the game closed (the step waits for that, and stops when the game starts), and nothing of a script is kept.
+- Like DP50, more than 3,000 rows fail the job, the share file is for research, and it is never committed.
+- Anything else in a talk script needs asking again.
+
+**What it gives up.** Flags leave the PC that nobody named: those that a talk asks before a step that EldenNet looks for.
+
+**As built, 2026-12-24 (S125).** The step is `read_talks`, its label `talk_flags`. A script's block is its talk's number less the
+last six digits. The scripts of a block are counted in the order of their talks' numbers, so whoever has the list of the characters
+on the maps can tell which one it is. Neither the talk's number nor the map is in the answer, and a named flag that a script only
+asks isn't told.
+
+**Follows from.** DP39, DP43, DP44 and DP50; EldenNet's K572, K577 and K583, and its review sheet B59.

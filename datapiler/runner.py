@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, textures
+from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talks, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -68,8 +68,9 @@ LINK_WAITS = {
     "blocked": "the game is running",
     "no_libs": "the server link needs its libraries - restart DataPiler and answer Y",
 }
-# S98 (DP36): probe_exe waits while the game runs; EldenNet's devkit reads the game's executable with the game closed
-GAME_WAIT = "the game is running: EldenNet's devkit reads the game's executable with the game closed - close the game"
+# S98 (DP36), S125 (DP52): these wait while the game runs, and are stopped when it starts
+GAME_CLOSED = ("probe_exe", "read_talks")
+GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
          "make_map_overview": "tiles", "draw_heights": "tiles", "draw_floor": "cells", "unpack_game_file": "files", "load_maps": "maps", "read_placements": "maps",
@@ -77,7 +78,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers",
-         "read_switches": "map numbers"}
+         "read_switches": "map numbers", "read_talks": "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -192,6 +193,7 @@ class _Ctx:
     unit: str = "rows"
     by_pick: dict = field(default_factory=dict)      # DP40: a pick of filter's -> the characters picked by it so far
     unread: bool = False                              # S104: index_places left out maps that could not be read
+    talk_rows: int = 0                                # S125: of every read_talks so far
     note: str | None = None                           # S101: what an Extract row that is done has to add
     card: "_Card | None" = None                       # the job's card (None for an Extract row)
     vprov: dict | None = None                         # DP23 (S71): the provenance at the run's start
@@ -1925,7 +1927,7 @@ class Runner:
                     return self._halt(ctx, i)
                 if op == "load_maps" and not ctx.builtin and not self._wait_for_build(ctx):
                     return self._halt(ctx, i)
-                if op == "probe_exe" and not self._wait_for_game(ctx.cancel, ctx.on_wait):
+                if op in GAME_CLOSED and not self._wait_for_game(ctx.cancel, ctx.on_wait):
                     return self._halt(ctx, i)
                 ctx.on_op(i, "running", 0, None, None)
                 t0 = time.monotonic()
@@ -2034,6 +2036,8 @@ class Runner:
             return self._read_flags(ctx, i, o)
         if op == "read_switches":
             return self._read_switches(ctx, i, o)
+        if op == "read_talks":
+            return self._read_talks(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2274,6 +2278,9 @@ class Runner:
         except devkit.Stopped as e:
             if e.reason == "cancelled":
                 raise _Cancelled() from None
+            if e.reason == "game":
+                raise _Fail("the game started while EldenNet's reader read its files, so it was stopped and nothing is "
+                            "shared: close the game, then press Start again") from None
             raise _Fail("EldenNet's reader did not finish within %s minutes and was stopped"
                         % logbook.n(int(minutes))) from None
         except OSError as e:
@@ -2443,6 +2450,63 @@ class Runner:
                         % (logbook.n(len(rows)), logbook.n(switches.ROWS_MOST)))
         ctx.tables[o["as"]] = (list(switches.COLUMNS), rows)
         return got.asked, got.asked
+
+    def _read_talks(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S125 (DP52): where the game's talk scripts set or clear a flag that the job names, and which flags they ask on the
+        way there. The log holds counts only, which bear out how the scripts are read or don't; of the first that could not
+        be read, or doesn't come to its own counts, in each map's file also its head: sizes and counts alone."""
+        self._safe_use_told()
+        asked = talks.candidates()
+        ctx.on_op(i, "running", 0, len(asked), None)
+
+        def read(library: devkit_text.Library, exe: Path) -> scripts.Reading:
+            ctx.log.info("op %s read_talks: EldenNet's reader (sha256 %s) looks for the game's talk scripts (%s numbers)", i,
+                         own(library.sha256[:12]), logbook.n(len(asked)))
+            return talks.read(library, exe, asked, o["flags"], cancel=ctx.cancel, launch=self.devkit_helper,
+                              progress=lambda done: ctx.on_op(i, "running", done, len(asked), None),
+                              game_running=self._game_runs)
+
+        got = self._read_devkit(scripts.TIMEOUT // 60, read)
+        n, sum_ = logbook.n, got.total
+        ctx.log.info("op %s read_talks: game version %s; %s of %s archives opened, threads: %s; %s maps' files read, %s not", i,
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"), n(got.usable),
+                     n(got.archives), n(got.threads), n(len(got.scripts) - len(got.refused)), n(len(got.refused)))
+        ctx.log.info("op %s read_talks: %s files in them, %s talk scripts read, %s not; %s don't come to the counts they state; "
+                     "%s states, %s of them with no way to them; %s parts that nothing calls", i, n(sum_("files")),
+                     n(sum_("talks")), n(sum_("unread")), n(sum_("amiss")), n(sum_("states")), n(sum_("unreached")),
+                     n(sum_("begun")))
+        ctx.log.info("op %s read_talks: %s calls of another part, %s of them of one that isn't there; %s sums worked out, %s of "
+                     "them not to the end; %s scripts cut short", i, n(sum_("calls")), n(sum_("lost")), n(sum_("words")),
+                     n(sum_("odd")), n(sum_("cut_short")))
+        ctx.log.info("op %s read_talks: %s steps set or clear some flag, %s of them one that could not be settled; %s steps of "
+                     "another kind name a flag asked about", i, n(sum_("sets")), n(sum_("unsettled")), n(sum_("elsewhere")))
+        for what, name, each in (("steps of another kind, by bank and kind", "takers", talks.TAKERS),
+                                 ("sums that stop, by the byte", "odd_at", talks.ODD_AT)):
+            most = talks.often(got, name, each)[:places.MOST_TOLD]
+            told = ", ".join("%s %s times" % (":".join(str(x) for x in one[:-1]), n(one[-1])) for one in most)
+            if most:
+                ctx.log.info("op %s read_talks: %s: %s", i, own(what), own(told))
+        for s in got.refused[:places.MOST_TOLD]:
+            ctx.log.info("op %s read_talks: a map's file was not read (%s)", i, own(devkit_text.words(s.answer)))
+        for s in [s for s in got.scripts if any(s.header)][:places.MOST_TOLD]:
+            ctx.log.info("op %s read_talks: a talk script is laid out otherwise (%s); its head's numbers: %s", i,
+                         own(devkit_text.words(s.count["why"]) if s.count["unread"] else "its counts"),
+                         own(" ".join(str(x) for x in s.header)))
+        ctx.unread = ctx.unread or bool(got.refused) or bool(sum_("unread"))
+        rows = talks.settle(got, o["flags"])
+        c = talks.told(rows, o["flags"])
+        ctx.log.info("op %s read_talks: %s steps in %s scripts for %s flags asked about; %s are set, %s are cleared, %s are "
+                     "neither in any talk script that was read", i, n(c["steps"]), n(c["scripts"]), n(c["asked"]), n(c["set"]),
+                     n(c["cleared"]), n(c["never"]))
+        ctx.log.info("op %s read_talks: %s rows; %s steps ask no flag, %s up to %s besides those asked about, %s more; %s have a flag "
+                     "that every way needs, %s several ways, %s more ways than are followed; %s different flags", i, n(len(rows)), n(c["none"]),
+                     n(c["some"]), n(talks.ASKS), n(c["many"]), n(c["ruled"]), n(c["several"]), n(c["vague"]), n(c["flags"]))
+        ctx.talk_rows += len(rows)
+        if ctx.talk_rows > talks.ROWS_MOST:
+            raise _Fail("%s rows, and a job may give %s at most (DP52): it has to name fewer flags"
+                        % (n(ctx.talk_rows), n(talks.ROWS_MOST)))
+        ctx.tables[o["as"]] = (list(talks.COLUMNS), rows)
+        return len(asked), len(asked)
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is
@@ -3373,8 +3437,8 @@ class Runner:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
                                                  "check_game_tiles", "unpack_game_file", "read_text",
-                                                 "read_fights", "read_flags", "read_switches"):
-            return None               # S67, S73, S81, S101, S107, S118, S119, S123: what fields, files or scripts are, never rows of a game table
+                                                 "read_fights", "read_flags", "read_switches", "read_talks"):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

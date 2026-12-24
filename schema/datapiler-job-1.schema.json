@@ -69,6 +69,9 @@
             "$ref": "#/$defs/op_read_switches"
           },
           {
+            "$ref": "#/$defs/op_read_talks"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -1496,6 +1499,35 @@
         }
       }
     },
+    "op_read_talks": {
+      "type": "object",
+      "description": "Where the talk scripts of the player's own game set or clear a flag that the job names, and which of these and up to eight other flags they ask on the way there, read through EldenNet's devkit; needs no Smithbox. Makes a table of numbers, a row for each flag that a step asks, or one row for a step that asks none: block (the talk's number less its last six digits), script (its turn among the scripts of that block, from 1), step (the step's turn in the script), flag, sets (true: sets it, false: clears it), flags (how many are asked before the step, -1 for more than eight that the job does not name: then none is told), ways (how many ways lead to the step, at most 16; 0 when there are more or no flag is told), asked (one of the flags asked, 0 for none), set (the ways on which it has to be set: 1 for the first way, 2 for the second, 4 for the third and so on, added up) and clear (those on which it has to be clear, likewise; 0 in both: it is asked and either will do; with ways at 0, a 1 stands for every way). A talk goes round in circles: the ways are those of the first time. A flag without a row is set or cleared by no talk script that was read; the job's log counts the steps whose flag could not be settled. At most 200 flags a job, those of read_flags among them, and at most 3,000 rows, or the job fails. It may go to a share file for research only, with the label talk_flags (DP52).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "flags"
+      ],
+      "properties": {
+        "op": {
+          "const": "read_talks"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "flags": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        }
+      }
+    },
     "op_read_map_tiles": {
       "type": "object",
       "description": "The map tiles exported from Smithbox's Texture Viewer, found anywhere in DataPiler's folder (its environment, logs, update downloads and Deleted bin left out): one row per distinct tile and size, with sheet, level, x, y and code from the file's name, width and height from its header, and copies. No image is decoded. The table may go to a share file.",
@@ -1851,7 +1883,8 @@
               "maps_unread",
               "great_fights",
               "script_flags",
-              "script_switches"
+              "script_switches",
+              "talk_flags"
             ]
           }
         }

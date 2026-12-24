@@ -59,7 +59,7 @@ _NONE = 0xFFFFFFFF
 FRAME_MAX = 1024 * 1024
 BYTES_MAX = 256 * 1024 * 1024            # what one reading may hand over; the game's English text is a few MB
 OK, NOT_FOUND = 0, 1
-ABI = 13                                 # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
+ABI = 14                                 # the reader's interface that DataPiler and its helper know (EN_DK_ABI)
 
 # The library's answers (eldennet_devkit.h), in DataPiler's words
 WORDS: dict[int, str] = {
@@ -208,9 +208,11 @@ def read(library: Library, executable: Path, language: str, *, cancel: threading
 
 
 def session(library: Library, executable: Path, ask: Mapping[str, object], frames: Callable, *,
-            cancel: threading.Event, timeout: float, launch: Callable[[], Sequence[str]] = command):
+            cancel: threading.Event, timeout: float, launch: Callable[[], Sequence[str]] = command,
+            game_running: Callable[[], bool] = lambda: False):
     """Start the helper, tell it what to read, and hand its output to `frames`, whose answer this returns. Raises
-    DevkitError with the reason, Stopped when cancelled or out of time, OSError when the helper cannot start."""
+    DevkitError with the reason, Stopped when cancelled, out of time or once game_running() turns true, OSError when the
+    helper cannot start."""
     kw: dict = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
     proc = subprocess.Popen([str(a) for a in launch()], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, cwd=str(HELPER.parent), shell=False, close_fds=True, **kw)
@@ -219,10 +221,14 @@ def session(library: Library, executable: Path, ask: Mapping[str, object], frame
 
     def watch() -> None:
         # The reading below waits on the pipe; ending the helper is what ends that wait.
-        until = time.monotonic() + timeout
+        until, look = time.monotonic() + timeout, 0.0
         while not ended.wait(POLL):
-            if cancel.is_set() or time.monotonic() > until:
-                stopped.append("cancelled" if cancel.is_set() else "timeout")
+            now = time.monotonic()
+            why = "cancelled" if cancel.is_set() else "timeout" if now > until else None
+            if why is None and now >= look:
+                look, why = now + devkit.GAME_POLL, "game" if game_running() else None
+            if why is not None:
+                stopped.append(why)
                 proc.kill()
                 return
 

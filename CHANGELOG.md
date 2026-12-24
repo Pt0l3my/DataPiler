@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.67 - 2026-12-24
+
+- New: a job can ask where the game's talk scripts set or clear a flag that it names, and which flags they check on the way there
+  (`read_talks`, DP52, S125). The answer holds numbers only: the script's block and its turn in the block, the flag, which of the
+  two, and the job's own flags and up to eight others, each with whether it has to be set or not on each of the ways that lead there. No text, no number of a
+  line, no name of a script and no number of a talk. At most 200 flags a job, and an answer of more than 3,000 rows fails. It goes
+  into a share file for research only, with the new label `talk_flags`.
+- Holds the reader devkit.19 (interface 14).
+
 ## 0.2.66 - 2026-12-24
 
 - New: a slider for the CPU threads in Settings, from 1 to as many as your PC has (DP51, S124). It takes the place of **Cores for

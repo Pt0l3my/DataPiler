@@ -102,7 +102,11 @@ def named_rows(db, job: dict) -> dict[str, dict[int, dict]]:
     db.import_export({"Name": "item", "FmgWrappers": [{"Name": "Invented", "ID": 9001, "Fmg": {
         "Name": "Invented", "Entries": [{"ID": i, "Text": t} for i, t in sorted(names.items())]}}]},
         container="item", language="engus", sha256="1" * 64)
-    found["NpcParam"] = {n: {"nameId": i} for n, i in enumerate(sorted(names) * 8)}
+    npc = {f for o in ops if o["op"] == "fetch_rows" and o["param"] == "NpcParam" for f in o["fields"][1:]}
+    found["NpcParam"] = {n: dict(dict.fromkeys(npc, n % 3), nameId=i) for n, i in enumerate(sorted(names) * 8)}
+    if "teamType" in npc:                               # and unnamed ones by the thousand, as the game has: two of each kind
+        found["NpcParam"].update({i: dict(dict.fromkeys(npc, 0), teamType=6 + i % 2) for k in range(4000, 4400)
+                                  for i in (k * 10_000, k * 10_000 + 11)})
     if items:
         db.import_tables({10: {9_100 + n: " ".join(q["words"]).title() if n % 2 == 0 else "Quillon %d" % n
                                for n, q in enumerate(items)}},

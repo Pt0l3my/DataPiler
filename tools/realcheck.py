@@ -75,9 +75,11 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
                             ([(w.is_set(3_453), 3), (w.plain(1), 2)], []), ([], [w.set_flag(first, 1)]), ([], [])]),
              w.talk_script([([(w.is_set(3_443), 1), (w.plain(1), 2)], []), ([], [w.set_flag(3_443, 1)]),
                             ([], [w.set_flag(second, 0)])])]
-    for name in ("m13_00_00_00", "m14_00_00_00"):
-        files["/script/talk/%s.talkesdbnd.dcx" % name] = h.binder(
-            [("t%09d.esd" % n, talks[n % 2]) for n in (1000, 712_000_001, 712_000_002, *named)])
+    # the first is no map's; a talk that many maps share lies there alone
+    for name, numbers in (("m00_00_00_00", (1000,)), ("m13_00_00_00", (712_000_001, 712_000_002, *named)),
+                          ("m14_00_00_00", (712_000_001, 712_000_002, *named))):
+        files["/script/talk/%s.talkesdbnd.dcx" % name] = h.binder([("t%09d.esd" % n, talks[n % 2]) for n in numbers if
+                                                                   name[1:3] == "00" or n != 1000])
     index, data = h.archive(rng, files, key)
     (folder / "invented.bhd").write_bytes(index)
     (folder / "invented.bdt").write_bytes(data)

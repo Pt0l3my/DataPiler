@@ -2517,6 +2517,7 @@ class Runner:
                      "%s states, %s of them with no way to them; %s parts that nothing calls", i, own(op), n(sum_("files")),
                      n(sum_("talks")), n(sum_("unread")), n(sum_("amiss")), n(sum_("states")), n(sum_("unreached")),
                      n(sum_("begun")))
+        ctx.log.info("op %s %s: %s of these files are no map's, with %s of the scripts", i, own(op), *map(n, talks.shared(got)))
         ctx.log.info("op %s %s: %s calls of another part, %s of them of one that isn't there; %s sums worked out, %s of "
                      "them not to the end; %s scripts cut short", i, own(op), n(sum_("calls")), n(sum_("lost")),
                      n(sum_("words")), n(sum_("odd")), n(sum_("cut_short")))
@@ -2610,9 +2611,9 @@ class Runner:
                 ctx.log.info("op %s count_images: %s: not counted (%s)", i, words, own(images.words(k.answer)))
                 continue
             ctx.log.info("op %s count_images: %s: %s packs with %s different numbers; %s opened, %s of them could not be read; "
-                         "%s images in %s forms, %s of no known form; the largest pack has %s bytes", i, words, n(c["packs"]),
-                         n(c["numbers"]), n(c["opened"]), n(c["unread"]), n(c["images"]), n(c["forms"]), n(c["odd"]),
-                         n(c["largest"]))
+                         "%s images in %s forms, %s of them in a format the reader doesn't know; %s of another shape; the largest "
+                         "pack has %s bytes", i, words, n(c["packs"]), n(c["numbers"]), n(c["opened"]), n(c["unread"]),
+                         n(c["images"]), n(c["forms"]), n(sum(f[5] for f in k.forms if f[0] == 0)), n(c["odd"]), n(c["largest"]))
         why = images.refused(got)
         if why is not None:
             raise _Fail(why)

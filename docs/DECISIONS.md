@@ -1395,6 +1395,8 @@ maps (EldenNet's y1.33). DP54 allows a character's talks only, and this one belo
 
 **What it gives up.** Flags that have nothing to do with Melina leave the PC as well, by number: those of the sites of grace themselves.
 
-**As built.** Nothing new: `list_talks` (DP54, S127) with that one talk, in a job of its own.
+**As built.** Nothing new: `list_talks` (DP54, S127) with that one talk, in a job of its own. *Later (2026-12-24):* the first job
+(en-0087) found no such talk, as DataPiler asked for the files of the maps alone. From 0.2.70 on it asks for those that are no map's too
+(S129).
 
 **Follows from.** DP54; EldenNet's y1.33 and y1.69.

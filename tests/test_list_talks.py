@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 import test_read_text as tt
-from datapiler import devkit_helper, jobs, logbook, places, runner, scripts, talk_lists, textdb
+from datapiler import devkit_helper, jobs, logbook, places, runner, scripts, talk_lists, talks, textdb
 from datapiler.devkit import DevkitError
 from test_jobs_check import check, job, refusals
 from test_runner import wait_for
@@ -121,6 +121,19 @@ class ListTalksTest(tt.ReaderBase):
             self.assertIn(words, said)
         for word in ("9101", "712", "713", str(self.p.root)):
             self.assertNotIn(word, said)
+
+    def test_the_numbers_a_file_of_talks_can_have(self):
+        got = talks.candidates()
+        self.assertEqual((len(got), len(set(got))), (9999 + 1 + 99 + (9 + 38) * 100 + 302, len(got)))
+        for number in (0, 1, 9999, 10_000, 1_000_000, 9_990_000, 62_000_000, 99_990_000, CASTLE, SQUARE):
+            self.assertIn(number, got)
+
+    def test_a_talk_that_is_no_maps_is_found(self):
+        self.plan({"tables": {}, "talks": {"0": {"flags": [[1000, 0, 0, 0], [1000, 1, 5001, 3]]}, **FLAGS}})
+        _, seq = logbook.lines_after(0, limit=0)
+        self.run_it(dict(LIST, talks=[1000]), dict(WRITE, name="en-0963-dp56"), name="en-0963-dp56")
+        self.assertEqual([tuple(r) for r in self.shared("en-0963-dp56")["tables"][0]["rows"]], [(0, 1, 1, 5001, 3)])
+        self.assertIn("1 of these files are no map's, with 1 of the scripts", "\n".join(x["msg"] for x in logbook.lines_after(seq)[0]))
 
     def test_what_passes_the_bound_is_told_in_the_log(self):
         long = {"flags": [[712004000, 0, 0, 0], *([712004000, k, 5000 + k, 1] for k in range(1, 502))]}

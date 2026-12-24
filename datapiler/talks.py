@@ -25,6 +25,8 @@ from typing import Callable, Iterable, Sequence
 from . import devkit_text, places, scripts
 
 TALK_MOST = 999_999_999                  # a talk's number: the nine digits of its script's name
+AREAS = range(10, 62)                    # of maps, a number's first two digits; a file of talks outside them is no map's
+AREA = 1_000_000
 BLOCK = 1_000_000                        # the talks of one speaker, nearly always: 106 of 106 101 201
 ROWS_MOST = 3000                         # of the table: more than that, and the step fails (DP52)
 HEAD = 27                                # numbers of a talk script's head
@@ -69,7 +71,17 @@ def read(library: devkit_text.Library, executable: Path, maps: Sequence[int], wa
 
 
 def candidates() -> list[int]:
-    return places.candidates()
+    """The numbers that a file of talks can have: every map's, and those of the areas that no map has, of the first block each
+    number. LIKELY one of these holds the talks that many maps share, such as that of the sites of grace (S129): no map's file
+    has it."""
+    return [*range(10_000), *(area * AREA + block * 10_000 for area in range(100) if area not in AREAS
+                              for block in range(area == 0, 100)), *places.candidates()]
+
+
+def shared(got: scripts.Reading) -> tuple[int, int]:
+    """How many files of talks were read that are no map's, and how many scripts they hold."""
+    there = [s for s in got.scripts if s.number // AREA not in AREAS and s.answer == devkit_text.OK]
+    return len(there), sum(s.count["talks"] for s in there)
 
 
 def by_block(talks: Iterable[int]) -> dict[int, tuple[int, int]]:

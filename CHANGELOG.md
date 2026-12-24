@@ -3,6 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.70 - 2026-12-24
+
+- Fixed: `read_talks` and `list_talks` asked for the maps' files of talks alone, so the talk that the sites of grace share was not found
+  (en-0087). They now ask as well for the files that are no map's, and the log says how many of those there are and how many scripts
+  they hold (S129). Answers from before this hold for the maps' own talks only.
+- The log of `count_images` tells the images in a format that the reader doesn't know apart from those of another shape.
+
 ## 0.2.69 - 2026-12-24
 
 - New: a job can count in which formats and sizes the game's icons and its characters' textures are stored (`count_images`, DP55,

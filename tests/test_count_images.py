@@ -109,8 +109,8 @@ class CountImagesTest(tt.ReaderBase):
         self.assertEqual(self.shared("en-0970-dp55"), [FORMS, PACKS])
         said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
         for words in ("icons: 4,000 packs with 1,300 different numbers; 200 opened, 1 of them could not be read; 199 images in 2 "
-                      "forms, 2 of no known form; the largest pack has 1,048,704 bytes",
-                      "characters' textures: 1,190 packs with 610 different numbers"):
+                      "forms, 0 of them in a format the reader doesn't know; 2 of another shape; the largest pack has 1,048,704 bytes",
+                      "characters' textures: 1,190 packs with 610 different numbers", "30 of them in a format the reader doesn't know"):
             self.assertIn(words, said)
         self.assertNotIn(str(self.p.root), said)
 

@@ -16,6 +16,7 @@ import argparse
 import importlib.util
 import json
 import random
+import re
 import struct
 import sys
 import time
@@ -29,6 +30,7 @@ OTHERS = (*("m%d_00" % n for n in (10, 11, 14, 16, 18, 20, 21, 22, 28)), "m21_01
           *("m12_%02d" % n for n in (2, 3, 4, 5, 7, 8, 9)))      # as m12_01, the writers' own
 CROWD = 1200                             # others there, with room for groups, as nearly all characters of the game have it
 LONGEST = 200                            # seconds for one job
+TABLE = re.compile(r"t_dp\d+[a-z]?")      # `t_places` and `said` were in the game's own names, and cost the owner a run each
 
 
 def writers(checkout: Path):
@@ -83,6 +85,12 @@ def main() -> int:
     p.add_argument("--library", type=Path, required=True)
     p.add_argument("jobs", nargs="+", type=Path)
     a = p.parse_args()
+    for path in a.jobs:
+        for name in (t for o in json.loads(path.read_bytes())["ops"] for t in o.get("tables", ())):
+            if not TABLE.fullmatch(name):
+                print("%s: a share table called `%s`. Call it t_dp and the decision's number: the owner's game has names that "
+                      "no invented one shows, and a word in one of them fails the job there." % (path.name, name))
+                return 1
     sys.path.insert(0, str(ROOT / "tests"))
     import _repo  # noqa: F401
     import test_heights

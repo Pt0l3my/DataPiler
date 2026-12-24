@@ -62,6 +62,8 @@ MAPS_READY_WAIT = 600.0             # S64: after a switch to the OpenGL build, h
 MAPS_READY_POLL = 2.0
 WAIT_POLL = 0.5
 GAME_DIR_UNSET = "eldenring.exe is not in the game folder set in Settings: set the game's Game folder there"
+GAME_DIR_GONE = ("the game folder set in Settings isn't there now: when the game is installed again or its drive is "
+                 "connected, press Start again; if the game has moved, set its Game folder in Settings")
 
 LINK_WAITS = {
     "off": "the server link is off",
@@ -70,6 +72,9 @@ LINK_WAITS = {
 }
 # S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55): these wait while the game runs, and are stopped when it starts
 GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images")
+# S130: these read the game in the folder set in Settings, so a job with one of them says at once when it isn't there
+READS_GAME = ("probe_exe", "read_text", "draw_heights", "draw_floor", "index_places", "read_fights", "read_flags",
+              "read_switches", "read_asks", "read_talks", "list_talks", "count_images")
 GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
@@ -1337,7 +1342,7 @@ class Runner:
         if "devkit" in row.sources:
             if devkit_text.there(self.devkit_dir() or "") is None:
                 return devkit_text.missing()
-            return None if self.game_dir() else GAME_DIR_UNSET
+            return self._no_game()
         reason = LINK_WAITS.get(getattr(self.link, "state", "off"))
         if reason:
             return reason
@@ -1918,6 +1923,11 @@ class Runner:
         if refused is not None:
             ctx.on_op(refused["op"], "failed", 0, None, None)
             return "failed", refused
+        reads = next((i for i, o in enumerate(job.ops) if i >= start and o["op"] in READS_GAME), None)
+        no_game = self._no_game() if reads is not None else None
+        if no_game is not None:                            # S130: before the steps that would be read for nothing
+            ctx.on_op(reads, "failed", 0, None, None)
+            return "failed", {"op": reads, "why": no_game, "check": None, "where": None}
         for i, o in enumerate(job.ops):
             if i < start:
                 continue
@@ -1952,7 +1962,10 @@ class Runner:
                     return "failed", {"op": i, "why": str(e.why), "check": e.check, "where": e.where}
                 except link_mod.LinkError as e:
                     ctx.on_op(i, "failed", 0, None, round(time.monotonic() - t0, 1))
-                    return "failed", {"op": i, "why": str(e), "check": None, "where": None}
+                    # S130: Smithbox reads the game from its folder, and then answers with a bare UNKNOWN
+                    gone = self._no_game() if self.game_dir() else None
+                    return "failed", {"op": i, "why": "%s - %s" % (e, gone) if gone else str(e), "check": None,
+                                      "where": None}
                 except Exception as e:
                     ctx.on_op(i, "failed", 0, None, round(time.monotonic() - t0, 1))
                     return "failed", {"op": i, "why": "an internal error (%s)" % logbook.why(e), "check": None,
@@ -2273,11 +2286,18 @@ class Runner:
         """Whether the owner has seen EldenNet's words on safe use: a reading they agreed to is there (S101, S102)."""
         return self.textdb.has_source("game") or places.Index(self.paths.index).exists()
 
+    def _no_game(self) -> str | None:
+        """Why the game can't be read from the folder in Settings; None when eldenring.exe is in it (S130)."""
+        folder = self.game_dir() or ""
+        if game_mod.exe_path(folder) is not None:
+            return None
+        return GAME_DIR_GONE if folder and not os.path.isdir(folder) else GAME_DIR_UNSET
+
     def _read_devkit(self, minutes: float, reading: Callable):
         """`reading(library, executable)`, with what can stop it in a step's words."""
         exe = game_mod.exe_path(self.game_dir() or "")
         if exe is None:
-            raise _Fail(GAME_DIR_UNSET)
+            raise _Fail(self._no_game() or GAME_DIR_UNSET)
         try:
             library = devkit_text.locate(self.devkit_dir() or "")
             return reading(replace(library, workers=self._work().workers), exe)

@@ -3,6 +3,12 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.71 - not out yet
+
+- When the game folder set in Settings isn't there, because the game is being installed again or its drive isn't connected, a job that
+  reads the game says so before its first step, and a call to Smithbox that fails says so too. Until now the card showed only
+  Smithbox's "UNKNOWN" (S130).
+
 ## 0.2.70 - 2026-12-24
 
 - Fixed: `read_talks` and `list_talks` asked for the maps' files of talks alone, so the talk that the sites of grace share was not found

@@ -3,6 +3,14 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.69 - unreleased
+
+- Holds the reader devkit.21 (interface 15). Two kinds of question that an event script asks about several flags at once were told the
+  wrong way round: "one of them is set" and "one of them is not". The answers of `read_asks` and `read_switches` made before this hold
+  the two swapped.
+- The talk scripts' counts: the reader now looks for a copy of a script's first state behind its states, and counts it. The log of the
+  next job that reads talk scripts shows whether the counts then come out.
+
 ## 0.2.68 - 2026-12-24
 
 - New: a job can ask which flags the game's event scripts check before they set a flag that it names (`read_asks`, DP53, S126): the

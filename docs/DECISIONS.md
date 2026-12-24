@@ -56,7 +56,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP53 (a): which flags an event script checks before it sets or clears a flag that the job names, and the talk scripts looked
   through for those. DP54 (a): every flag of a talk script that the job names, ten talks a job. Both on 2026-12-24.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  source at a named commit. DP55 (a count of the game's icons and character textures), recommended: yes, along with the
+  next job that is needed anyway.
 
 ## DP51
 
@@ -1341,3 +1342,25 @@ out whole, in the job's order, and the log says so. A script can also ask for se
 first of them is told as checked, and the log counts how often.
 
 **Follows from.** DP52; EldenNet's y1.67 and y1.68.
+
+## DP55
+
+**A count of the game's icons and character textures** · *2026-12-24 · Open*
+
+**Question.** May a job count the game's icons and its characters' textures, by format, size and number of levels?
+
+**Why.** EldenNet's dashboard is to show the game's images in its Tools, viewed only and never saved (its O78). The reader unpacks two formats
+today. Which others the icons and the characters' textures have, and how large they are, decides what has to be written first, and nothing is
+written for a format that isn't there. The page itself waits: Engine puts the playable version and the talks first (K603). So the
+count gets no run of its own, and goes along with the next job that is needed anyway.
+
+**Options.**
+- **(a) Yes (recommended).** For each of the two kinds: how many numbers have a pack of images; of up to 200 packs, spread evenly, how many
+  images there are of each format, of each size and with how many levels; and how large the largest pack is, unpacked. Counts only, at
+  most 500 rows, on the owner's PC with the game closed. No picture, no name and no number of an item or a character leaves the PC.
+- **(b) The icons alone.** The first version of the page shows only those. The characters' textures would need a second run later.
+- **(c) No.** The page waits until somebody needs it, and the count is asked for then.
+
+**What it gives up.** Nothing of an image: how many there are, and in what form they are stored.
+
+**Follows from.** EldenNet's O78 and its proposal 0013 §18.5.

@@ -54,6 +54,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP52 (a): the talk scripts read for flags that the job names, asked and answered through EldenNet's Lodestar session
   (2026-12-24).
   **DP53 is open:** which flags an event script checks before it sets or clears a flag that the job names.
+  **DP54 is open:** every flag of a talk script that the job names, as for the two talks of Ranni's doll.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1302,3 +1303,24 @@ what is checked only for steps that switch a character on or off.
 **What it gives up.** More flags leave the PC that nobody named: those that an event checks before a step that EldenNet looks for.
 
 **Follows from.** DP44, DP50 and DP52; EldenNet's y1.68.
+
+## DP54
+
+**Every flag of a talk script that the job names** · *2026-12-24 · Open*
+
+**Question.** May a job name a few talk scripts of EldenNet's characters, and tell every flag that these set, clear or check, by number?
+
+**Why.** DP52 needs flags that EldenNet can name. The two talks of Ranni's doll set none of those, so what they do set can't be asked
+for by name. EldenNet's Lodestar proposed to ask it the other way round. Lodestar reads the owner's answer to DP52 as covering this.
+The bounds of DP52 rule out a list of every flag and say that anything else needs asking again, so the owner is asked.
+
+**Options.**
+- **(a) Yes, for talks that a job names (recommended).** At most ten talks a job, each of a character that EldenNet has. Told are the
+  talk's block and its turn in there, and in the order of the script each flag, with whether it is set, cleared or checked. Numbers
+  only, at most 500 rows a job, on the owner's PC with the game closed. The share file is for research and never committed.
+- **(b) Yes, for the doll's two talks alone.**
+- **(c) No.** The doll's steps stay without a number until they are found in play.
+
+**What it gives up.** Flags leave the PC that nobody named: all those of a named talk.
+
+**Follows from.** DP52; EldenNet's y1.67 and y1.68.

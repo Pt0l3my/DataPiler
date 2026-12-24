@@ -1,6 +1,7 @@
 """The game's event scripts through EldenNet's devkit, as far as DataPiler asks about them: the great fights' numbers
-(`fights.py`, DP43) and where a script sets a flag that a job names (`flags.py`, DP44). Both ask for the script of every
-number a map can have, and get records of numbers; what they have in common is here."""
+(`fights.py`, DP43), where a script sets a flag that a job names (`flags.py`, DP44), and what it asks before it switches a
+named character on or off (`switches.py`, DP50). All ask for the script of every number a map can have, and get records of
+numbers; what they have in common is here."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import struct
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Callable, Iterable, Sequence
 
 from . import devkit_text, places
 from .devkit import DevkitError
@@ -69,14 +70,15 @@ def read(library: devkit_text.Library, executable: Path, ask: dict, record: Reco
          progress: Callable[[int], None] = lambda done: None) -> Reading:
     """The records of every script that `ask` names and the game has. progress(maps asked for). Raises as
     devkit_text.session does, and DevkitError when no script could be read; one that could not be is in `refused`."""
-    return devkit_text.session(library, executable, ask, lambda stream: _frames(stream, record, progress),
-                               cancel=cancel, timeout=timeout, launch=launch)
+    return devkit_text.session(library, executable, ask, lambda stream: gather(
+        devkit_text.steps(stream, (record.letter,)), record, progress, Reading()), cancel=cancel, timeout=timeout, launch=launch)
 
 
-def _frames(stream, record: Record, progress: Callable[[int], None]) -> Reading:
-    out = Reading()
+def gather(steps: Iterable[tuple], record: Record, progress: Callable[[int], None], out: Reading) -> Reading:
     now: list[tuple] = []
-    for kind, data in devkit_text.steps(stream, (record.letter,)):
+    for kind, data in steps:
+        if kind != b"J" and kind != record.letter:
+            raise _Wrong
         if kind == record.letter:
             now.extend(record.layout.iter_unpack(data))
             continue

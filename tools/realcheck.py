@@ -6,8 +6,10 @@ one refuses; that is what this is for (0.2.54 failed so).
 
 The library is the one that EldenNet's own tests build: it takes an invented game's archives. The game is written with
 the writers of EldenNet's `devkit/tests/library_test.py`: three map sheets that fill a part of their frame, ground in
-both open worlds, eight caves and ten castles. Smithbox's rows come from the tests' stand-in, one for each map that a job
-puts on a sheet. It prints the job's log and its pictures' sizes, and ends with 1 when a job fails. Linux only."""
+both open worlds, eight caves and ten castles, and one more map where scripts switch the first two characters that a job
+names, by a number of their own and by a group's. Smithbox's rows come from the tests' stand-in, one for each map that a job
+puts on a sheet. It prints the job's log, its pictures' sizes and its share files' rows, and ends with 1 when a job fails.
+Linux only."""
 
 import argparse
 import importlib.util
@@ -23,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHEETS = ((0, range(8, 24), range(22, 34)), (1, range(8, 20), range(24, 34)), (10, range(9, 20), range(23, 33)))
 OTHERS = (*("m%d_00" % n for n in (10, 11, 14, 16, 18, 20, 21, 22, 28)), "m21_01",
           *("m12_%02d" % n for n in (2, 3, 4, 5, 7, 8, 9)))      # as m12_01, the writers' own
+CROWD = 1200                             # others there, with room for groups, as nearly all characters of the game have it
 LONGEST = 200                            # seconds for one job
 
 
@@ -33,7 +36,7 @@ def writers(checkout: Path):
     return module
 
 
-def write_game(w, folder: Path) -> None:
+def write_game(w, folder: Path, characters: list[int]) -> None:
     h, rng = w.helpers(), random.Random(3)
     key = h.pair(rng)
     files = {**w.LAND, **w.CAVE_FILES, **{p.replace("m60", "m61"): c for p, c in w.LAND.items()}}
@@ -50,6 +53,12 @@ def write_game(w, folder: Path) -> None:
                   for _, c, r, _, _ in places]
     files["/menu/71_maptile.mtmskbnd.dcx"] = h.binder(masks)
     files["/menu/71_maptile.tpfbhd"], files["/menu/71_maptile.tpfbdt"] = w.split_binder(tiles)
+    first, second = (*characters, 1, 2)[:2]
+    stands = [(2, 0, 12_080_700, (first, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),
+              (2, 0, 0, (second, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),
+              *[(2, 0, 0, (4, 0), (0, 0, 0), (0, 0, 0), w.NONE8)] * CROWD]
+    files["/map/mapstudio/m13_00_00_00.msb.dcx"] = w.placement(["c1230"], stands)
+    files["/event/m13_00_00_00.emevd.dcx"] = w.script(w.SWITCHING)
     index, data = h.archive(rng, files, key)
     (folder / "invented.bhd").write_bytes(index)
     (folder / "invented.bdt").write_bytes(data)
@@ -87,7 +96,8 @@ def main() -> int:
             return False
 
         def runTest(self):
-            write_game(writers(a.eldennet), self.game_dir)
+            named = [n for o in json.loads(self.path.read_bytes())["ops"] for n in o.get("characters", ())]
+            write_game(writers(a.eldennet), self.game_dir, named)
             self.put_library(body=a.library.read_bytes())
             raw = self.path.read_bytes()
             job = json.loads(raw)
@@ -105,6 +115,9 @@ def main() -> int:
             for picture in sorted((self.p.local / job["id"]).glob("*.png")):
                 wide, high, _ = textures.png_decode(picture.read_bytes())
                 print("%s: %d by %d" % (picture.name, wide, high))
+            for file in sorted(self.p.share.glob("*.json")):
+                for table in json.loads(file.read_text("utf-8"))["tables"]:
+                    print(file.name, table["name"], len(table["rows"]), "rows", *table["rows"][:5], sep="\n  ")
 
     result = unittest.TextTestRunner().run(unittest.TestSuite(RealReader(j) for j in a.jobs))
     return 0 if result.wasSuccessful() else 1

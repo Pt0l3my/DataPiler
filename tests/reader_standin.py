@@ -10,10 +10,12 @@ process ends; "sleep": seconds before the first text; "raw": bytes, in hexadecim
 A binder and layer that is not in "tables" is not there.
 "maps": {"<map's number>": {"answer", "odd", "version", "through", "characters": numbers; "amiss": three numbers;
 "places": [[type, model, entity, row, talk, x, y, z], ...]}}, with null for a row and a talk that the part doesn't have; a
-map that is not in it is not there.
+map that is not in it is not there. "bodies": {"<map's number>": {"answer", "characters", "grouped", "cramped": numbers;
+"bodies": [[entity, row, type, eight groups], ...]}}, likewise; those of the rows asked about are handed over.
 "scripts": {"<map's number>": {"answer", "amiss", "shared": numbers; "header": numbers; "fights": [[what, kind, event,
-entity, number, after], ...], "flags": [[flag, event, sets, how, kind, first, last], ...], "ranges", "odd_ranges": numbers}},
-likewise; of its flags those are handed over that were asked for.
+entity, number, after], ...], "flags": [[flag, event, sets, how, kind, first, last], ...], "ranges", "odd_ranges": numbers, "switches":
+[[body, event, on, after, asks, ways, eight flags, eight set, eight clear], ...]}}, likewise; of its flags and switches those are handed
+over that were asked for.
 "masks": [[sheet, level, column, row, exists, pieces], ...], with "masks_answer" and "masks_refused"; "tiles":
 {"<sheet>/<level>/<column>/<row>/<pieces>": [red, green, blue, alpha]}, whose pixel at (x, y) from the top left is that
 colour with x more red and y more green, or a number for a tile that is refused; "side": a tile's pixels a side;
@@ -62,7 +64,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 11)
+        return self.plan.get("abi", 12)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -133,6 +135,40 @@ class Library:
         return self._script(game, number, self.flag, lambda t: [f for f in t.get("flags", []) if f[0] in asked], take,
                             count._obj, (("alone", 7), ("ranges", there.get("ranges", 2)),
                                          ("odd_ranges", there.get("odd_ranges", 0)), ("own", 1)))
+
+    def en_dk_bodies(self, game, number, rows, row_count, take, context, count):
+        assert game.value == 1
+        asked = [rows[k] for k in range(row_count)]
+        there = self.plan.get("bodies", {}).get(str(number))
+        if there is None:
+            return 1
+        c = count._obj
+        c.version = 73
+        if there.get("answer", 0):
+            return there["answer"]
+        c.characters, c.grouped, c.cramped = there.get("characters", 9), there.get("grouped", 4), there.get("cramped", 0)
+        for entity, row, type_, groups in there["bodies"]:
+            if row in asked or there.get("stray"):
+                body = self.body(entity, row, type_)
+                body.groups[:] = groups
+                if take(None, ctypes.addressof(body)):
+                    return 10
+                c.given += 1
+        return 0
+
+    def en_dk_switches(self, game, number, wanted, wanted_count, take, context, count):
+        assert 0 < wanted_count <= 8192
+        asked = [wanted[k] for k in range(wanted_count)]
+        assert asked == sorted(set(asked)) and asked[0] > 0
+        there = self.plan.get("scripts", {}).get(str(number), {})
+
+        def records(t):
+            for *head, flags, set_, clear in t.get("switches", []):
+                if head[0] in asked or t.get("stray"):
+                    yield *head, *((ctypes.c_uint32 * 8)(*x) for x in (flags, set_, clear))
+
+        return self._script(game, number, self.switch, records, take, count._obj, (
+            ("switches", 50), ("unreached", 1), ("jumps", 70), ("lost_jumps", there.get("lost_jumps", 2)), ("passed_over", 3)))
 
     def _script(self, game, number, record, records, take, c, more):
         assert game.value == 1
@@ -257,6 +293,7 @@ def main() -> int:
     spec.loader.exec_module(helper)
     helper._load = lambda path: Library(plan)
     Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
+    Library.body, Library.switch = helper._Body, helper._Switch
     return helper.main()
 
 

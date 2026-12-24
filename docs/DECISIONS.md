@@ -1211,4 +1211,11 @@ scripts ask or set.
 
 **Owner's words.** "Allow character flags".
 
+**As built, 2026-12-24 (S123).** The step is `read_switches`, its label `script_switches`. A script can also switch a whole group
+of bodies by the group's number: that gives a row for each body in the group that belongs to a named character, with the body's own
+number, and none for the group. "Whether the map's start does it" also holds for a step that waits for some time and nothing else.
+Whether a flag has to be set or not can differ between the ways that lead to a step (one with this flag set, another with that one
+clear). So the row says how many ways there are, and for each flag on which of them it has to be set and on which clear (S123). It
+stays one row for each step and says nothing else of how the event is built.
+
 **Follows from.** DP8, DP40, DP43, DP44 and DP48; EldenNet's K554 and its tracks §37.

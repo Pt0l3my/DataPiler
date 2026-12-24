@@ -27,11 +27,13 @@ import struct
 import sys
 import time
 
-ABI = 11                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 12                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
 MAP = struct.Struct("<I")
+NO_MAP = 0x7FFFFFFF                      # EN_DK_NO_MAP: the script that belongs to no map, on which nobody stands
+BODIES_MOST = 8192                       # numbers that the library takes at one asking: EN_DK_BODIES_MOST
 TILE = struct.Struct("<6I")
 NONE = 0xFFFFFFFF                        # a number without a text
 BATCH = 256 * 1024
@@ -75,6 +77,26 @@ class _FightCount(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
         "nameless", "hidden", "falls", "cut_short")] + [("header", ctypes.c_uint32 * 16)]
+
+
+class _Body(ctypes.Structure):
+    _fields_ = [("entity", ctypes.c_uint32), ("row", ctypes.c_int32), ("type", ctypes.c_uint32),
+                ("groups", ctypes.c_uint32 * 8)]
+
+
+class _BodyCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("version", "characters", "given", "grouped", "cramped")]
+
+
+class _Switch(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("body", "event", "on", "after", "asks", "ways")] + [
+        (name, ctypes.c_uint32 * 8) for name in ("flags", "set", "clear")]
+
+
+class _SwitchCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
+        "cut_short", "switches", "unreached", "jumps", "lost_jumps", "passed_over")] + [("header", ctypes.c_uint32 * 16)]
 
 
 class _Mask(ctypes.Structure):
@@ -138,6 +160,8 @@ class _FlagCount(ctypes.Structure):
 
 _TakeFight = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeBody = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeSwitch = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -210,6 +234,12 @@ def _declare(lib) -> None:
         lib.en_dk_flags.restype = ctypes.c_int32
         lib.en_dk_flags.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                     _TakeFlag, ctypes.c_void_p, ctypes.POINTER(_FlagCount)]
+        lib.en_dk_bodies.restype = ctypes.c_int32
+        lib.en_dk_bodies.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32), ctypes.c_uint32,
+                                     _TakeBody, ctypes.c_void_p, ctypes.POINTER(_BodyCount)]
+        lib.en_dk_switches.restype = ctypes.c_int32
+        lib.en_dk_switches.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                       _TakeSwitch, ctypes.c_void_p, ctypes.POINTER(_SwitchCount)]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -241,6 +271,8 @@ def read(ask: dict, out: _Out) -> None:
     try:
         if "maps" in ask:
             _places(lib, game, ask["maps"], int(ask["types"]), out)
+        elif "characters" in ask:
+            _switches(lib, game, ask["scripts"], ask["characters"], out)
         elif "flags" in ask:
             _flags(lib, game, ask["scripts"], ask["flags"], out)
         elif "scripts" in ask:
@@ -310,6 +342,43 @@ def _flags(lib, game, maps: list[int], wanted: list[int], out: _Out) -> None:
     numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
     _scripts(maps, b"G", _Flag, _TakeFlag, _FlagCount, lambda number, callback, count: lib.en_dk_flags(
         game, number, numbers, len(wanted), callback, None, count), out)
+
+
+def _switches(lib, game, maps: list[int], rows: list[int], out: _Out) -> None:
+    """The bodies of these rows on every map, and then each script's steps that switch one of them, or a group that one of
+    them belongs to, on or off."""
+    raised: list[BaseException] = []
+    named: set[int] = set()
+    now = b""
+    size = ctypes.sizeof(_Body)
+
+    def take(_context, given) -> None:
+        data = ctypes.string_at(given, size)
+        body = _Body.from_buffer_copy(data)
+        named.update((body.entity, *body.groups))
+        out.add(b"B", now + data)
+
+    callback = _TakeBody(_guarded(take, raised))
+    wanted = (ctypes.c_int32 * len(rows))(*rows)
+    stand = [n for n in maps if n != NO_MAP]
+    for i, number in enumerate(stand):
+        now = MAP.pack(number)
+        count = _BodyCount()
+        answer = int(lib.en_dk_bodies(game, number, wanted, len(rows), callback, None, ctypes.byref(count)))
+        if raised:
+            raise raised[0]
+        if answer != NOT_FOUND:
+            out.step("bodies", map=number, answer=answer,
+                     **{name: int(getattr(count, name)) for name, _ in _BodyCount._fields_})
+        if (i + 1) % LOOKED == 0:
+            out.step("looked", maps=i + 1)
+    named.discard(0)
+    out.step("named", numbers=len(named))
+    if not named or len(named) > BODIES_MOST:
+        return
+    numbers = (ctypes.c_uint32 * len(named))(*sorted(named))
+    _scripts(maps, b"S", _Switch, _TakeSwitch, _SwitchCount, lambda number, callback, count: lib.en_dk_switches(
+        game, number, numbers, len(numbers), callback, None, count), out)
 
 
 def _scripts(maps: list[int], letter: bytes, record, taker, counts, call, out: _Out) -> None:

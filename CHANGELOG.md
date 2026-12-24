@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.65 - 2026-12-24
+
+- New: a job can ask which flags the game's event scripts check before they switch a character on or off (`read_switches`, DP50,
+  S123). The job names the characters by their rows, at most 500. The answer holds numbers only: the map, the body, the event,
+  which of the two, whether it happens as the map starts, and up to eight flags, each with whether it has to be set or not, on
+  each of the ways that lead there. An answer of more than
+  3,000 rows fails and is never cut short. It goes into a share file for research only, with the new label `script_switches`.
+- Holds the reader devkit.17 (interface 12).
+
 ## 0.2.64 - 2026-12-23
 
 - New: a question of `check_items` may give its words alone, and is told which items' names hold them (DP49, S122): the numbers

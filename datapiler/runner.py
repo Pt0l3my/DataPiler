@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, textures
+from . import fights, flags, heights, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -76,7 +76,8 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "join_names": "rows", "unused_names": "names", "check_names": "names", "check_items": "questions",
          "filter": "rows", "count": "rows", "distinct": "rows",
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
-         "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers"}
+         "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers",
+         "read_switches": "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2031,6 +2032,8 @@ class Runner:
             return self._read_fights(ctx, i, o)
         if op == "read_flags":
             return self._read_flags(ctx, i, o)
+        if op == "read_switches":
+            return self._read_switches(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2338,21 +2341,25 @@ class Runner:
         if not self._devkit_told():
             raise _Fail("run Extract's Characters on maps row once first: it shows EldenNet's words on safe use")
 
-    def _read_scripts(self, ctx: _Ctx, i: int, op: str, ask: Callable[..., scripts.Reading]) -> scripts.Reading:
+    def _read_scripts(self, ctx: _Ctx, i: int, op: str, ask: Callable[..., scripts.Reading], *, rounds: int = 1,
+                      minutes: float = scripts.TIMEOUT // 60) -> scripts.Reading:
         """The game's event scripts through EldenNet's reader (S118, S119): ask(library, executable, the maps' numbers, and
         read's own words) reads them. The log holds counts only; of the scripts that could not be read also their header's
-        numbers, which show how they are laid out."""
+        numbers, which show how they are laid out. `rounds`: how often the reading goes through the maps' numbers."""
         self._safe_use_told()
         asked = scripts.candidates()
-        ctx.on_op(i, "running", 0, len(asked), None)
+        ctx.on_op(i, "running", 0, len(asked) * rounds, None)
 
         def read(library: devkit_text.Library, exe: Path) -> scripts.Reading:
             ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) looks for the game's event scripts (%s numbers)", i,
                          own(op), own(library.sha256[:12]), logbook.n(len(asked)))
             return ask(library, exe, asked, cancel=ctx.cancel, launch=self.devkit_helper,
-                       progress=lambda done: ctx.on_op(i, "running", done, len(asked), None))
+                       progress=lambda done: ctx.on_op(i, "running", done, len(asked) * rounds, None))
 
-        got = self._read_devkit(scripts.TIMEOUT // 60, read)
+        got = self._read_devkit(minutes, read)
+        got.asked = len(asked) * rounds
+        if not got.scripts:                       # nobody to ask the scripts about: they were not read
+            return got
         ctx.log.info("op %s %s: game version %s; %s of %s archives opened; %s scripts read, %s not", i, own(op),
                      own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
                      logbook.n(got.usable), logbook.n(got.archives), logbook.n(len(got.scripts) - len(got.refused)),
@@ -2363,7 +2370,8 @@ class Runner:
         ctx.log.info("op %s %s: %s events with %s steps, their files' version %s, %s scripts with something out of turn; "
                      "the events every map shares: %s, %s out of turn", i, own(op), logbook.n(got.total("events")),
                      logbook.n(got.total("steps")), own(", ".join(str(v) for v in versions_)), logbook.n(amiss),
-                     own("read" if shared["shared"] == devkit_text.OK else devkit_text.words(shared["shared"])),
+                     own({devkit_text.OK: "read", devkit_text.NOT_FOUND: "not there"}.get(shared["shared"]) or
+                         devkit_text.words(shared["shared"])),
                      logbook.n(shared["shared_amiss"]))
         ctx.log.info("op %s %s: %s events gone through; %s starts of an event that isn't there, %s steps with too few "
                      "numbers handed over, %s laid out otherwise, %s scripts cut short", i, own(op),
@@ -2373,7 +2381,6 @@ class Runner:
             ctx.log.info("op %s %s: a script was not read (%s); its header's numbers: %s", i, own(op),
                          own(devkit_text.words(s.answer)), own(" ".join(str(x) for x in s.header)))
         ctx.unread = ctx.unread or bool(got.refused)
-        got.asked = len(asked)
         return got
 
     def _read_flags(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
@@ -2394,6 +2401,43 @@ class Runner:
                      logbook.n(c["asked"]), logbook.n(c["set"]), logbook.n(c["many"]), logbook.n(c["back"]),
                      logbook.n(c["never"]))
         ctx.tables[o["as"]] = (list(flags.COLUMNS), rows)
+        return got.asked, got.asked
+
+    def _read_switches(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S123 (DP50): which flags the game's event scripts ask before they switch a character that the job names on or off.
+        The log holds counts only. Where the groups stand in a map's file, and how the steps that ask, wait and jump are laid
+        out, are leads: the counts bear them out or don't."""
+        got = self._read_scripts(ctx, i, "read_switches", lambda library, exe, maps, **more: switches.read(
+            library, exe, maps, o["characters"], **more), rounds=2, minutes=switches.TIMEOUT // 60)
+        assert isinstance(got, switches.Reading)
+        rows = switches.settle(got)
+        n, c = logbook.n, switches.told(got, rows, o["characters"])
+        refused = [m for m in got.maps if m.answer != devkit_text.OK]
+        ctx.unread = ctx.unread or bool(refused)
+        ctx.log.info("op %s read_switches: %s maps read, %s not; %s characters stand on them, %s of them in a group, %s without "
+                     "room for groups: the groups are %s", i, n(len(got.maps) - len(refused)), n(len(refused)),
+                     n(sum(m.characters for m in got.maps)), n(sum(m.grouped for m in got.maps)),
+                     n(sum(m.cramped for m in got.maps)), own("used" if got.grouped else "left out"))
+        ctx.log.info("op %s read_switches: %s of %s characters asked about stand somewhere, with %s bodies, %s with a number of "
+                     "their own (%s like their map's), %s in groups: %s numbers of groups (%s like their map's), %s different",
+                     i, n(c["met"]), n(c["asked"]), n(c["bodies"]), n(c["own"]), n(c["own_of_map"]), n(c["in_groups"]),
+                     n(c["group_numbers"]), n(c["groups_of_map"]), n(c["groups"]))
+        ctx.log.info("op %s read_switches: %s steps switch a body, whoever it is, %s of them can't be reached; %s steps jump or "
+                     "end, %s of them lead nowhere; %s steps passed over", i, n(got.total("switches")),
+                     n(got.total("unreached")), n(got.total("jumps")), n(got.total("lost_jumps")), n(got.total("passed_over")))
+        ctx.log.info("op %s read_switches: %s steps for %s numbers of bodies and %s of groups; %s bodies of %s characters are "
+                     "switched, %s of them off as the map starts, %s with no flag asked, and %s of those that are off are "
+                     "switched on somewhere", i, n(len(got.rows)), n(c["named_own"]), n(c["named_groups"]), n(c["switched"]),
+                     n(c["who"]), n(c["off"]), n(c["off_plain"]), n(c["off_then_on"]))
+        ctx.log.info("op %s read_switches: %s rows, %s as the map starts (%s steps after some time alone); %s ask no flag, %s up "
+                     "to %s, %s more; %s have a flag that every way needs, %s several ways, %s more ways than are followed; %s "
+                     "different flags", i,
+                     n(len(rows)), n(c["at_start"]), n(c["after_time"]), n(c["none"]), n(c["some"]), n(switches.ASKS),
+                     n(c["many"]), n(c["ruled"]), n(c["several"]), n(c["vague"]), n(c["flags"]))
+        if len(rows) > switches.ROWS_MOST:
+            raise _Fail("%s rows, and a job may give %s at most (DP50): it has to name fewer characters"
+                        % (logbook.n(len(rows)), logbook.n(switches.ROWS_MOST)))
+        ctx.tables[o["as"]] = (list(switches.COLUMNS), rows)
         return got.asked, got.asked
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
@@ -3324,8 +3368,8 @@ class Runner:
             return None
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
                                                  "check_game_tiles", "unpack_game_file", "read_text",
-                                                 "read_fights", "read_flags"):
-            return None               # S67, S73, S81, S101, S107, S118, S119: what fields, files or scripts are, never rows of a game table
+                                                 "read_fights", "read_flags", "read_switches"):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

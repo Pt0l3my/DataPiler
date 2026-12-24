@@ -12,7 +12,7 @@ from datapiler import VERSION, fields, jobs
 
 FIXTURES = os.path.join(_repo.ROOT, "tests", "fixtures", "job-files")
 PLANTED = "Quillon Marrowgate"
-OPS_LIST = "fetch_rows, check_fields, load_maps, read_placements, index_places, read_fights, read_flags, read_map_tiles, check_map_tiles, check_game_tiles, unpack_game_file, join_names, unused_names, check_names, check_items, filter, count, distinct, write_local, write_share, make_map_overview, draw_heights, draw_floor, probe_exe"
+OPS_LIST = "fetch_rows, check_fields, load_maps, read_placements, index_places, read_fights, read_flags, read_switches, read_map_tiles, check_map_tiles, check_game_tiles, unpack_game_file, join_names, unused_names, check_names, check_items, filter, count, distinct, write_local, write_share, make_map_overview, draw_heights, draw_floor, probe_exe"
 
 # Each bad fixture gives exactly one refusal: (where, text).
 EXPECTED = {
@@ -86,9 +86,11 @@ class ExampleTest(unittest.TestCase):
         self.assertEqual(job.needs, "0.1")
         self.assertEqual([o["op"] for o in job.ops].count("count"), 2)
         # nor those that need a game folder and EldenNet's reader (test_index_places.py, test_game_tiles.py,
-        # test_heights.py, test_read_fights.py, test_read_flags.py, test_check_items.py)
+        # test_heights.py, test_read_fights.py, test_read_flags.py, test_read_switches.py,
+        # test_check_items.py)
         self.assertEqual(set(o["op"] for o in job.ops) | {"probe_exe", "index_places", "check_game_tiles", "draw_heights",
-                                                          "draw_floor", "read_fights", "read_flags", "check_items"}, set(jobs.OPS))
+                                                          "draw_floor", "read_fights", "read_flags", "read_switches",
+                                                          "check_items"}, set(jobs.OPS))
 
     def test_s98_the_r0_job_passes(self):
         job = check(fixture("good-probe-exe.json"))

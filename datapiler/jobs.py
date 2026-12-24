@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
 from . import VERSION, conversion, devkit_text, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
-from . import items, places, textdb, textures
+from . import items, places, switches, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -35,7 +35,7 @@ MAX_BYTES = 256 * 1024
 MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
-       "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
+       "read_switches", "read_map_tiles", "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
        "check_items", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
@@ -68,6 +68,7 @@ MAX_ASKS = 2                             # how often a job asks about one number
 MAX_WORDS = 3                            # the words of one question (DP38)
 WORD_LETTERS = (3, 32)                   # the letters of one word (DP38)
 MAX_FLAGS = 200                          # read_flags, over the whole job (DP44)
+MAX_CHARACTERS = 500                     # rows of the table of characters: read_switches, over the whole job (DP50)
 MAX_SHARE_TABLES = 32
 MAX_COLUMNS = 64
 INT32 = (-2 ** 31, 2 ** 31 - 1)
@@ -116,11 +117,14 @@ ARGS: dict[str, dict[str, bool]] = {
     "read_fights": {"as": True},
     # S119 (DP44): where those scripts set a flag that the job names, or take it back
     "read_flags": {"as": True, "flags": True},
+    # S123 (DP50): which flags those scripts ask before they switch a character that the job names on or off
+    "read_switches": {"as": True, "characters": True},
     "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
-         "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags")
+         "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags",
+         "read_switches")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -164,6 +168,7 @@ MAP_COORDS = "map_coords"      # DP21's label: a share file of the map tables' r
 KEY_LAYOUT = "key_layout"      # DP37's label: a share file of the key-assignment tables' rows, for research (S99)
 GREAT_FIGHTS = "great_fights"  # DP43's label: a share file of the fights' numbers, for research (S118)
 SCRIPT_FLAGS = "script_flags"  # DP44's label: a share file of the places that set a flag, for research (S119)
+SCRIPT_SWITCHES = "script_switches"  # DP50's label: a share file of what the scripts ask before they switch a character (S123)
 # The research labels (DP21, DP37; S99), each with the params whose rows it lets into a share file whole, as fetch_rows
 # read them or a per-row filter of them, for research only; such a file is never committed. A label lets only its own
 # params' rows through, and every other table keeps DP8. Both checks use this one table: the job's (op_write_share)
@@ -178,8 +183,11 @@ FIGHTS_RULE = ("what the game's event scripts say of its great fights goes into 
                "the note `great_fights` (DP43)")
 FLAGS_RULE = ("where the game's event scripts set a flag goes into a share file for research alone, marked with the note "
               "`script_flags` (DP44)")
+SWITCHES_RULE = ("which flags the game's event scripts ask before they switch a character on or off goes into a share file for "
+                 "research alone, marked with the note `script_switches` (DP50)")
 # What the event scripts gave, by the step that read it: the label a share file of it needs, and the words that say so.
-SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIPT_FLAGS, FLAGS_RULE)}
+SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIPT_FLAGS, FLAGS_RULE),
+                "read_switches": (SCRIPT_SWITCHES, SWITCHES_RULE)}
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
@@ -392,6 +400,7 @@ class _Checker:
         self.source_param: dict[int, str] = {}      # ops[i] -> the param its fetch_rows reads (DP21)
         self.questions = 0                           # of every check_names and check_items so far (DP38, DP47)
         self.flags = 0                               # of every read_flags so far (DP44)
+        self.characters = 0                          # of every read_switches so far (DP50)
         self.asked: dict[tuple[str, int], list[frozenset[str]]] = {}   # what a question names -> the words of each about it
         self.checked: dict[str, set[str]] = {}       # param -> the fields an earlier check_fields names (DP24)
 
@@ -736,6 +745,26 @@ class _Checker:
             self.lineage[as_] = Lineage("raw", i, "read_flags", None, (), True, False,
                                         "comes straight from read_flags (ops[%d])" % i, ("flag", "event"))
 
+    def op_read_switches(self, place: str, i: int, o: dict) -> None:
+        # S123 (DP50): what the scripts ask before they switch a named character, for a share file that says what it is for.
+        as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
+        if "characters" in o:
+            self.character_list(place + ".characters", o["characters"], i)
+        if as_ is not None:
+            self.tables[as_] = list(switches.COLUMNS)
+            self.lineage[as_] = Lineage("raw", i, "read_switches", None, (), True, False,
+                                        "comes straight from read_switches (ops[%d])" % i, switches.REFERENCES)
+
+    def character_list(self, place: str, v: object, i: int) -> None:
+        if not isinstance(v, list) or not v:
+            self.add(place, "must be a list of rows in the table of characters", i)
+            return
+        self.characters += len(v)
+        if self.characters > MAX_CHARACTERS:
+            self.add(place, "a job names %d characters at most (DP50)" % MAX_CHARACTERS, i)
+            return
+        self.numbers(place, v, i, INT32[1], "not a character's row (a whole number from 1 to 2,147,483,647)")
+
     def flag_list(self, place: str, v: object, i: int) -> None:
         if not isinstance(v, list) or not v:
             self.add(place, "must be a list of the flags' numbers", i)
@@ -744,10 +773,14 @@ class _Checker:
         if self.flags > MAX_FLAGS:
             self.add(place, "a job asks about %d flags at most (DP44)" % MAX_FLAGS, i)
             return
+        self.numbers(place, v, i, 2 ** 32 - 1, "not a flag's number (a whole number from 1 to 4,294,967,295)")
+
+    def numbers(self, place: str, v: list, i: int, most: int, wrong: str) -> None:
+        """Whole numbers from 1 to `most`, each once."""
         seen: set[int] = set()
         for j, n in enumerate(v):
-            if not _is_int(n, 1, 2 ** 32 - 1):
-                self.add("%s[%d]" % (place, j), "not a flag's number (a whole number from 1 to 4,294,967,295)", i)
+            if not _is_int(n, 1, most):
+                self.add("%s[%d]" % (place, j), wrong, i)
             elif n in seen:
                 self.add("%s[%d]" % (place, j), "%d is in the list already" % n, i)
             else:
@@ -1378,6 +1411,7 @@ _CHECKS = {
     "index_places": _Checker.op_index_places,
     "read_fights": _Checker.op_read_fights,
     "read_flags": _Checker.op_read_flags,
+    "read_switches": _Checker.op_read_switches,
 }
 
 
@@ -1598,6 +1632,10 @@ def _line(o: dict) -> str:
     if op == "read_flags":
         return ("where your game's own event scripts set %s that the job names, or take one back, through EldenNet's devkit: "
                 "the map, the event's number and which of the two - numbers only" % _plural(len(o["flags"]), "flag", "flags"))
+    if op == "read_switches":
+        return ("which flags your game's own event scripts ask before they switch %s that the job names on or off, through "
+                "EldenNet's devkit: the map, the body, the event, which of the two, and up to eight flags - numbers only"
+                % _plural(len(o["characters"]), "character", "characters"))
     if op == "read_map_tiles":
         return ("the map tiles exported from Smithbox, anywhere in DataPiler's folder: sheet, level, column, row, code "
                 "and size - no image is opened beyond its size")
@@ -1858,6 +1896,10 @@ def summary(job: Job) -> str:
         elif op == "read_flags":
             reads.append("where the game's event scripts set %s, through EldenNet's devkit" % _plural(
                 sum(len(o["flags"]) for o in ops), "flag that the job names", "flags that the job names"))
+        elif op == "read_switches":
+            reads.append("which flags the game's event scripts ask before they switch %s on or off, through EldenNet's devkit"
+                         % _plural(sum(len(o["characters"]) for o in ops), "character that the job names",
+                                   "characters that the job names"))
         elif op == "index_places":
             reads.append("the placed characters of %s through EldenNet's devkit" % (
                 "every map" if any(o["maps"] == "all" for o in ops) else _maps_short(_once(m for o in ops
@@ -1997,6 +2039,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(fights.COLUMNS)
         elif op == "read_flags":
             tables[o["as"]] = list(flags.COLUMNS)
+        elif op == "read_switches":
+            tables[o["as"]] = list(switches.COLUMNS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

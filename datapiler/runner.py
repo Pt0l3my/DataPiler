@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, event_asks, events, fields, fileio, gamefiles, hardware, jobs
-from . import fights, flags, heights, images, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talks, textures
+from . import counts, fights, flags, heights, images, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talks, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -70,11 +70,11 @@ LINK_WAITS = {
     "blocked": "the game is running",
     "no_libs": "the server link needs its libraries - restart DataPiler and answer Y",
 }
-# S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55): these wait while the game runs, and are stopped when it starts
-GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images")
+# S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55), S131 (DP57 to DP59): these wait while the game runs, and are stopped when it starts
+GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images", *counts.STEPS)
 # S130: these read the game in the folder set in Settings, so a job with one of them says at once when it isn't there
 READS_GAME = ("probe_exe", "read_text", "draw_heights", "draw_floor", "index_places", "read_fights", "read_flags",
-              "read_switches", "read_asks", "read_talks", "list_talks", "count_images")
+              "read_switches", "read_asks", "read_talks", "list_talks", "count_images", *counts.STEPS)
 GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
@@ -84,7 +84,8 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "write_local": "files", "write_share": "files", "probe_exe": "steps", "read_text": "text files",
          "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers",
          "read_switches": "map numbers", "read_asks": "map numbers", "read_talks": "map numbers",
-         "list_talks": "map numbers", "count_images": "kinds"}
+         "list_talks": "map numbers", "count_images": "kinds",
+         **dict.fromkeys(counts.STEPS, "counts")}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2059,6 +2060,8 @@ class Runner:
             return self._list_talks(ctx, i, o)
         if op == "count_images":
             return self._count_images(ctx, i, o)
+        if op in counts.STEPS:
+            return self._game_counts(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2644,6 +2647,74 @@ class Runner:
         ctx.tables[o["forms"]] = (list(images.FORMS), forms)
         ctx.tables[o["packs"]] = (list(images.PACKS), packs)
         return many, many
+
+    def _game_counts(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S131 (DP57 to DP59): one of the reader's three counts. Nothing but counts reaches DataPiler; the log says the main
+        ones, in numbers alone."""
+        self._safe_use_told()
+        op, n, people = o["op"], logbook.n, o.get("people", [])
+        columns, sheet = ctx.tables[o["rows"]] if "rows" in o else ([], [])
+        columns = [c for c, _ in columns]
+        lines = counts.lines_of(columns, sheet) if "rows" in o else []
+        if "rows" in o and not 1 <= len(lines) <= counts.LINES_MOST:
+            raise _Fail("the talk sheet has %s rows, and EldenNet's reader takes 1 to %s" % (n(len(lines)), n(counts.LINES_MOST)))
+        ctx.on_op(i, "running", 0, 1, None)
+
+        def read(library: devkit_text.Library, exe: Path) -> counts.Reading:
+            ctx.log.info("op %s %s: EldenNet's reader (sha256 %s) counts, with %s rows of the talk sheet and %s talks of %s "
+                         "people; it can take some minutes", i, own(op), own(library.sha256[:12]), n(len(lines)),
+                         n(sum(len(x) for x in people)), n(len(people)))
+            return counts.read(library, exe, op, lines, people, cancel=ctx.cancel, launch=self.devkit_helper,
+                               game_running=self._game_runs)
+
+        got = self._read_devkit(counts.TIMEOUT // 60, read)
+        ctx.log.info("op %s %s: game version %s; %s of %s archives opened; %s maps with talk scripts, %s texts that an answer "
+                     "may have; %s seconds", i, own(op),
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"), n(got.usable),
+                     n(got.archives), n(got.maps), n(sum(got.texts.values())), n(got.took))
+        why = counts.refused(got)
+        if why is not None:
+            raise _Fail(why)
+        if got.answer != counts.OK:
+            ctx.log.info("op %s %s: nothing to count (%s)", i, own(op), own(counts.words(got.answer)))
+        elif op == "count_talks":
+            self._talks_counted(ctx, i, got)
+        elif op == "count_voices":
+            self._voices_counted(ctx, i, got)
+        else:
+            ctx.log.info("op %s count_models: %s characters with a model, %s opened, %s of them could not be read; %s corners and "
+                         "%s triangles in %s pieces, %s of them broken", i, n(got.n(40, 1)), n(got.n(40, 2)), n(got.n(40, 3)),
+                         n(got.n(41, 1)), n(got.n(41, 2)), n(got.n(44, 1)), n(got.n(44, 3)))
+        rows, left = counts.settle(got, people, counts.empties(columns, sheet))
+        if left:
+            ctx.log.info("op %s %s: the last %s rows are left out, as a step gives %s at most", i, own(op), n(left),
+                         n(counts.ROWS_MOST))
+        ctx.tables[o["as"]] = (list(counts.COLUMNS), rows)
+        return 1, 1
+
+    @staticmethod
+    def _talks_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:
+        n, whose = logbook.n, [t[5] for t in got.of(counts.OWNER)]
+        ctx.log.info("op %s count_talks: %s talk scripts, %s more that could not be read, %s maps' files not read; %s kinds of "
+                     "steps, %s kinds of questions", i, n(got.n(1, 1)), n(got.n(1, 2)), n(got.n(1, 6)), n(len(got.of(2))),
+                     n(len(got.of(4))))
+        ctx.log.info("op %s count_talks: %s rows of the talk sheet, %s of them said by no script and %s by several; %s runs of "
+                     "rows", i, n(got.n(7, 1)), n(got.n(7, 2)), n(got.n(7, 3)), n(got.n(8, 1)))
+        ctx.log.info("op %s count_talks: %s talks were asked about, the rows of %s are their own; %s scripts say a line while "
+                     "nothing happens; the search was cut short: %s", i, n(len(whose)), n(whose.count(4)),
+                     n(sum(sum(t[6:9]) for t in got.of(13) if t[1:3] == (0, 0))), own("yes" if got.n(14, 2) else "no"))
+
+    @staticmethod
+    def _voices_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:
+        n, enough = logbook.n, [t[5] for t in got.of(counts.ENOUGH)]
+        ctx.log.info("op %s count_voices: %s banks, %s of them could not be read; %s recordings, %s of them not found, and %s whose "
+                     "head could not be read", i, n(got.n(20, 1)), n(got.n(20, 2)), n(got.n(24, 1)), n(got.n(24, 5)),
+                     n(got.n(24, 6)))
+        ctx.log.info("op %s count_voices: %s recordings were gone through, %s of them to the end; nothing was decoded, and there is "
+                     "no sound", i, n(got.n(28, 1)), n(got.n(28, 2)))
+        ctx.log.info("op %s count_voices: %s voices named by rows of the talk sheet, %s of them lead to a recording that can be "
+                     "read; %s people were asked about, %s of them have enough", i, n(got.n(29, 1)), n(got.n(29, 5)),
+                     n(len(enough)), n(enough.count(3)))
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is
@@ -3575,8 +3646,8 @@ class Runner:
         if lin is not None and lin.source_op in ("check_fields", "read_map_tiles", "check_map_tiles",
                                                  "check_game_tiles", "unpack_game_file", "read_text",
                                                  "read_fights", "read_flags", "read_switches", "read_talks",
-                                                 "read_asks", "list_talks", "count_images"):
-            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128: what fields, files or scripts are, never rows of a game table
+                                                 "read_asks", "list_talks", "count_images", *counts.STEPS):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128, S131: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

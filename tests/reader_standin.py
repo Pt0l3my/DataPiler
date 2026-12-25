@@ -26,6 +26,8 @@ colour with x more red and y more green, or a number for a tile that is refused;
 the whole tile shows; "seam": a column that is a little see-through in every whole tile.
 "images": {"<kind>": {"counts": the numbers of en_dk_form_count in its order, without the last two, "places": three numbers,
 "forms": [[format, code, width, height, levels, images], ...]}}, or a number for a kind that is refused.
+"counts": {"<talks, voices or models>": {"asked": the lists that the call must come with (maps, lines, texts, people), or how
+many models; "tallies": [[what, four, six numbers], ...], "answer": a number}}, likewise.
 "land": {"<sheet>": {"boxes": [[column, row, width, height, decimetres], ...], laid one over the other on a sheet with no
 ground, "slope": decimetres more for each sample eastward, "tiles": {"<column>/<row>": [squares, afar, none]}, "tile": the
 same for all the others, "cut": 1 when there was too much, "pieces": two lists of eight numbers}}, or a number for a sheet
@@ -69,7 +71,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 16)
+        return self.plan.get("abi", 17)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -294,6 +296,37 @@ class Library:
                 return 10
         return 0
 
+    def counted(self, name, asked, take):
+        time.sleep(self.plan.get("sleep", 0))
+        there = self.plan.get("counts", {}).get(name, 1)
+        if isinstance(there, int):
+            return there
+        assert asked == there["asked"], asked
+        for what, of, n in there["tallies"]:
+            tally = self.tally(what, tuple(of), tuple(n))
+            if take(None, ctypes.addressof(tally)):
+                return 10
+        return there.get("answer", 0)
+
+    def lists(self, ask):
+        a = ask._obj
+        return [[a.maps[k] for k in range(a.map_count)],
+                [[a.lines[k].row, *a.lines[k].voices] for k in range(a.line_count)],
+                [a.texts[k] for k in range(a.text_count)],
+                [[a.people[k].person, a.people[k].talk] for k in range(a.people_count)]]
+
+    def en_dk_count_talks(self, game, ask, take, context):
+        assert game.value == 1
+        return self.counted("talks", self.lists(ask), take)
+
+    def en_dk_count_voices(self, game, ask, take, context):
+        assert game.value == 1
+        return self.counted("voices", self.lists(ask), take)
+
+    def en_dk_count_models(self, game, most, take, context):
+        assert game.value == 1
+        return self.counted("models", most, take)
+
     def en_dk_tile(self, game, sheet, level, column, row, pieces, what, shrink, pixels, room, picture):
         assert game.value == 1 and shrink in (1, 2, 4, 8) and what in (0, 1)
         time.sleep(self.plan.get("sleep", 0))
@@ -392,7 +425,7 @@ def play(helper, plan: dict) -> None:
     helper._keeper = lambda lib, taker: taker(lib.en_dk_keep.call)
     Library.room = helper._Room
     Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
-    Library.form = helper._Form
+    Library.form, Library.tally = helper._Form, helper._Tally
     Library.body, Library.switch, Library.talk = helper._Body, helper._Switch, helper._Talk
     Library.set, Library.talk_flag = helper._Set, helper._TalkFlag
 

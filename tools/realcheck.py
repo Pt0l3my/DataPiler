@@ -9,7 +9,8 @@ the writers of EldenNet's `devkit/tests/library_test.py`: three map sheets that 
 both open worlds, eight caves and ten castles, and one more map where scripts switch the first two characters that a job
 names, by a number of their own and by a group's, one script sets the first flag that a job names once another is set, and
 talks set and clear the first two flags and set that other one, those that a job names among them. It has 300 icons and 225
-characters' packs of images. Smithbox's rows come
+characters' packs of images, two scripts that say lines, with three recordings to them, one of which isn't there, and a
+model for every other of 420 characters, one of them damaged. Smithbox's rows come
 from the tests' stand-in: one for each map that a job puts on a sheet, or characters and finds with invented names, where a
 job asks about names. Every other name that it asks about holds the words asked for. What reads on several threads does so
 on as many as DataPiler takes by itself on this PC. It prints the job's log, its pictures' sizes and its share files' rows,
@@ -43,7 +44,7 @@ def writers(checkout: Path):
     return module
 
 
-def write_game(w, folder: Path, characters: list[int], flags: list[int], named: list[int]) -> None:
+def write_game(w, folder: Path, characters: list[int], flags: list[int], named: list[int], people: list[int]) -> None:
     h, rng = w.helpers(), random.Random(3)
     key = h.pair(rng)
     files = {**w.LAND, **w.CAVE_FILES, **{p.replace("m60", "m61"): c for p, c in w.LAND.items()}}
@@ -64,6 +65,13 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
         [("x\\MENU_Knowledge_%05d.tpf.dcx" % k, w.tile(w.FIRST * (1 + k % 3), 4)) for k in range(300)])
     for k in range(0, 9000, 40):
         files["/chr/c%04d_%s.texbnd.dcx" % (k, "hl"[k // 40 % 2])] = h.binder([("c%04d.tpf" % k, w.tile(w.SECOND))])
+    model = w.level((0, 0), (1, 1), 1)
+    files.update({"/chr/c%04d.chrbnd.dcx" % k: h.binder([("c%04d.flver" % k, model[:60] if k == 40 else model)])
+                  for k in range(0, 8400, 40)})
+    files.update(w.VOICE_FILES)
+    says = [n for n in people if n > 9999] or [712_000_010]                 # no map's file has the others
+    files["/script/talk/m12_09_00_00.talkesdbnd.dcx"] = h.binder(
+        [("t%09d.esd" % n, w.talk_script(w.SPEAKS if k == 0 else w.SPEAKS_TOO)) for k, n in enumerate(says)])
     first, second = (*characters, 1, 2)[:2]
     stands = [(2, 0, 12_080_700, (first, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),
               (2, 0, 0, (second, 0), (0, 0, 0), (0, 0, 0), w.GROUPS),
@@ -86,6 +94,15 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
     (folder / "invented.bhd").write_bytes(index)
     (folder / "invented.bdt").write_bytes(data)
     (folder / "eldenring.exe").write_bytes(h.executable(h.der(key[0])))
+
+
+def talk_sheet(w, job: dict) -> dict[int, dict]:
+    """The rows of the talk sheet that the writers' two scripts say, and 10,000 that nobody says; none where no job asks."""
+    if not any(o["op"] in ("count_talks", "count_voices") for o in job["ops"]):
+        return {}
+    said = {row: (row, voice, row if second else 0, second) for row, voice, second in w.LINES}
+    rows = {**{k * 10: (k * 10, k * 10, 0, 0) for k in range(1_000, 11_000)}, **said}
+    return {row: dict(zip(("msgId", "voiceId", "msgId_female", "voiceId_female"), four)) for row, four in rows.items()}
 
 
 def named_rows(db, job: dict) -> dict[str, dict[int, dict]]:
@@ -155,9 +172,11 @@ def main() -> int:
             return False
 
         def runTest(self):
+            w = writers(a.eldennet)
             named, flags, talks = ([n for o in json.loads(self.path.read_bytes())["ops"] for n in o.get(k, ())]
                                    for k in ("characters", "flags", "talks"))
-            write_game(writers(a.eldennet), self.game_dir, named, flags, talks)
+            people = [t for o in json.loads(self.path.read_bytes())["ops"] for x in o.get("people", ()) for t in x]
+            write_game(w, self.game_dir, named, flags, talks, sorted(set(people)))
             self.put_library(body=a.library.read_bytes())
             raw = self.path.read_bytes()
             job = json.loads(raw)
@@ -167,6 +186,11 @@ def main() -> int:
                 ((n // 1_000_000, n // 10_000 % 100, n // 100 % 100), (0, 0, 0), (area, 41, 38), (0, 100, 0)))]
             self.r.work = lambda: (hardware.AUTO, hardware.AUTO)
             given, types = named_rows(self.db, job), self.link.field_types
+            sheet = talk_sheet(w, job)
+            given.update({"TalkParam": sheet} if sheet else {})
+            for o in job["ops"]:                                 # a table read by its rows' numbers has those, and others
+                if o["op"] == "fetch_rows" and o["param"] not in given and isinstance(o.get("ids"), list):
+                    given[o["param"]] = {n: dict.fromkeys(o["fields"][1:], n % 3) for n in (*o["ids"], *range(1, 400))}
             _, seq = logbook.lines_after(0, limit=0)
             with mock.patch.object(self.r, "_devkit_told", lambda: True), self.with_rows(*rows), \
                  mock.patch.object(test_runner, "wait_for", self.wait):

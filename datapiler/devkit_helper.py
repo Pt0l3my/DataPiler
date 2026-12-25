@@ -10,14 +10,17 @@ In: one line of JSON, {"library": full path, "executable": full path} and what t
 "sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, and
 "puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies;
 "floor", a map's number, for the floor someone gets to on foot there; or "images", kinds of images, and "packs", how many
-packs of a kind may be opened, for how many images have which form. "workers": how many threads may read maps,
+packs of a kind may be opened, for how many images have which form; or "count", "talks", "voices" or "models", with
+"candidates" (the numbers that a map with talk scripts can have), "lines" (the talk sheet's rows, each with two voices),
+"people" (each a person's number and a talk's) and "answers" (tables of the texts that an answer has), or with "most", how
+many characters' models may be opened (DP57 to DP59). "workers": how many threads may read maps,
 scripts and pictures at a time (DP51); what goes out is the same, and in the same order, with one thread or with many.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
 picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels; `G`: the library's
 en_dk_tile_ground of every tile, `H`: a sheet's heights, `W`: whose ground was read at each of them, `C`: the library's
-en_dk_cell of a floor, `N`: its en_dk_form of a kind of images, all as they are.
+en_dk_cell of a floor, `N`: its en_dk_form of a kind of images, `A`: its en_dk_tally of a count, all as they are.
 
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
@@ -32,7 +35,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 16                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 17                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -155,6 +158,24 @@ class _FormCount(ctypes.Structure):
         "packs", "numbers", "others", "opened", "unread", "why", "images", "odd", "odd_why", "forms", "unused")]
 
 
+class _Tally(ctypes.Structure):
+    _fields_ = [("what", ctypes.c_uint32), ("of", ctypes.c_int32 * 4), ("n", ctypes.c_uint32 * 6)]
+
+
+class _Line(ctypes.Structure):
+    _fields_ = [("row", ctypes.c_int32), ("voices", ctypes.c_int32 * 2)]
+
+
+class _PersonTalk(ctypes.Structure):
+    _fields_ = [("person", ctypes.c_uint32), ("talk", ctypes.c_uint32)]
+
+
+class _CountAsk(ctypes.Structure):
+    _fields_ = [("maps", ctypes.POINTER(ctypes.c_uint32)), ("lines", ctypes.POINTER(_Line)),
+                ("texts", ctypes.POINTER(ctypes.c_int32)), ("people", ctypes.POINTER(_PersonTalk)),
+                *((name, ctypes.c_uint32) for name in ("map_count", "line_count", "text_count", "people_count"))]
+
+
 class _Picture(ctypes.Structure):
     _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32),
                 ("seen", ctypes.c_uint32)]
@@ -212,6 +233,7 @@ _TakeSwitch = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTalk = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeSet = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTalkFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeTally = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -309,6 +331,11 @@ def _declare(lib) -> None:
         lib.en_dk_talk_flags.restype = ctypes.c_int32
         lib.en_dk_talk_flags.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                          _TakeTalkFlag, ctypes.c_void_p, ctypes.POINTER(_TalkCount)]
+        for call in (lib.en_dk_count_talks, lib.en_dk_count_voices):
+            call.restype = ctypes.c_int32
+            call.argtypes = [ctypes.c_void_p, ctypes.POINTER(_CountAsk), _TakeTally, ctypes.c_void_p]
+        lib.en_dk_count_models.restype = ctypes.c_int32
+        lib.en_dk_count_models.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _TakeTally, ctypes.c_void_p]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -445,7 +472,9 @@ def read(ask: dict, out: _Out) -> None:
     if answer != OK:
         return
     try:
-        if "maps" in ask:
+        if "count" in ask:
+            _count(lib, game, ask, out)
+        elif "maps" in ask:
             _places(lib, games, ask["maps"], int(ask["types"]), out)
         elif "characters" in ask:
             _switches(lib, games, ask["scripts"], ask["characters"], out)
@@ -608,6 +637,61 @@ def _forms(lib, game, kinds: list[int], packs: int, out: _Out) -> None:
             raise raised[0]
         out.step("forms", kind=kind, answer=answer, places=list(count.places),
                  **{name: int(getattr(count, name)) for name, _ in _FormCount._fields_[2:-1]}, largest=int(count.largest))
+
+
+def _count(lib, game, ask: dict, out: _Out) -> None:
+    """One of the library's three counts. It hands the tallies over once it has counted all."""
+    raised: list[BaseException] = []
+    take = _TakeTally(_guarded(lambda _context, tally: out.add(b"A", ctypes.string_at(tally, ctypes.sizeof(_Tally))), raised))
+    began = time.monotonic()
+    maps, texts = [], {table: set() for table in ask.get("answers", ())}
+    if ask["count"] == "models":
+        answer = int(lib.en_dk_count_models(game, int(ask["most"]), take, None))
+    else:
+        maps = _with_talks(lib, game, ask["candidates"])
+        if texts:
+            _numbers(lib, game, ask["language"].encode("ascii"), texts)
+        numbers = sorted(set().union(*texts.values()))
+        lines, people = ask["lines"], ask["people"]
+        asked = _CountAsk((ctypes.c_uint32 * len(maps))(*maps), (_Line * len(lines))(*((r, (a, b)) for r, a, b in lines)),
+                          (ctypes.c_int32 * len(numbers))(*numbers),
+                          (_PersonTalk * len(people))(*(tuple(p) for p in people)),
+                          len(maps), len(lines), len(numbers), len(people))
+        call = lib.en_dk_count_talks if ask["count"] == "talks" else lib.en_dk_count_voices
+        answer = int(call(game, ctypes.byref(asked), take, None)) if maps else NOT_FOUND
+    if raised:
+        raise raised[0]
+    out.step("count", count=ask["count"], answer=answer, maps=len(maps), took=round(time.monotonic() - began),
+             texts=[[table, len(found)] for table, found in sorted(texts.items())])
+
+
+def _with_talks(lib, game, candidates: list[int]) -> list[int]:
+    maps = []
+    for at in range(0, len(candidates), BODIES_MOST):
+        some = candidates[at:at + BODIES_MOST]
+        there = (ctypes.c_uint8 * len(some))()
+        answer = int(lib.en_dk_there(game, TALKS, (ctypes.c_uint32 * len(some))(*some), len(some), there))
+        if answer != OK:
+            raise ValueError(answer)             # a number that can't be a map's
+        maps += [number for number, is_there in zip(some, there) if is_there]
+    return maps
+
+
+def _numbers(lib, game, language: bytes, into: dict[int, set[int]]) -> None:
+    """The numbers that have a text in the menus' tables named by `into`, of the newest layer there is, as in _texts."""
+    raised: list[BaseException] = []
+
+    def take(_context, table, number, text, size) -> None:
+        if table in into and text is not None and size:
+            into[table].add(number)
+
+    callback = _Take(_guarded(take, raised))
+    for layer in LAYERS:
+        answer = int(lib.en_dk_text(game, language, BINDERS[1], layer, callback, None, ctypes.byref(_Count())))
+        if raised:
+            raise raised[0]
+        if answer != NOT_FOUND:
+            break
 
 
 def _memory() -> int:

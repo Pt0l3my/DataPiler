@@ -3,8 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
-## 0.2.71 - not out yet
+## 0.2.72 - 2026-12-25
 
+- New: three steps that count, through EldenNet's reader, what the game's talk scripts are made of (`count_talks`, DP58), how its voice
+  recordings are packed and how long they are (`count_voices`, DP59), and how large its character models are (`count_models`, DP57).
+  Only counts and small numbers leave your PC: no text, no line's number, no sound and no picture. Each needs the game closed, and a
+  share file of it needs its own new label, `talk_counts`, `voice_counts` or `model_counts` (S131).
+- Holds the reader devkit.23 (interface 17).
 - When the game folder set in Settings isn't there, because the game is being installed again or its drive isn't connected, a job that
   reads the game says so before its first step, and a call to Smithbox that fails says so too. Until now the card showed only
   Smithbox's "UNKNOWN" (S130).

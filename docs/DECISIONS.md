@@ -1424,6 +1424,9 @@ a character's model lies, whether its pieces hang on joints, and how large they 
 
 **What it gives up.** Nothing but counts leaves the PC.
 
+**As built (0.2.72, S131).** `count_models`, with the reader devkit.23, which counts by itself and hands over the counts alone; the
+label `model_counts`; job en-0112.
+
 **Follows from.** DP55; EldenNet's K688.
 
 ## DP58
@@ -1451,6 +1454,9 @@ Which steps of the game's scripts speak, and which offer a choice, is known from
 
 **What it gives up.** How the game's talk scripts are built, in counts, leaves the PC.
 
+**As built (0.2.72, S131).** `count_talks`, with the label `talk_counts`; job en-0110. The talks are told by their person's place in the
+job's list, never by number.
+
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59
@@ -1476,5 +1482,8 @@ each character has enough of the right length.
 **Owner's words.** "Allow all three" (2026-12-25), to this question and DP57's and DP58's.
 
 **What it gives up.** Counts, and for each character of EldenNet's which of three steps they are in.
+
+**As built (0.2.72, S131).** `count_voices`, with the label `voice_counts`; job en-0111. The reader goes through a recording's head and
+packets in memory and decodes nothing.
 
 **Follows from.** DP39 and DP55; EldenNet's O260 and 0013 §21.4.

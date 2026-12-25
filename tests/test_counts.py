@@ -1,0 +1,216 @@
+"""count_talks, count_voices and count_models (DP57 to DP59, settled S131): what the game's talk scripts are made of, how its
+voices are packed and how large its characters are, as counts. The helper process is DataPiler's own; the library in it is a
+stand-in (reader_standin.py) with invented numbers."""
+
+import _repo  # noqa: F401
+
+import ctypes
+import json
+import unittest
+from unittest import mock
+
+import test_read_text as tt
+from datapiler import counts, devkit_helper, guard, jobs, logbook, runner
+from datapiler.devkit_text import _Wrong
+from test_jobs_check import check, job, refusals
+from test_runner import wait_for
+
+CASTLE, SQUARE = 10000000, 60433900
+PEOPLE = [[712004000, 712001000], [713000001]]
+FIELDS = {"op": "check_fields", "as": "found", "param": "TalkParam", "fields": ["voiceId", "msgId_female", "voiceId_female"]}
+SHEET = {"op": "fetch_rows", "as": "sheet", "param": "TalkParam",
+         "fields": ["id", "msgId", "voiceId", "msgId_female", "voiceId_female"]}
+TALKS = {"op": "count_talks", "as": "t_dp58", "rows": "sheet", "people": PEOPLE}
+VOICES = {"op": "count_voices", "as": "t_dp59", "rows": "sheet", "people": PEOPLE}
+MODELS = {"op": "count_models", "as": "t_dp57"}
+
+
+def write(name: str, *steps: dict) -> dict:
+    tables = [o["as"] for o in steps]
+    return {"op": "write_share", "name": name, "tables": tables, "columns": {t: [c for c, _ in counts.COLUMNS] for t in tables},
+            "notes": [counts.LABELS[o["op"]] for o in steps]}
+
+
+def tally(what: int, of=(), n=()) -> list:
+    return [what, [*of, *[0] * (4 - len(of))], [*n, *[0] * (6 - len(n))]]
+
+
+def row(what: int, of=(), n=()) -> tuple:
+    what, of, n = tally(what, of, n)
+    return (what, *of, *n)
+
+
+# id, then the four fields: the sheet as Smithbox's rows
+ROWS = {9500300: (9600003, -1, 0, 0), 9500100: (9600001, 9700001, 0, 0), 9500200: (9600002, 9700002, 9600002, 9700009)}
+LINES = [[9500100, 9700001, 0], [9500200, 9700002, 9700009], [9500300, -1, 0]]
+SPOKEN = {"talks": {str(CASTLE): {}, str(SQUARE): {}, "120000": {}}}
+MAPS = [120000, CASTLE, SQUARE]                          # in the order they are asked for: a file that is no map's comes first
+THEIRS = [[1, 712004000], [1, 712001000], [2, 713000001]]
+GIVEN = {
+    "talks": {"asked": [MAPS, LINES, [7, 8], THEIRS],
+              "tallies": [tally(1, n=(358, 2, 5, 28_109, 1, 1)), tally(2, (1, 1), (300, 4_000, 4, 4)), tally(7, n=(3, 1, 1)),
+                          tally(8, (2,), (1,)), tally(9, (0,), (4,)), tally(9, (1,), (2,)), tally(9, (2,), (0,)),
+                          tally(13, (), (200, 100, 40, 13)), tally(14, n=(12, 0))]},
+    "voices": {"asked": [MAPS, LINES, [], THEIRS],
+               "tallies": [tally(20, n=(140, 1)), tally(24, n=(9_000, 20, 0, 9_000, 6, 3)), tally(28, n=(200, 199)),
+                           tally(29, n=(2, 2, 2, 2, 1, 1)), tally(29, (1,), (1, 1, 1, 1, 1, 1)), tally(30, (1,), (3,)),
+                           tally(30, (2,), (0,))]},
+    "models": {"asked": 200, "tallies": [tally(40, n=(420, 200, 1)), tally(41, n=(1_500_000, 2_000_000, 90_000, 120_000, 40_000)),
+                                         tally(43, (0, 4), (1,)), tally(44, n=(3_000, 60, 2, 2_900, 80, 1))]}}
+
+
+class ReadingTest(unittest.TestCase):
+    def test_the_helper_hands_over_the_library_s_own_form(self):
+        self.assertEqual(ctypes.sizeof(devkit_helper._Tally), counts.TALLY.size)
+        self.assertEqual((ctypes.sizeof(devkit_helper._Line), ctypes.sizeof(devkit_helper._PersonTalk),
+                          ctypes.sizeof(devkit_helper._CountAsk)), (12, 8, 48))
+
+    def test_what_an_answer_can_be(self):
+        def data(*tallies):
+            return b"A", b"".join(counts.TALLY.pack(w, *of, *n) for w, of, n in tallies)
+
+        def end(name="talks", answer=0):
+            return b"J", {"step": "count", "count": name, "answer": answer, "maps": 3, "took": 4, "texts": [[33, 2]]}
+
+        got = counts.gather([data(tally(1, n=(5,))), end()], "count_talks")
+        self.assertEqual((got.tallies, got.maps, got.took, got.texts), ([row(1, n=(5,))], 3, 4, {33: 2}))
+        self.assertEqual(counts.gather([end(answer=1)], "count_talks").answer, 1)
+        for bad in ([data(tally(1))], [end(), end()], [end("voices")], [data(tally(20)), end()], [data(tally(0)), end()],
+                    [data(tally(1)), end(answer=1)], [(b"J", {"step": "forms"}), end()]):
+            with self.assertRaises(_Wrong):
+                counts.gather(bad, "count_talks")
+
+    def test_people_and_talks_are_told_by_their_places(self):
+        got = counts.Reading(tallies=[row(9, (1,), (4,)), row(9, (2,), (1,)), row(30, (2,), (3,))])
+        rows, left = counts.settle(got, PEOPLE)
+        self.assertEqual((rows[1:], left), ([row(9, (1, 2), (4,)), row(9, (2, 1), (1,)), row(30, (2,), (3,))], 0))
+        for bad in (row(9, (3,), (4,)), row(9, (-1,), (4,)), row(30, (0,), (1,)), row(30, (3,), (1,))):
+            with self.assertRaises(_Wrong):
+                counts.settle(counts.Reading(tallies=[bad]), PEOPLE)
+        rows, left = counts.settle(counts.Reading(tallies=[row(5, (22, k)) for k in range(counts.ROWS_MOST + 5)]))
+        self.assertEqual((len(rows), left), (counts.ROWS_MOST, 6))
+
+    def test_the_four_fields_of_the_sheet(self):
+        columns = ["id", *counts.FIELDS]
+        self.assertEqual(counts.empties(columns, [(k, *v) for k, v in ROWS.items()]),
+                         [row(62, (1, 1, 1, 1), (1,)), row(62, (1, 1, 0, 0), (1,)), row(62, (1, -1, 0, 0), (1,))])
+        self.assertEqual(counts.empties(columns[:3], [(1, 2, 3)]), [])
+        self.assertEqual(counts.lines_of(["id"], [(8,), (5,)]), [(5, 0, 0), (8, 0, 0)])
+
+
+class JobTest(unittest.TestCase):
+    def test_a_share_file_needs_the_labels(self):
+        steps = [TALKS, VOICES, MODELS]
+        j = check(job([FIELDS, SHEET, *steps, write("t-dp58", *steps)]))
+        for o in steps:
+            self.assertEqual(jobs.columns_of(j)[o["as"]], list(counts.COLUMNS))
+        told = " ".join(jobs.preview(j)["reads"])
+        for words in ("no text and no line's number", "whether each of 2 people has enough of them", "nothing is decoded or played",
+                      "no model, no picture"):
+            self.assertIn(words, told)
+        self.assertEqual(jobs.summary(j).count("as counts"), 3)
+        got = refusals(job([FIELDS, SHEET, *steps, dict(write("t-dp58", *steps), notes=["summary"])]))
+        self.assertEqual([r.where for r in got], ["ops[5].tables[%d]" % k for k in range(3)])
+        for r, decided in zip(got, ("DP58", "DP59", "DP57")):
+            self.assertIn(decided, r.text)
+        self.assertLessEqual(set(counts.LABELS.values()), set(guard.LABELS))
+
+    def test_the_sheet_and_the_people(self):
+        def wrong(*ops):
+            return [r.where for r in refusals(job([*ops, write("t-dp58", ops[-1])]))]
+
+        self.assertEqual(wrong(FIELDS, SHEET, TALKS, dict(TALKS, **{"as": "again"})), ["ops[3]"])
+        npc = {"op": "fetch_rows", "as": "sheet", "param": "NpcParam", "fields": ["id", "nameId"]}
+        self.assertEqual(wrong(npc, TALKS), ["ops[1].rows"])
+        plain = {"op": "fetch_rows", "as": "sheet", "param": "TalkParam", "fields": ["id", "msgId"]}
+        self.assertEqual(wrong(plain, VOICES), ["ops[1].rows"])
+        check(job([plain, TALKS, write("t-dp58", TALKS)]))                  # the talks need the rows' numbers alone
+        some = {"op": "filter", "as": "some", "rows": "sheet", "where": {"msgId": {"ge": 0}}}
+        self.assertEqual(wrong(plain, some, dict(TALKS, rows="some")), ["ops[2].rows"])
+        for people, where in (([], ""), ([[]], ""), ([5], ""), ([[1]] * 201, ""), ([list(range(1, 1026))], ""),
+                              ([[5], [0]], "[1][0]"), ([[5, 5]], "[0][1]"), ([[1_000_000_000]], "[0][0]")):
+            self.assertEqual(wrong(plain, dict(TALKS, people=people)), ["ops[1].people" + where])
+        self.assertTrue(wrong({k: v for k, v in TALKS.items() if k != "rows"}))
+        self.assertTrue(wrong(dict(MODELS, rows="sheet")))
+
+
+class CountsTest(tt.ReaderBase):
+    def setUp(self):
+        super().setUp()
+        self.link.state = "on"                                      # the sheet comes through Smithbox
+        self.link.talk = {k: dict(zip(counts.FIELDS, v)) for k, v in ROWS.items()}
+        self.link.field_types = lambda param: dict.fromkeys(counts.FIELDS, "s32")
+        self.put({})
+        told = mock.patch.object(self.r, "_devkit_told", lambda: True)
+        told.start()
+        self.addCleanup(told.stop)
+
+    def put(self, given: dict, **other) -> None:
+        menus = {"33": {"7": "Marrow", "8": "Fennow", "9": None}, "366": {"8": "Quillon", "10": ""}, "4": {"55": "Oxlip"}}
+        self.plan({"tables": {"1/1": menus, "1/0": {"33": {"70": "older"}}}, **SPOKEN, "counts": given, **other})
+
+    def run_it(self, name: str, *steps: dict, state: str = "done") -> dict:
+        doc = {"format": jobs.FORMAT, "id": name, "title": "x", "ops": [FIELDS, SHEET, *steps, write(name, *steps)]}
+        return self.run_job(json.dumps(doc).encode(), state=state)
+
+    def shared(self, name: str) -> list[list[tuple]]:
+        doc = json.loads((self.p.share / (name + ".json")).read_text("utf-8"))
+        return [[tuple(r) for r in t["rows"]] for t in doc["tables"]]
+
+    def test_the_counts_reach_the_share_file_and_the_log(self):
+        self.put(GIVEN)
+        _, seq = logbook.lines_after(0, limit=0)
+        self.run_it("en-0970-dp58", TALKS, VOICES, MODELS)
+        spoken, voices, models = self.shared("en-0970-dp58")
+        sheet = [row(62, (1, 1, 1, 1), (1,)), row(62, (1, 1, 0, 0), (1,)), row(62, (1, -1, 0, 0), (1,))]
+        given = {k: [(w, *of, *n) for w, of, n in v["tallies"]] for k, v in GIVEN.items()}
+        took = spoken[0][7]
+        self.assertEqual(spoken[:7], [row(60, (), (3, 3, took)), row(61, (33,), (2,)), row(61, (366,), (1,)), row(61, (466,)), *sheet])
+        self.assertEqual(spoken[7:11], given["talks"][:4])
+        self.assertEqual(spoken[11:], [row(9, (1, 1), (4,)), row(9, (1, 2), (2,)), row(9, (2, 1), (0,)), *given["talks"][7:]])
+        self.assertEqual(voices[1:], [*sheet, *given["voices"]])
+        self.assertEqual(models[1:], given["models"])
+        said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
+        for words in ("358 talk scripts, 2 more that could not be read", "with 3 rows of the talk sheet and 3 talks of 2 people",
+                      "3 maps with talk scripts, 3 texts that an answer may have", "the rows of 1 are their own; 153 scripts say",
+                      "140 banks, 1 of them could not be read", "3 voices named by rows of the talk sheet, 2 of them lead to a "
+                      "recording that can be read; 2 people were asked about, 1 of them have enough", "420 characters with a model"):
+            self.assertIn(words, said)
+        for number in (*ROWS, 9600001, 9700009, *PEOPLE[0], PEOPLE[1][0]):          # no line, no voice and no talk
+            for text in (json.dumps(self.shared("en-0970-dp58")), said):
+                self.assertNotIn(str(number), text)
+                self.assertNotIn("{:,}".format(number), text)
+        self.assertNotIn(str(self.p.root), said)
+
+    def test_what_is_not_there_is_an_answer_too(self):
+        self.put({"talks": 1, "models": 1})
+        self.run_it("en-0971-dp58", dict(TALKS, people=[[5]]), MODELS)
+        spoken, models = self.shared("en-0971-dp58")
+        self.assertEqual((spoken[0][:2], len(spoken), models), ((60, 1), 7, [row(60, (1,))]))
+        self.plan({"tables": {}, "counts": GIVEN})                  # no map with talk scripts: nothing is asked
+        self.run_it("en-0972-dp58", TALKS)
+        self.assertEqual(self.shared("en-0972-dp58")[0][0][:6], (60, 1, 0, 0, 0, 0))
+
+    def test_when_nothing_can_be_read_the_job_says_why(self):
+        self.put({"talks": 9})
+        self.assertIn("Oodle", json.dumps(self.run_it("en-0973-dp58", TALKS, state="failed")))
+
+    def test_a_sheet_without_rows(self):
+        self.link.talk = {}
+        self.assertIn("the talk sheet has 0 rows", json.dumps(self.run_it("en-0974-dp58", TALKS, state="failed")))
+
+    def test_it_waits_for_the_game_to_close(self):
+        self.put(GIVEN)
+        runs = [True]
+        self.r._game_runs = lambda: runs[0]
+        doc = {"format": jobs.FORMAT, "id": "en-0975-dp57", "title": "x", "ops": [MODELS, write("en-0975-dp57", MODELS)]}
+        with mock.patch.object(runner, "WAIT_POLL", 0.02):
+            card = self.r.add("job.json", json.dumps(doc).encode())[0]["id"]
+            self.r.act(card, "start")
+            self.assertTrue(wait_for(lambda: self.card(card)["state"] == "waiting"))
+            runs[0] = False
+            self.assertTrue(wait_for(lambda: self.card(card)["state"] == "done"))
+
+
+if __name__ == "__main__":
+    unittest.main()

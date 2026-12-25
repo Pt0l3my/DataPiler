@@ -366,7 +366,8 @@ shared then.
   game file, and uses none of Smithbox's me3 features.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
-  a job's `index_places`, `read_fights`, `read_flags`, `read_switches`, `read_asks`, `read_talks`, `list_talks` and `count_images` steps (DP39, DP43, DP44, DP50, DP52 to DP56). The tool comes from the folder you set. The reader comes with DataPiler's update
+  a job's `index_places`, `read_fights`, `read_flags`, `read_switches`, `read_asks`, `read_talks`, `list_talks`,
+  `count_images`, `count_talks`, `count_voices` and `count_models` steps (DP39, DP43, DP44, DP50, DP52 to DP59). The tool comes from the folder you set. The reader comes with DataPiler's update
   (DP45). Each runs only once it matches its package's `SHA256SUMS`.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
@@ -376,7 +377,7 @@ shared then.
   from Smithbox, a filter or distinct of one, or a count of one by a column of ids (a row id, a name number, a message
   id, a placement's character, dialogue or model id); a count by other columns is a summary. The guard, which checks
   every share file before it is written, then refuses a file whose tables from one game table cover, together, more
-  than half of that table's rows (DP8). Nine labels of DataPiler's own lift both rules for a few tables, for research
+  than half of that table's rows (DP8). Twelve labels of DataPiler's own lift both rules for a few tables, for research
   only and never to be published: a share file marked `map_coords` may hold the map tables' rows whole (DP21),
   one marked `key_layout` the rows of the game's key-assignment tables (`KeyAssignParam`, or its three tables
   `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37), one marked `great_fights` the numbers
@@ -388,8 +389,13 @@ shared then.
   the job names (`read_asks`, DP53), one marked `talk_flags` where the game's talk scripts set or clear such a flag, or one that
   the event scripts check (`read_talks`, DP52, DP53), each with the job's own flags and up to eight others, one marked
   `talk_lists` every flag that up to ten talk scripts named by the job set, clear or check, 500 at most (`list_talks`, DP54,
-  DP56), and one marked `image_counts` in which formats and sizes the game's icons and characters' textures are stored
-  (`count_images`, DP55): counts alone, no picture and no item's or character's number.
+  DP56), one marked `image_counts` in which formats and sizes the game's icons and characters' textures are stored
+  (`count_images`, DP55): counts alone, no picture and no item's or character's number, one marked `talk_counts` what the game's
+  talk scripts are made of (`count_talks`, DP58): counts and small numbers, no text and no line's number, and for each talk that
+  the job names whether its rows of the talk sheet are its own, one marked `voice_counts` how the game's voice recordings are
+  packed and how long they are (`count_voices`, DP59): nothing is decoded or played, no sound is written, and of each person that
+  the job names it says whether they have none, a few or enough, and one marked `model_counts` how large up to 200 of the
+  game's character models are (`count_models`, DP57): no model, no picture and no character's number.
   Nothing else of a script is handed on. Each label lets through only its own tables. Extract's own share files hold counts only.
 - **Two steps say something about a name, and only yes or no** (`check_names`, DP38, DP42, and `check_items`, DP47, DP49): a job may ask whether the
   names of characters or places with given numbers hold words that the job itself gives, one to three a question and at most 128 questions. The

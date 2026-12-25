@@ -61,7 +61,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played. DP60 (a): which talk scripts turn a
   character to face somebody.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  source at a named commit. DP61 (what the talk scripts ask just before a character turns), recommended: (a) yes.
 
 ## DP51
 
@@ -1519,3 +1519,27 @@ A number that is a row of the talk sheet or a text of the menus is held back, an
 step it tells the last ones asked on each way there, not all that lie further back.
 
 **Follows from.** DP52 and DP58, whose bounds say that anything else needs asking again; EldenNet's O261 and Lodestar's round 52.
+
+## DP61
+
+**What the talk scripts ask just before a character turns** · *2026-12-25 · Open*
+
+**Question.** May a job also list what a talk script asks just before such a step, such as whether the player stands behind the character?
+
+**Why.** en-0113 (DP60) found who turns, with which animation, and which kinds of question come before it. D turns with two animations,
+each after the question for an angle; Boc, Rennala and Miriel turn after a choice or a count. With what the answer is compared was left
+out, as DP60 doesn't cover it, so EldenNet can't tell which of D's two animations is for a player behind him, or when the others turn.
+Its characters are to turn as the game's own do (EldenNet's O261).
+
+**Options.**
+- **(a) Yes (recommended).** For the steps of DP60 that belong to EldenNet's characters, and for at most three kinds of question that the job
+  names: whose script it is; for each question on the last stretch before the step, whether its answer is to be the same, above or below,
+  and the number; the flags asked there, at most eight; and yes or no, whether a line is spoken on that stretch. Numbers only, at most 500
+  rows a job, on the owner's PC with the game closed, and the share file for research and never committed. No text and no line's
+  number: a number that is a row of the talk sheet or a text of the menus is held back, as under DP60.
+- **(b) The angle alone.** Whose scripts ask it, and with which numbers. That settles D, and leaves the other three to play.
+- **(c) No.** EldenNet finds it out in play, one character at a time.
+
+**What it gives up.** Some numbers and flags out of the scripts of a few dozen characters leave the PC.
+
+**Follows from.** DP52, DP58 and DP60, whose bounds say that anything else needs asking again; the Lodestar session's question of 2026-12-25.

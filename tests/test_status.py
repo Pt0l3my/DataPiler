@@ -144,6 +144,19 @@ class StatusTest(StatusBase):
         self.b.procs = [Proc("helper.exe", str(self.game) + "2" + os.sep + "helper.exe")]
         self.assertFalse(self.st.game_running().running)
 
+    def test_s133_eldennets_own_programs_in_the_game_folder_are_not_the_game(self):
+        for ours in ("EldenNet.exe", "EldenNet/eldennet-dashboard.exe", "eldennet/bin/eldennet-devkit.exe"):
+            self.b.procs = [Proc(ours.split("/")[-1], str(self.game / ours))]
+            self.assertFalse(self.st.game_running().running, ours)
+        for other in ("EldenNet2.exe", "EldenNetX/helper.exe", "sub/EldenNet.exe", "EldenNet", "EldenNet.exe/helper.exe"):
+            self.b.procs = [Proc("helper.exe", str(self.game / other))]
+            self.assertTrue(self.st.game_running().running, other)
+        # And the game is still seen beside them, wherever it lies.
+        self.b.procs = [Proc("EldenNet.exe", str(self.game / "EldenNet.exe")), Proc("eldenring.exe", None)]
+        self.assertTrue(self.st.game_running().running)
+        self.b.procs = [Proc("eldenring.exe", str(self.game / "EldenNet" / "eldenring.exe"))]
+        self.assertTrue(self.st.game_running().running)
+
     def test_s7_unreadable_list_counts_as_running(self):
         self.b.fail = True
         g = self.st.game_running()

@@ -14,6 +14,8 @@ from .logbook import Own, own
 
 GAME_EXES = ("eldenring.exe", "start_protected_game.exe")
 EXE = "eldenring.exe"
+# EldenNet's own place in the game's folder (EldenNet O269): its launcher stays in the background, and is not the game.
+ELDENNET = ("eldennet.exe", "eldennet")
 REGULATION = "regulation.bin"
 # Relative paths in the game folder whose presence hints that the expansion is installed: none confirmed yet (build
 # plan §10, P2). The owner's statement in Settings decides; this check only ever shows a hint on Status (S21).
@@ -48,9 +50,14 @@ def _folder_parts(folder: str) -> list[tuple[str, ...]]:
     return out
 
 
+def _eldennets(inside: tuple[str, ...]) -> bool:
+    """Whether a path in the game's folder is EldenNet.exe there, or lies in the folder EldenNet."""
+    return inside[0].lower() == ELDENNET[len(inside) > 1]
+
+
 def running(game_dir: str) -> GameRunning:
     """S7: running when a process named as in GAME_EXES exists (any case), or, with game_dir set, any process
-    whose image lies inside game_dir. Fails closed: an unreadable process list counts as running. Never raises."""
+    whose image lies inside game_dir, EldenNet's own left out (S133). Fails closed: an unreadable process list counts as running. Never raises."""
     try:
         procs = winapi.backend().processes()
     except Exception:
@@ -68,7 +75,7 @@ def running(game_dir: str) -> GameRunning:
                     continue
                 parts = _norm_parts(p.path)
                 for f in folders:
-                    if len(parts) > len(f) and parts[: len(f)] == f:
+                    if len(parts) > len(f) and parts[: len(f)] == f and not _eldennets(parts[len(f):]):
                         return GameRunning(True, own("a program from the game's folder is running"))
     except Exception:
         return GameRunning(True, UNREADABLE)

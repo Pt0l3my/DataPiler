@@ -61,7 +61,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played. DP60 (a): which talk scripts turn a
   character to face somebody. DP61 (a): what those scripts ask just before the turn.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  source at a named commit. DP62 (whether the game's spoken texts lead to everybody's recordings), recommended: (a) yes.
 
 ## DP51
 
@@ -1553,3 +1553,31 @@ eight flags on a way none of them is told, only how many. A number that is a row
 except 0 and 1: with these a script asks for a no or a yes, and they say nothing of a line.
 
 **Follows from.** DP52, DP58 and DP60, whose bounds say that anything else needs asking again; the Lodestar session's question of 2026-12-25.
+
+## DP62
+
+**Whether the game's spoken texts lead to everybody's recordings** · *2026-12-25 · Open*
+
+**Question.** May the next job also count how many of the game's spoken lines lead to a voice recording, and whether their numbers begin like their
+speaker's?
+
+**Why.** The owner wants EldenNet's Voice page to list every character's recordings, each with its words and its length, by the character's
+number and name (EldenNet's O270). The reader finds them by two leads that are LIKELY and not proved: that a recording's line has the
+number of its text, and that a line's number begins as its speaker's talks do. Melina's talks begin with another number than any
+other's, and four pairs of characters share a beginning, so for them it may not hold. Before EldenNet shows somebody a voice as theirs,
+it should be known how often the leads are right.
+
+**Options.**
+- **(a) Yes (recommended).** For each table of spoken texts: how many numbers it has, how many of them have a voice and how many a recording. Of the
+  talk sheet's voices: how many have a recording, how many of these the texts find, how many rows have the same number for text and
+  voice, and how many a voice whose number is the row's own, or ten, a hundred or a thousand times it. How many speakers that makes,
+  with how many recordings, of 3 to 10 seconds among them, and how many stand on a map. For each of EldenNet's characters: how many of
+  their lines have a recording, and how many of these begin as their talks do. And how long it takes. Counts alone, on the owner's PC
+  with the game closed; the share file for research and never committed. **No number of a line, a text or a recording, no text is
+  read, and nothing is decoded or played.**
+- **(b) Without the characters.** The first counts alone. Then EldenNet learns in play whether each character's list is theirs.
+- **(c) No.** EldenNet's own log then counts, on the owner's PC, how often a text and its voice have the same number, which is one of the two leads.
+
+**What it gives up.** Some counts leave the PC.
+
+**Follows from.** DP52, DP58 and DP59, whose bounds say that anything else needs asking again; EldenNet's O270.

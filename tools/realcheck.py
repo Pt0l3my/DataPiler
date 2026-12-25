@@ -98,11 +98,13 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
 
 def talk_sheet(w, job: dict) -> dict[int, dict]:
     """The rows of the talk sheet that the writers' two scripts say, and 10,000 that nobody says; none where no job asks."""
-    if not any(o["op"] in ("count_talks", "count_voices") for o in job["ops"]):
+    if not any(o["op"] in ("count_talks", "count_voices", "list_talk_steps") for o in job["ops"]):
         return {}
     said = {row: (row, voice, row if second else 0, second) for row, voice, second in w.LINES}
     rows = {**{k * 10: (k * 10, k * 10, 0, 0) for k in range(1_000, 11_000)}, **said}
-    return {row: dict(zip(("msgId", "voiceId", "msgId_female", "voiceId_female"), four)) for row, four in rows.items()}
+    others = {f for o in job["ops"] if o.get("param") == "TalkParam" for f in o["fields"][o["op"] == "fetch_rows":]}
+    return {row: {**dict.fromkeys(others, 0), **dict(zip(("msgId", "voiceId", "msgId_female", "voiceId_female"), four))}
+            for row, four in rows.items()}
 
 
 def named_rows(db, job: dict) -> dict[str, dict[int, dict]]:

@@ -50,7 +50,10 @@ GIVEN = {
     "talks": {"asked": [MAPS, LINES, [7, 8], THEIRS],
               "tallies": [tally(1, n=(358, 2, 5, 28_109, 1, 1)), tally(2, (1, 1), (300, 4_000, 4, 4)), tally(7, n=(3, 1, 1)),
                           tally(8, (2,), (1,)), tally(9, (0,), (4,)), tally(9, (1,), (2,)), tally(9, (2,), (0,)),
-                          tally(13, (), (200, 100, 40, 13)), tally(14, n=(12, 0))]},
+                          tally(11, (6, 100), (9, 9, 9, 1)), tally(11, (56, 1), (300, 250, 280, 2)),
+                          tally(12, (2, 0, 9, 23), (120, 120)), tally(12, (2, 1, 9, 23), (7, 7)),
+                          tally(13, (), (200, 100, 40, 13)), tally(13, (2,), (58, 30, 200, 70)), tally(13, (2, 1), (5, 5, 5, 5)),
+                          tally(13, (100,), (60, 100, 140, 21)), tally(14, n=(12, 0))]},
     "voices": {"asked": [MAPS, LINES, [], THEIRS],
                "tallies": [tally(20, n=(140, 1)), tally(24, n=(9_000, 20, 0, 9_000, 6, 3)), tally(28, n=(200, 199)),
                            tally(29, n=(2, 2, 2, 2, 1, 1)), tally(29, (1,), (1, 1, 1, 1, 1, 1)), tally(30, (1,), (3,)),
@@ -173,6 +176,8 @@ class CountsTest(tt.ReaderBase):
         said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
         for words in ("358 talk scripts, 2 more that could not be read", "with 3 rows of the talk sheet and 3 talks of 2 people",
                       "3 maps with talk scripts, 3 texts that an answer may have", "the rows of 1 are their own; 153 scripts say",
+                      "with the talk's key pressed 300 scripts say a line and 58 say none; 120 stop at a choice, and behind 261 of 321 "
+                      "answers a line is said",
                       "140 banks, 1 of them could not be read", "3 voices named by rows of the talk sheet, 2 of them lead to a "
                       "recording that can be read; 2 people were asked about, 1 of them have enough", "420 characters with a model"):
             self.assertIn(words, said)

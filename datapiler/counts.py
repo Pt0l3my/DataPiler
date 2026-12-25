@@ -44,6 +44,7 @@ STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
 }
 LABELS = {"count_talks": "talk_counts", "count_voices": "voice_counts", "count_models": "model_counts"}
 OWNER, ENOUGH = 9, 30                    # eldennet_devkit.h: EN_DK_TALLY_OWNER and EN_DK_TALLY_ENOUGH, told by the people's places
+TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
 
 # DataPiler's own. ANSWERED: the reader's answer; n: maps with talk scripts, texts that an answer may have, seconds.
 # TEXTS: of: a table; n: its texts. EMPTY: of: for each of FIELDS 1 when a row has a number there, 0 for a nought and -1 for

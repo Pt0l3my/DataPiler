@@ -3,6 +3,18 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.73 - 2026-12-25
+
+- `count_talks` follows a script further. The game's scripts begin by waiting a part of a second, and the reader took a number with a
+  part behind the point for one that it doesn't know, so it stopped there in every script (en-0110). It now reckons with such numbers
+  and lets time pass, follows a change that leads to a new question and not only one that leads to a line, looks behind the answers
+  of the first choice, and tells for what reason it stops where a script does what it doesn't read (S131). The counts of steps,
+  questions and rows of en-0110 hold as they are.
+- New: `list_talk_steps` lists where the talk scripts take a step of a few kinds that the job names, such as turning to face somebody:
+  whose script it is, the numbers of the step, and which kinds of question come before it (DP60, S132). Never a step that speaks a line or
+  offers an answer, and no line's number. A share file of it needs the new label `talk_steps`.
+- Holds the reader devkit.24 (interface 18).
+
 ## 0.2.72 - 2026-12-25
 
 - New: three steps that count, through EldenNet's reader, what the game's talk scripts are made of (`count_talks`, DP58), how its voice

@@ -35,7 +35,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 17                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 18                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -176,6 +176,21 @@ class _CountAsk(ctypes.Structure):
                 *((name, ctypes.c_uint32) for name in ("map_count", "line_count", "text_count", "people_count"))]
 
 
+class _StepKind(ctypes.Structure):
+    _fields_ = [("bank", ctypes.c_int32), ("kind", ctypes.c_int32)]
+
+
+class _NamedStep(ctypes.Structure):
+    _fields_ = [("bank", ctypes.c_int32), ("kind", ctypes.c_int32),
+                *((name, ctypes.c_uint32) for name in ("mine", "person", "takes", "known", "held")),
+                ("numbers", ctypes.c_int32 * 4), ("own", ctypes.c_uint32), ("ask_count", ctypes.c_uint32),
+                ("asks", ctypes.c_int32 * 8), ("scripts", ctypes.c_uint32), ("times", ctypes.c_uint32)]
+
+
+class _NamedCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("scripts", "having", "unread", "cut_short")]
+
+
 class _Picture(ctypes.Structure):
     _fields_ = [("width", ctypes.c_uint32), ("height", ctypes.c_uint32), ("bytes", ctypes.c_uint32),
                 ("seen", ctypes.c_uint32)]
@@ -234,6 +249,7 @@ _TakeTalk = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeSet = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTalkFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTally = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeNamedStep = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _Take = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_void_p,
                          ctypes.c_uint32)
 
@@ -334,6 +350,9 @@ def _declare(lib) -> None:
         for call in (lib.en_dk_count_talks, lib.en_dk_count_voices):
             call.restype = ctypes.c_int32
             call.argtypes = [ctypes.c_void_p, ctypes.POINTER(_CountAsk), _TakeTally, ctypes.c_void_p]
+        lib.en_dk_named_steps.restype = ctypes.c_int32
+        lib.en_dk_named_steps.argtypes = [ctypes.c_void_p, ctypes.POINTER(_CountAsk), ctypes.POINTER(_StepKind), ctypes.c_uint32,
+                                          _TakeNamedStep, ctypes.c_void_p, ctypes.POINTER(_NamedCount)]
         lib.en_dk_count_models.restype = ctypes.c_int32
         lib.en_dk_count_models.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _TakeTally, ctypes.c_void_p]
 
@@ -640,11 +659,12 @@ def _forms(lib, game, kinds: list[int], packs: int, out: _Out) -> None:
 
 
 def _count(lib, game, ask: dict, out: _Out) -> None:
-    """One of the library's three counts. It hands the tallies over once it has counted all."""
+    """One of the library's three counts, which hands the tallies over once it has counted all; or, for "steps", its list of the
+    steps of a few kinds in the talk scripts (DP60)."""
     raised: list[BaseException] = []
     take = _TakeTally(_guarded(lambda _context, tally: out.add(b"A", ctypes.string_at(tally, ctypes.sizeof(_Tally))), raised))
     began = time.monotonic()
-    maps, texts = [], {table: set() for table in ask.get("answers", ())}
+    maps, texts, more = [], {table: set() for table in ask.get("answers", ())}, {}
     if ask["count"] == "models":
         answer = int(lib.en_dk_count_models(game, int(ask["most"]), take, None))
     else:
@@ -657,12 +677,20 @@ def _count(lib, game, ask: dict, out: _Out) -> None:
                           (ctypes.c_int32 * len(numbers))(*numbers),
                           (_PersonTalk * len(people))(*(tuple(p) for p in people)),
                           len(maps), len(lines), len(numbers), len(people))
-        call = lib.en_dk_count_talks if ask["count"] == "talks" else lib.en_dk_count_voices
-        answer = int(call(game, ctypes.byref(asked), take, None)) if maps else NOT_FOUND
+        if ask["count"] == "steps":
+            kinds, seen = ask["kinds"], _NamedCount()
+            step = _TakeNamedStep(_guarded(
+                lambda _context, one: out.add(b"D", ctypes.string_at(one, ctypes.sizeof(_NamedStep))), raised))
+            answer = int(lib.en_dk_named_steps(game, ctypes.byref(asked), (_StepKind * len(kinds))(*(tuple(k) for k in kinds)),
+                                               len(kinds), step, None, ctypes.byref(seen))) if maps else NOT_FOUND
+            more = {name: int(getattr(seen, name)) for name, _ in _NamedCount._fields_}
+        else:
+            call = lib.en_dk_count_talks if ask["count"] == "talks" else lib.en_dk_count_voices
+            answer = int(call(game, ctypes.byref(asked), take, None)) if maps else NOT_FOUND
     if raised:
         raise raised[0]
     out.step("count", count=ask["count"], answer=answer, maps=len(maps), took=round(time.monotonic() - began),
-             texts=[[table, len(found)] for table, found in sorted(texts.items())])
+             texts=[[table, len(found)] for table, found in sorted(texts.items())], **more)
 
 
 def _with_talks(lib, game, candidates: list[int]) -> list[int]:

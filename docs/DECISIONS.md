@@ -58,10 +58,10 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP55 (a): a count of the game's icons and character textures. DP56 (a): every flag of the talk that the sites of grace
   share, for Melina's steps. Both on 2026-12-24.
 - **Decided 2026-12-25.** DP57 (a): a count of the characters' models. DP58 (a): a count over the talk scripts and the talk
-  sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played.
+  sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played. DP60 (a): which talk scripts turn a
+  character to face somebody.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
-  DP60 (which talk scripts turn a character to face somebody, from EldenNet's Lodestar session), recommended: (a), yes.
 
 ## DP51
 
@@ -1456,7 +1456,9 @@ Which steps of the game's scripts speak, and which offer a choice, is known from
 **What it gives up.** How the game's talk scripts are built, in counts, leaves the PC.
 
 **As built (0.2.72, S131).** `count_talks`, with the label `talk_counts`; job en-0110. The talks are told by their person's place in the
-job's list, never by number.
+job's list, never by number. 0.2.73 counts once more, in en-0113, as the first run stopped at the scripts' first wait, by a fault of the
+reader's; it adds that a question's answer is held against a number with a part behind the point (not which), and why the reading stops
+in finer steps.
 
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
@@ -1491,7 +1493,7 @@ packets in memory and decodes nothing.
 
 ## DP60
 
-**Which talk scripts turn a character to face somebody** · *2026-12-25 · Open*
+**Which talk scripts turn a character to face somebody** · *2026-12-25 · Decided: (a)*
 
 **Question.** May a job list where the game's talk scripts turn a character, or have them look at somebody: which of EldenNet's characters, with which animation, and towards whom?
 
@@ -1505,6 +1507,15 @@ Which step of a script does it, and for whom, stands in the talk scripts. DP58's
 - **(b) Counts only.** Then EldenNet knows how common it is, and looks for the people and the animations in play, one by one.
 - **(c) No.** The same, without the count's help beyond DP58's.
 
+**Decision.** (a).
+
+**Owner's words.** "sure" (2026-12-25), to "May the next job also list which characters the game's talk scripts turn to face somebody?".
+
 **What it gives up.** The numbers of some animations and characters leave the PC.
+
+**As built (0.2.73, S132).** `list_talk_steps`, with the label `talk_steps`; in job en-0113. A character is told by its place in the job's list and
+no script is told. A kind that speaks a line, offers an answer or sets a flag is refused by the check of a job and again by the reader.
+A number that is a row of the talk sheet or a text of the menus is held back, and the row says that it was. Of the questions before a
+step it tells the last ones asked on each way there, not all that lie further back.
 
 **Follows from.** DP52 and DP58, whose bounds say that anything else needs asking again; EldenNet's O261 and Lodestar's round 52.

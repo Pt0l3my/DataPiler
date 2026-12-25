@@ -59,9 +59,10 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   share, for Melina's steps. Both on 2026-12-24.
 - **Decided 2026-12-25.** DP57 (a): a count of the characters' models. DP58 (a): a count over the talk scripts and the talk
   sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played. DP60 (a): which talk scripts turn a
-  character to face somebody. DP61 (a): what those scripts ask just before the turn.
+  character to face somebody. DP61 (a): what those scripts ask just before the turn. DP62 (a):
+  whether the spoken texts lead to everybody's recordings.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit. DP62 (whether the game's spoken texts lead to everybody's recordings), recommended: (a) yes.
+  source at a named commit.
 
 ## DP51
 
@@ -1556,7 +1557,7 @@ except 0 and 1: with these a script asks for a no or a yes, and they say nothing
 
 ## DP62
 
-**Whether the game's spoken texts lead to everybody's recordings** · *2026-12-25 · Open*
+**Whether the game's spoken texts lead to everybody's recordings** · *2026-12-25 · Decided: (a)*
 
 **Question.** May the next job also count how many of the game's spoken lines lead to a voice recording, and whether their numbers begin like their
 speaker's?
@@ -1578,6 +1579,15 @@ it should be known how often the leads are right.
 - **(b) Without the characters.** The first counts alone. Then EldenNet learns in play whether each character's list is theirs.
 - **(c) No.** EldenNet's own log then counts, on the owner's PC, how often a text and its voice have the same number, which is one of the two leads.
 
+**Decision.** (a).
+
+**Owner's words.** "Allow voice count" (2026-12-25), to "May the next job also count how many of the game's spoken lines lead to a recording, and whether
+their numbers begin like their speaker's?".
+
 **What it gives up.** Some counts leave the PC.
+
+**As built (0.2.74, S135).** `count_speakers`, with the label `speaker_counts`; job en-0116. The reader looks for a voice of each number that
+the three tables of spoken texts have, and never reads a text; a recording's length comes from its head. A character is told by the
+place in the job's list, and the maps are opened only to see whose bodies have a talk.
 
 **Follows from.** DP52, DP58 and DP59, whose bounds say that anything else needs asking again; EldenNet's O270.

@@ -3,7 +3,7 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
-## 0.2.74 - not released
+## 0.2.74 - 2026-12-26
 
 - EldenNet's own programs in the game's folder are no longer taken for the running game: `EldenNet.exe` there, and what lies in the
   folder `EldenNet` (S133). EldenNet moves into that folder, and its launcher stays in the background, so no job would have started.

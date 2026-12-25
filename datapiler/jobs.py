@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
 from . import VERSION, conversion, devkit_text, event_asks, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
-from . import counts, images, items, places, switches, talk_lists, talk_steps, talks, textdb, textures
+from . import counts, images, items, places, switches, talk_lists, talk_steps, talk_ways, talks, textdb, textures
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -36,7 +36,7 @@ MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
        "read_switches", "read_asks", "read_talks", "list_talks", "count_images", "count_talks", "count_voices",
-       "count_models", "list_talk_steps", "read_map_tiles", "check_map_tiles",
+       "count_models", "list_talk_steps", "list_talk_ways", "read_map_tiles", "check_map_tiles",
        "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "check_items", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
@@ -136,13 +136,15 @@ ARGS: dict[str, dict[str, bool]] = {
     "count_models": {"as": True},
     # S132 (DP60): the steps of a few kinds in the game's talk scripts: whose, with which numbers, and what is asked before
     "list_talk_steps": {"as": True, "rows": True, "people": False, "steps": True},
+    # S134 (DP61): what those scripts ask last before such a step, or a step right after one of the questions that the job names
+    "list_talk_ways": {"as": True, "rows": True, "people": False, "steps": False, "questions": False, "behind": False},
     "read_text": {"as": True},
 }
 LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
          "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags",
          "read_switches", "read_asks", "read_talks", "list_talks", "count_images",
-         "count_talks", "count_voices", "count_models", "list_talk_steps")
+         "count_talks", "count_voices", "count_models", "list_talk_steps", "list_talk_ways")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -223,6 +225,8 @@ MODEL_COUNTS_RULE = ("how large the game's characters' models are goes into a sh
                      "`model_counts` (DP57)")
 STEPS_RULE = ("which steps of a few kinds the game's talk scripts have goes into a share file for research alone, marked with the "
               "note `talk_steps` (DP60)")
+WAYS_RULE = ("what the game's talk scripts ask before a step goes into a share file for research alone, marked with the note "
+             "`talk_ways` (DP61)")
 # What the game's scripts gave, by the step that read it: the label a share file of it needs, and the words that say so.
 SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIPT_FLAGS, FLAGS_RULE),
                 "read_switches": (SCRIPT_SWITCHES, SWITCHES_RULE),
@@ -232,7 +236,8 @@ SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIP
                 "count_talks": (counts.LABELS["count_talks"], TALK_COUNTS_RULE),            # and the three of S131
                 "count_voices": (counts.LABELS["count_voices"], VOICE_COUNTS_RULE),
                 "count_models": (counts.LABELS["count_models"], MODEL_COUNTS_RULE),
-                "list_talk_steps": (talk_steps.LABEL, STEPS_RULE)}
+                "list_talk_steps": (talk_steps.LABEL, STEPS_RULE),
+                "list_talk_ways": (talk_ways.LABEL, WAYS_RULE)}
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
@@ -447,7 +452,7 @@ class _Checker:
         self.flags = 0                               # of every read_flags, read_asks and read_talks so far (DP44)
         self.talks = 0                               # of every list_talks so far (DP54)
         self.images = False                          # whether a count_images came already (DP55)
-        self.counted: set[str] = set()               # which of the three counts did, or DP60's list (DP57 to DP60)
+        self.counted: set[str] = set()               # which of the three counts did, or of the lists of steps (DP57 to DP61)
         self.characters = 0                          # of every read_switches so far (DP50)
         self.asked: dict[tuple[str, int], list[frozenset[str]]] = {}   # what a question names -> the words of each about it
         self.checked: dict[str, set[str]] = {}       # param -> the fields an earlier check_fields names (DP24)
@@ -857,11 +862,11 @@ class _Checker:
                                              "comes straight from count_images (ops[%d])" % i, ())
 
     def op_game_counts(self, place: str, i: int, o: dict) -> None:
-        # S131 (DP57 to DP59): one of the reader's three counts, for a share file that says what it is for; and S132 (DP60), the
-        # steps of a few kinds, which takes the same sheet and the same people.
+        # S131 (DP57 to DP59): one of the reader's three counts, for a share file that says what it is for; and S132 (DP60) and S134
+        # (DP61), the steps of a few kinds and what is asked before them, which take the same sheet and the same people.
         op = o["op"]
         if op in self.counted:
-            self.add(place, "a job counts these once (DP57 to DP60)", i)
+            self.add(place, "a job counts these once (DP57 to DP61)", i)
         self.counted.add(op)
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
         if "rows" in o:
@@ -877,11 +882,33 @@ class _Checker:
                          % (source[0], counts.SHEET, ", ".join(needs)), i)
         if "people" in o:
             self.people_list(place + ".people", o["people"], i)
-        if "steps" in o:
-            self.step_kinds(place + ".steps", o["steps"], i)
+        for kinds in ("steps", "behind"):
+            if kinds in o:
+                self.step_kinds(place + "." + kinds, o[kinds], i)
+        if op == talk_ways.STEP:
+            self.way_questions(place, o, i)
         if as_ is not None:
-            self.tables[as_] = list(counts.COLUMNS if op in counts.STEPS else talk_steps.COLUMNS)
+            self.tables[as_] = list(counts.COLUMNS if op in counts.STEPS else talk_ways.COLUMNS if op == talk_ways.STEP
+                                    else talk_steps.COLUMNS)
             self.lineage[as_] = Lineage("raw", i, op, None, (), True, False, "comes straight from %s (ops[%d])" % (op, i), ())
+
+    def way_questions(self, place: str, o: dict, i: int) -> None:
+        """What list_talk_ways looks for (DP61): steps in its people's scripts, or the steps after a few kinds of question."""
+        if "steps" not in o and "questions" not in o:
+            self.add(place, "must name `steps` or `questions`", i)
+        if "steps" in o and "people" not in o:
+            self.add(place + ".steps", "are listed in the scripts of the job's own `people` alone (DP61), and it names none", i)
+        if "behind" in o and "questions" not in o:
+            self.add(place + ".behind", "goes with `questions` alone", i)
+        if "questions" not in o:
+            return
+        v = o["questions"]
+        if not (isinstance(v, list) and 1 <= len(v) <= talk_ways.QUESTIONS_MOST and
+                all(type(x) is int and 0 <= x <= talk_ways.QUESTION_MOST for x in v) and len(set(v)) == len(v)):
+            self.add(place + ".questions", "must be a list of 1 to %d kinds of question, each a number up to %s and named once"
+                     % (talk_ways.QUESTIONS_MOST, "{:,}".format(talk_ways.QUESTION_MOST)), i)
+        elif talk_ways.FLAG in v:
+            self.add(place + ".questions", "the question for a flag can't be named (DP61)", i)
 
     def step_kinds(self, place: str, v: object, i: int) -> None:
         """The kinds of step that the job names, each by its bank and its number there (DP60)."""
@@ -1588,6 +1615,7 @@ _CHECKS = {
     "count_voices": _Checker.op_game_counts,
     "count_models": _Checker.op_game_counts,
     "list_talk_steps": _Checker.op_game_counts,
+    "list_talk_ways": _Checker.op_game_counts,
 }
 
 
@@ -1847,6 +1875,17 @@ def _line(o: dict) -> str:
                 "step is given and which kinds of question come before it, %d rows at most - no text and no line's number; a step that "
                 "speaks a line or offers an answer is refused"
                 % (_plural(len(o["steps"]), "kind", "kinds"), whose, talk_steps.ROWS_MOST))
+    if op == "list_talk_ways":
+        what = []
+        if "steps" in o:
+            what.append("before a step of %s in the scripts of the %s that the job names"
+                        % (_plural(len(o["steps"]), "kind", "kinds"), _plural(len(o["people"]), "person", "people")))
+        if "questions" in o:
+            what.append("where they ask one of %s that the job names, in whoever's script, and which step follows"
+                        % _plural(len(o["questions"]), "kind of question", "kinds of question"))
+        return ("what your game's own talk scripts ask, through EldenNet's devkit: %s - whether an answer is to be the same, above or "
+                "below, and the number, up to %d flags, and whether a line is spoken in between, %d rows at most; no text and no "
+                "line's number" % ("; and ".join(what), talk_ways.FLAGS_MOST, talk_ways.ROWS_MOST))
     if op == "read_map_tiles":
         return ("the map tiles exported from Smithbox, anywhere in DataPiler's folder: sheet, level, column, row, code "
                 "and size - no image is opened beyond its size")
@@ -2131,6 +2170,8 @@ def summary(job: Job) -> str:
         elif op == talk_steps.STEP:
             reads.append("where the game's talk scripts take a step of %s, through EldenNet's devkit" % _plural(
                 sum(len(o["steps"]) for o in ops), "kind that the job names", "kinds that the job names"))
+        elif op == talk_ways.STEP:
+            reads.append("what the game's talk scripts ask before a step, through EldenNet's devkit")
         elif op == "index_places":
             reads.append("the placed characters of %s through EldenNet's devkit" % (
                 "every map" if any(o["maps"] == "all" for o in ops) else _maps_short(_once(m for o in ops
@@ -2284,6 +2325,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(counts.COLUMNS)
         elif op == talk_steps.STEP:
             tables[o["as"]] = list(talk_steps.COLUMNS)
+        elif op == talk_ways.STEP:
+            tables[o["as"]] = list(talk_ways.COLUMNS)
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

@@ -93,6 +93,9 @@
             "$ref": "#/$defs/op_list_talk_steps"
           },
           {
+            "$ref": "#/$defs/op_list_talk_ways"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -1807,6 +1810,153 @@
         }
       }
     },
+    "op_list_talk_ways": {
+      "type": "object",
+      "description": "What the talk scripts of the player's own game ask last before a step, listed through EldenNet's devkit; waits while the game runs. steps: 1 to 10 kinds as in list_talk_steps, listed in the scripts of the job's own people alone. questions: 1 to 3 kinds of question, never the one for a flag (15), listed in whoever's script: the steps of the kinds behind that come right after one, and the places where none does. For each question on a way: whether the answer is to be the same, above or below, and the number, the flags among them, at most 8, and whether a line is spoken between the questions and the step. Numbers only, at most 500 rows a job; no text and no line's number. A share file of it needs the note talk_ways (DP61).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "rows"
+      ],
+      "properties": {
+        "op": {
+          "const": "list_talk_ways"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "rows": {
+          "$ref": "#/$defs/table"
+        },
+        "people": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1024,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "enum": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9999,
+                "not": {
+                  "enum": [
+                    1,
+                    11,
+                    17,
+                    19,
+                    149
+                  ]
+                }
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999,
+            "not": {
+              "const": 15
+            }
+          }
+        },
+        "behind": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "enum": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9999,
+                "not": {
+                  "enum": [
+                    1,
+                    11,
+                    17,
+                    19,
+                    149
+                  ]
+                }
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "steps",
+            "people",
+            "questions"
+          ]
+        },
+        {
+          "required": [
+            "steps",
+            "people"
+          ],
+          "not": {
+            "required": [
+              "behind"
+            ]
+          }
+        },
+        {
+          "required": [
+            "questions"
+          ],
+          "not": {
+            "required": [
+              "steps"
+            ]
+          }
+        }
+      ]
+    },
     "op_read_map_tiles": {
       "type": "object",
       "description": "The map tiles exported from Smithbox's Texture Viewer, found anywhere in DataPiler's folder (its environment, logs, update downloads and Deleted bin left out): one row per distinct tile and size, with sheet, level, x, y and code from the file's name, width and height from its header, and copies. No image is decoded. The table may go to a share file.",
@@ -2170,7 +2320,8 @@
               "talk_counts",
               "voice_counts",
               "model_counts",
-              "talk_steps"
+              "talk_steps",
+              "talk_ways"
             ]
           }
         }

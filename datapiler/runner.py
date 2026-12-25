@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, event_asks, events, fields, fileio, gamefiles, hardware, jobs
-from . import counts, fights, flags, heights, images, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talk_steps, talks, textures
+from . import counts, fights, flags, heights, images, items, logbook, maptiles, paths as paths_mod, places, scripts, sevenzip, switches, talk_lists, talk_steps, talk_ways, talks, textures
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -70,11 +70,11 @@ LINK_WAITS = {
     "blocked": "the game is running",
     "no_libs": "the server link needs its libraries - restart DataPiler and answer Y",
 }
-# S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55), S131 (DP57 to DP59), S132 (DP60): these wait while the game runs, and are stopped when it starts
-GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP)
+# S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55), S131 (DP57 to DP59), S132 (DP60), S134 (DP61): these wait while the game runs, and are stopped when it starts
+GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP, talk_ways.STEP)
 # S130: these read the game in the folder set in Settings, so a job with one of them says at once when it isn't there
 READS_GAME = ("probe_exe", "read_text", "draw_heights", "draw_floor", "index_places", "read_fights", "read_flags",
-              "read_switches", "read_asks", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP)
+              "read_switches", "read_asks", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP, talk_ways.STEP)
 GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
@@ -85,7 +85,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "index_places": "map numbers", "read_fights": "map numbers", "read_flags": "map numbers",
          "read_switches": "map numbers", "read_asks": "map numbers", "read_talks": "map numbers",
          "list_talks": "map numbers", "count_images": "kinds",
-         **dict.fromkeys(counts.STEPS, "counts"), talk_steps.STEP: "lists"}
+         **dict.fromkeys(counts.STEPS, "counts"), talk_steps.STEP: "lists", talk_ways.STEP: "lists"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2064,6 +2064,8 @@ class Runner:
             return self._game_counts(ctx, i, o)
         if op == talk_steps.STEP:
             return self._list_talk_steps(ctx, i, o)
+        if op == talk_ways.STEP:
+            return self._list_talk_ways(ctx, i, o)
         if op == "load_maps":
             maps = self._resolve_maps(o["maps"])
             t0 = time.monotonic()
@@ -2731,6 +2733,40 @@ class Runner:
         ctx.log.info("op %s list_talk_steps: %s rows, %s at most; %s of them have a number that is a line's or a text's and is held "
                      "back", i, n(len(listed.rows)), n(talk_steps.ROWS_MOST), n(listed.held))
         ctx.tables[o["as"]] = (list(talk_steps.COLUMNS), listed.rows)
+        return 1, 1
+
+    def _list_talk_ways(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S134 (DP61): what the game's talk scripts ask last before the steps that the job names, or before those that follow one of
+        its questions. The log says how many ways there are, and never a number or a flag."""
+        self._safe_use_told()
+        n, people = logbook.n, o.get("people", [])
+        steps, questions, behind = (o.get(k, []) for k in ("steps", "questions", "behind"))
+        _, _, lines = self._talk_sheet(ctx, o["rows"])
+        ctx.on_op(i, "running", 0, 1, None)
+
+        def read(library: devkit_text.Library, exe: Path) -> talk_ways.Reading:
+            ctx.log.info("op %s list_talk_ways: EldenNet's reader (sha256 %s) looks for what is asked before %s kinds of steps, and for %s "
+                         "kinds of questions with %s kinds of steps after them, with %s rows of the talk sheet and %s talks of %s people",
+                         i, own(library.sha256[:12]), n(len(steps)), n(len(questions)), n(len(behind)), n(len(lines)),
+                         n(sum(len(x) for x in people)), n(len(people)))
+            return talk_ways.read(library, exe, lines, people, steps, questions, behind, cancel=ctx.cancel,
+                                  launch=self.devkit_helper, game_running=self._game_runs)
+
+        got = self._read_devkit(counts.TIMEOUT // 60, read)
+        ctx.log.info("op %s list_talk_ways: game version %s; %s of %s archives opened; %s maps with talk scripts; %s seconds", i,
+                     own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"), n(got.usable),
+                     n(got.archives), n(got.maps), n(got.took))
+        if got.answer not in (talk_ways.OK, devkit_text.NOT_FOUND):
+            raise _Fail(counts.words(got.answer))
+        listed = talk_ways.settle(got)
+        ctx.log.info("op %s list_talk_ways: %s talk scripts, %s of them with such a way, %s scripts or files that could not be read; "
+                     "%s steps in others' scripts aren't listed; the search was cut short: %s", i, n(got.scripts), n(got.having),
+                     n(got.unread), n(got.others), own("yes" if got.cut_short else "no"))
+        ctx.log.info("op %s list_talk_ways: %s ways, %s of them told in %s rows, %s at most: %s to a step of the job's people, %s to one "
+                     "after a question in another's script, %s with a question and no step after it; %s have a number that is a line's or "
+                     "a text's and is held back", i, n(listed.found), n(listed.told), n(len(listed.rows)), n(talk_ways.ROWS_MOST),
+                     n(listed.steps), n(listed.after), n(listed.none), n(listed.held))
+        ctx.tables[o["as"]] = (list(talk_ways.COLUMNS), listed.rows)
         return 1, 1
 
     @staticmethod
@@ -3696,8 +3732,8 @@ class Runner:
                                                  "check_game_tiles", "unpack_game_file", "read_text",
                                                  "read_fights", "read_flags", "read_switches", "read_talks",
                                                  "read_asks", "list_talks", "count_images", *counts.STEPS,
-                                                 talk_steps.STEP):
-            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128, S131, S132: what fields, files or scripts are, never rows of a game table
+                                                 talk_steps.STEP, talk_ways.STEP):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128, S131, S132, S134: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

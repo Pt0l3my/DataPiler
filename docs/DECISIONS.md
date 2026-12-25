@@ -1546,4 +1546,10 @@ Its characters are to turn as the game's own do (EldenNet's O261).
 
 **What it gives up.** Some numbers and flags out of the scripts of a few dozen characters leave the PC.
 
+**As built (0.2.74, S134).** `list_talk_ways`, with the label `talk_ways`; job en-0114. The steps of the kinds that the job names are listed in the
+scripts of its people alone; for the questions that it names, never the one for a flag, the steps right after one in whoever's script, and
+the places where none is. A character is told by its place in the job's list, or as another's, and no script is told. With more than
+eight flags on a way none of them is told, only how many. A number that is a row of the talk sheet or a text of the menus is held back,
+except 0 and 1: with these a script asks for a no or a yes, and they say nothing of a line.
+
 **Follows from.** DP52, DP58 and DP60, whose bounds say that anything else needs asking again; the Lodestar session's question of 2026-12-25.

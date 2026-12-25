@@ -7,6 +7,11 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 - EldenNet's own programs in the game's folder are no longer taken for the running game: `EldenNet.exe` there, and what lies in the
   folder `EldenNet` (S133). EldenNet moves into that folder, and its launcher stays in the background, so no job would have started.
+- New: `list_talk_ways` lists what a talk script asks last before a step that the job names, such as turning to face somebody, in the
+  scripts of the job's people; and for up to three kinds of question, in whoever's script, which step comes right after one (DP61, S134).
+  For each question: whether the answer is to be the same, above or below, and the number, the flags among them, and whether a line is
+  spoken in between. No text and no line's number. A share file of it needs the new label `talk_ways`.
+- Holds the reader devkit.25 (interface 19).
 
 ## 0.2.73 - 2026-12-25
 

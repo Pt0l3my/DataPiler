@@ -98,7 +98,7 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
 
 def talk_sheet(w, job: dict) -> dict[int, dict]:
     """The rows of the talk sheet that the writers' two scripts say, and 10,000 that nobody says; none where no job asks."""
-    if not any(o["op"] in ("count_talks", "count_voices", "list_talk_steps") for o in job["ops"]):
+    if not any(o["op"] in ("count_talks", "count_voices", "list_talk_steps", "list_talk_ways") for o in job["ops"]):
         return {}
     said = {row: (row, voice, row if second else 0, second) for row, voice, second in w.LINES}
     rows = {**{k * 10: (k * 10, k * 10, 0, 0) for k in range(1_000, 11_000)}, **said}

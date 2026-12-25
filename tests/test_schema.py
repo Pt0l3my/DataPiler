@@ -28,7 +28,7 @@ NOT_JSON = {"bad-not-json.json"}
 
 KNOWN = {"$schema", "$id", "$ref", "$defs", "title", "description", "type", "const", "enum", "pattern", "minLength",
          "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minItems", "maxItems",
-         "uniqueItems", "items", "properties", "patternProperties", "additionalProperties", "required",
+         "uniqueItems", "items", "prefixItems", "properties", "patternProperties", "additionalProperties", "required",
          "minProperties", "maxProperties", "oneOf", "anyOf", "allOf", "not", "if", "then", "else"}
 
 
@@ -114,7 +114,9 @@ class Validator:
                 return False
             if s.get("uniqueItems") and any(_same(v[i], v[j]) for i in range(len(v)) for j in range(i)):
                 return False
-            if "items" in s and not all(self.valid(x, s["items"]) for x in v):
+            if not all(self.valid(x, rule) for x, rule in zip(v, s.get("prefixItems", ()))):
+                return False
+            if "items" in s and not all(self.valid(x, s["items"]) for x in v[len(s.get("prefixItems", ())):]):
                 return False
         if _kind(v) == "object":
             if len(v) < s.get("minProperties", 0) or len(v) > s.get("maxProperties", float("inf")):

@@ -28,7 +28,9 @@ the whole tile shows; "seam": a column that is a little see-through in every who
 "forms": [[format, code, width, height, levels, images], ...]}}, or a number for a kind that is refused.
 "counts": {"<talks, voices or models>": {"asked": the lists that the call must come with (maps, lines, texts, people), or how
 many models; "tallies": [[what, four, six numbers], ...], "answer": a number}}, likewise; and "steps": {"asked": those lists and
-the kinds of step, "count": the numbers of en_dk_named_count, "steps": [en_dk_named_step in its order, ...]} in there.
+the kinds of step, "count": the numbers of en_dk_named_count, "steps": [en_dk_named_step in its order, ...]} in there; and "ways":
+{"asked": those lists, the kinds, those behind and the questions, "count": the numbers of en_dk_way_count without the last, "ways":
+[[en_dk_talk_way in its order without the number of its asks, [en_dk_way_ask in its order, ...]], ...]}.
 "land": {"<sheet>": {"boxes": [[column, row, width, height, decimetres], ...], laid one over the other on a sheet with no
 ground, "slope": decimetres more for each sample eastward, "tiles": {"<column>/<row>": [squares, afar, none]}, "tile": the
 same for all the others, "cut": 1 when there was too much, "pieces": two lists of eight numbers}}, or a number for a sheet
@@ -72,7 +74,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 18)
+        return self.plan.get("abi", 19)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -339,6 +341,24 @@ class Library:
                 return 10
         return 0
 
+    def en_dk_talk_ways(self, game, ask, wanted, take, context, count):
+        assert game.value == 1
+        there = self.plan.get("counts", {}).get("ways", 1)
+        if isinstance(there, int):
+            return there
+        w = wanted._obj
+        asked = [*self.lists(ask), *([[k.bank, k.kind] for k in kinds[:n]] for kinds, n in (
+            (w.kinds, w.kind_count), (w.behind, w.behind_count))), list(w.questions[:w.question_count])]
+        assert asked == there["asked"], asked
+        c = count._obj
+        c.scripts, c.having, c.unread, c.cut_short, c.others = there["count"]
+        c.ways = len(there["ways"])
+        for values, asks in there["ways"]:
+            way = self.talk_way(*values[:7], tuple(values[7]), values[8], len(asks), *values[9:], tuple(tuple(a) for a in asks))
+            if take(None, ctypes.addressof(way)):
+                return 10
+        return 0
+
     def en_dk_count_models(self, game, most, take, context):
         assert game.value == 1
         return self.counted("models", most, take)
@@ -442,6 +462,7 @@ def play(helper, plan: dict) -> None:
     Library.room = helper._Room
     Library.place, Library.mask, Library.fight, Library.flag = helper._Place, helper._Mask, helper._Fight, helper._Flag
     Library.form, Library.tally, Library.named_step = helper._Form, helper._Tally, helper._NamedStep
+    Library.talk_way = helper._TalkWay
     Library.body, Library.switch, Library.talk = helper._Body, helper._Switch, helper._Talk
     Library.set, Library.talk_flag = helper._Set, helper._TalkFlag
 

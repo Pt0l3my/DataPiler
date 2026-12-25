@@ -57,9 +57,10 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   through for those. DP54 (a): every flag of a talk script that the job names, ten talks a job. Both on 2026-12-24.
   DP55 (a): a count of the game's icons and character textures. DP56 (a): every flag of the talk that the sites of grace
   share, for Melina's steps. Both on 2026-12-24.
+- **Decided 2026-12-25.** DP57 (a): a count of the characters' models. DP58 (a): a count over the talk scripts and the talk
+  sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit. Asked together on 2026-12-25, each recommended: DP57 (a count of the characters' models), DP58
-  (a count over the talk scripts and the talk sheet) and DP59 (a count of the voice recordings).
+  source at a named commit.
 
 ## DP51
 
@@ -1404,7 +1405,7 @@ maps (EldenNet's y1.33). DP54 allows a character's talks only, and this one belo
 
 ## DP57
 
-**A count of the characters' models** · *2026-12-25 · Open*
+**A count of the characters' models** · *2026-12-25 · Decided: (a)*
 
 **Question.** May a job count what the models of the game's characters are made of?
 
@@ -1417,13 +1418,17 @@ a character's model lies, whether its pieces hang on joints, and how large they 
   PC with the game closed.
 - **(b) No.** The viewer is built on guesses, or not at all.
 
+**Decision.** (a).
+
+**Owner's words.** "Allow all three" (2026-12-25), to this question and DP58's and DP59's.
+
 **What it gives up.** Nothing but counts leaves the PC.
 
 **Follows from.** DP55; EldenNet's K688.
 
 ## DP58
 
-**A count over the talk scripts and the talk sheet** · *2026-12-25 · Open*
+**A count over the talk scripts and the talk sheet** · *2026-12-25 · Decided: (a)*
 
 **Question.** May a job count which kinds of steps the game's talk scripts are made of, and how they fit the talk sheet?
 
@@ -1440,13 +1445,17 @@ Which steps of the game's scripts speak, and which offer a choice, is known from
 - **(b) The kinds of steps alone,** without the talk sheet. Then it stays open which field is the voice's, and whose lines are whose.
 - **(c) No.** The game's lines are followed in play only, one by one, as they are heard.
 
+**Decision.** (a).
+
+**Owner's words.** "Allow all three" (2026-12-25), to this question and DP57's and DP59's.
+
 **What it gives up.** How the game's talk scripts are built, in counts, leaves the PC.
 
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59
 
-**A count of the voice recordings** · *2026-12-25 · Open*
+**A count of the voice recordings** · *2026-12-25 · Decided: (a)*
 
 **Question.** May a job count the game's voice recordings: how many, packed how, how long, and how many each of EldenNet's characters has?
 
@@ -1461,6 +1470,10 @@ each character has enough of the right length.
   number of a recording or of a line; on the owner's PC with the game closed.
 - **(b) The same without the characters.** Then it stays open for whom a voice can be made.
 - **(c) No.** Voices are the voice server's own.
+
+**Decision.** (a).
+
+**Owner's words.** "Allow all three" (2026-12-25), to this question and DP57's and DP58's.
 
 **What it gives up.** Counts, and for each character of EldenNet's which of three steps they are in.
 

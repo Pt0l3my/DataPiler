@@ -2653,7 +2653,7 @@ class Runner:
         return many, many
 
     def _game_counts(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
-        """S131 (DP57 to DP59): one of the reader's three counts. Nothing but counts reaches DataPiler; the log says the main
+        """S131 (DP57 to DP59) and S135 (DP62): one of the reader's counts. Nothing but counts reaches DataPiler; the log says the main
         ones, in numbers alone."""
         self._safe_use_told()
         op, n, people = o["op"], logbook.n, o.get("people", [])
@@ -2681,11 +2681,13 @@ class Runner:
             self._talks_counted(ctx, i, got)
         elif op == "count_voices":
             self._voices_counted(ctx, i, got)
+        elif op == "count_speakers":
+            self._speakers_counted(ctx, i, got)
         else:
             ctx.log.info("op %s count_models: %s characters with a model, %s opened, %s of them could not be read; %s corners and "
                          "%s triangles in %s pieces, %s of them broken", i, n(got.n(40, 1)), n(got.n(40, 2)), n(got.n(40, 3)),
                          n(got.n(41, 1)), n(got.n(41, 2)), n(got.n(44, 1)), n(got.n(44, 3)))
-        rows, left = counts.settle(got, people, counts.empties(columns, sheet))
+        rows, left = counts.settle(got, people, (counts.paired if op == "count_speakers" else counts.empties)(columns, sheet))
         if left:
             ctx.log.info("op %s %s: the last %s rows are left out, as a step gives %s at most", i, own(op), n(left),
                          n(counts.ROWS_MOST))
@@ -2800,6 +2802,20 @@ class Runner:
         ctx.log.info("op %s count_voices: %s voices named by rows of the talk sheet, %s of them lead to a recording that can be "
                      "read; %s people were asked about, %s of them have enough", i, n(got.n(29, 1)), n(got.n(29, 5)),
                      n(len(enough)), n(enough.count(3)))
+
+    @staticmethod
+    def _speakers_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:
+        n, alike = logbook.n, got.of(counts.ALIKE)
+        ctx.log.info("op %s count_speakers: %s numbers of spoken texts, %s of them have a voice and %s a recording; %s voices in the "
+                     "talk sheet, %s of them have a recording and the texts lead to %s of these", i, n(got.n(50, 1)), n(got.n(50, 3)),
+                     n(got.n(50, 4)), n(got.n(51, 1)), n(got.n(51, 3)), n(got.n(51, 4)))
+        ctx.log.info("op %s count_speakers: %s speakers with %s recordings, %s of them of 3 to 10 seconds; %s speakers stand on a map; "
+                     "%s maps read, %s of them could not be", i, n(got.n(52, 1)), n(got.n(52, 2)), n(got.n(52, 3)), n(got.n(52, 6)),
+                     n(got.n(53, 3) + got.n(53, 4)), n(got.n(53, 4)))
+        ctx.log.info("op %s count_speakers: %s people were asked about; %s have a line with a recording, and of %s all lines begin as "
+                     "their talks do", i, n(len(alike)), n(sum(t[5] > 0 for t in alike)), n(sum(0 < t[5] == t[6] for t in alike)))
+        ctx.log.info("op %s count_speakers: %s ms for the banks, %s for the texts, %s for the recordings' heads, %s for the maps", i,
+                     *(n(got.n(55, k)) for k in range(1, 5)))
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is

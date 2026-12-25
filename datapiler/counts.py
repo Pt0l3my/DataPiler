@@ -1,8 +1,9 @@
-"""Three counts over the player's own game, made by EldenNet's devkit (DP57 to DP59, settled S131): what its talk scripts are
-made of, its voices' recordings, and its characters' models.
+"""Four counts over the player's own game, made by EldenNet's devkit (DP57 to DP59, settled S131; DP62, S135): what its talk
+scripts are made of, its voices' recordings, its characters' models, and whether the numbers of its spoken texts lead to
+everybody's recordings.
 
-The reader opens the files, counts, and hands over the counts (`devkit_helper.py`, `en_dk_count_talks`, `_voices` and
-`_models`): no line's number, no text, no number of a script, a recording or a character, no sound and no model ever reaches
+The reader opens the files, counts, and hands over the counts (`devkit_helper.py`, `en_dk_count_talks`, `_voices`,
+`_models` and `_speakers`): no line's number, no text, no number of a script, a recording or a character, no sound and no model ever reaches
 DataPiler. What DataPiler gives it are the rows of the talk sheet, which a step before read through Smithbox, and the talks of
 the people that the job names.
 
@@ -41,16 +42,23 @@ STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
     "count_talks": ("talks", 1, 14, ("id",)),
     "count_voices": ("voices", 20, 30, ("id", "voiceId", "voiceId_female")),
     "count_models": ("models", 40, 45, ()),
+    "count_speakers": ("speakers", 50, 55, ("id", *FIELDS)),
 }
-LABELS = {"count_talks": "talk_counts", "count_voices": "voice_counts", "count_models": "model_counts"}
-OWNER, ENOUGH = 9, 30                    # eldennet_devkit.h: EN_DK_TALLY_OWNER and EN_DK_TALLY_ENOUGH, told by the people's places
+LABELS = {"count_talks": "talk_counts", "count_voices": "voice_counts", "count_models": "model_counts",
+          "count_speakers": "speaker_counts"}
+# eldennet_devkit.h: EN_DK_TALLY_OWNER, and EN_DK_TALLY_ENOUGH and _ALIKE, which are told by the people's places
+OWNER, ENOUGH, ALIKE = 9, 30, 54
 TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
 
 # DataPiler's own. ANSWERED: the reader's answer; n: maps with talk scripts, texts that an answer may have, seconds.
 # TEXTS: of: a table; n: its texts. EMPTY: of: for each of FIELDS 1 when a row has a number there, 0 for a nought and -1 for
-# less; n: rows. It is told by the step whose table has all four.
+# less; n: rows. It is told by the step whose table has all four. PAIRS, of count_speakers alone: of: 0 for the first text
+# and voice of a row, 1 for the second; n: rows with both numbers, those where they are the same, rows with a text and no
+# voice, with a voice and no text. TIMES: of: 0 or 1 as there, how many times the row's own number its voice is, of FACTORS,
+# 0 for none of them; n: rows.
 FIRST_OWN = 60
-ANSWERED, TEXTS, EMPTY = 60, 61, 62
+ANSWERED, TEXTS, EMPTY, PAIRS, TIMES = 60, 61, 62, 63, 64
+FACTORS = (1, 10, 100, 1000)
 
 COLUMNS: tuple[tuple[str, str], ...] = (("what", "int"), *(("of%d" % k, "int") for k in range(1, 5)),
                                         *(("n%d" % k, "int") for k in range(1, 7)))
@@ -126,6 +134,20 @@ def empties(columns: Sequence[str], rows: Sequence[Sequence[object]]) -> list[tu
     return [(EMPTY, *which, n, 0, 0, 0, 0, 0) for which, n in sorted(seen.items(), reverse=True)]
 
 
+def paired(columns: Sequence[str], rows: Sequence[Sequence[object]]) -> list[tuple[int, ...]]:
+    """Whether a row's voice has its text's number, or one that comes from the row's own (DP62), as tallies."""
+    names, out = list(columns), []
+    for which, (text, voice) in enumerate(((FIELDS[0], FIELDS[1]), (FIELDS[2], FIELDS[3]))):
+        at = [names.index(f) for f in ("id", text, voice)]
+        three = [tuple(int(r[k] or 0) for k in at) for r in rows]
+        both = [t for t in three if t[1] > 0 and t[2] > 0]
+        out.append((PAIRS, which, 0, 0, 0, len(both), sum(m == v for _, m, v in both), sum(m > 0 >= v for _, m, v in three),
+                    sum(v > 0 >= m for _, m, v in three), 0, 0))
+        times = Counter(next((f for f in FACTORS if row > 0 and v == row * f), 0) for row, _, v in three if v > 0)
+        out += [(TIMES, which, f, 0, 0, n, 0, 0, 0, 0, 0) for f, n in sorted(times.items())]
+    return out
+
+
 def settle(got: Reading, people: Sequence[Sequence[int]] = (), more: Sequence[tuple[int, ...]] = ()) -> tuple[list[tuple], int]:
     """The table's rows, and how many are left out. `more`: tallies of DataPiler's own."""
     places = [(person, turn) for person, theirs in enumerate(people, 1) for turn in range(1, len(theirs) + 1)]
@@ -137,7 +159,7 @@ def settle(got: Reading, people: Sequence[Sequence[int]] = (), more: Sequence[tu
             if not 0 <= t[1] < len(places):
                 raise _Wrong
             t = (t[0], *places[t[1]], *t[3:])
-        elif t[0] == ENOUGH and not 1 <= t[1] <= len(people):
+        elif t[0] in (ENOUGH, ALIKE) and not 1 <= t[1] <= len(people):
             raise _Wrong
         rows.append(t)
     return rows[:ROWS_MOST], max(0, len(rows) - ROWS_MOST)

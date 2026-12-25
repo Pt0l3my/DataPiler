@@ -49,6 +49,7 @@ LABELS: tuple[str, ...] = ("named_only", "vanilla_rows", "loaded_maps_only", "su
                            "key_layout", "maps_unread", "great_fights", "script_flags",
                            "script_switches", "talk_flags", "event_asks", "talk_lists",
                            "image_counts", "talk_counts", "voice_counts", "model_counts",
+                           "speaker_counts",
                            "talk_steps", "talk_ways")   # ours; snake_case ASCII
 ENUMS: dict[str, tuple[str, ...]] = {"source": ("server", "guided")}
 MAX_BYTES = 4 * 1024 * 1024
@@ -234,7 +235,7 @@ def fixed_words() -> frozenset[str]:
     from . import images
     words.update(c for c, _ in (*images.FORMS, *images.PACKS))      # S128: count_images's columns
     from . import counts
-    words.update(c for c, _ in counts.COLUMNS)              # S131: the columns of count_talks, count_voices, count_models
+    words.update(c for c, _ in counts.COLUMNS)              # S131: the columns of count_talks and the other counts
     from . import talk_steps
     words.update(c for c, _ in talk_steps.COLUMNS)          # S132: list_talk_steps's columns
     from . import talk_ways

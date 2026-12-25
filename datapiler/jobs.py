@@ -36,7 +36,7 @@ MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
        "read_switches", "read_asks", "read_talks", "list_talks", "count_images", "count_talks", "count_voices",
-       "count_models", "list_talk_steps", "list_talk_ways", "read_map_tiles", "check_map_tiles",
+       "count_models", "count_speakers", "list_talk_steps", "list_talk_ways", "read_map_tiles", "check_map_tiles",
        "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names", "check_items", "filter",
        "count", "distinct", "write_local", "write_share", "make_map_overview", "draw_heights", "draw_floor",
        "probe_exe")
@@ -134,6 +134,8 @@ ARGS: dict[str, dict[str, bool]] = {
     "count_talks": {"as": True, "rows": True, "people": False},
     "count_voices": {"as": True, "rows": True, "people": False},
     "count_models": {"as": True},
+    # S135 (DP62): whether the numbers of the spoken texts lead to everybody's recordings
+    "count_speakers": {"as": True, "rows": True, "people": False},
     # S132 (DP60): the steps of a few kinds in the game's talk scripts: whose, with which numbers, and what is asked before
     "list_talk_steps": {"as": True, "rows": True, "people": False, "steps": True},
     # S134 (DP61): what those scripts ask last before such a step, or a step right after one of the questions that the job names
@@ -144,7 +146,7 @@ LINK_OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements")
 READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map_tiles", "check_map_tiles",
          "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags",
          "read_switches", "read_asks", "read_talks", "list_talks", "count_images",
-         "count_talks", "count_voices", "count_models", "list_talk_steps", "list_talk_ways")
+         "count_talks", "count_voices", "count_models", "count_speakers", "list_talk_steps", "list_talk_ways")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -223,6 +225,8 @@ VOICE_COUNTS_RULE = ("what the game holds of voices goes into a share file for r
                      "`voice_counts` (DP59)")
 MODEL_COUNTS_RULE = ("how large the game's characters' models are goes into a share file for research alone, marked with the note "
                      "`model_counts` (DP57)")
+SPEAKER_COUNTS_RULE = ("whether the numbers of the game's spoken texts lead to its voice recordings goes into a share file for "
+                       "research alone, marked with the note `speaker_counts` (DP62)")
 STEPS_RULE = ("which steps of a few kinds the game's talk scripts have goes into a share file for research alone, marked with the "
               "note `talk_steps` (DP60)")
 WAYS_RULE = ("what the game's talk scripts ask before a step goes into a share file for research alone, marked with the note "
@@ -236,6 +240,7 @@ SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIP
                 "count_talks": (counts.LABELS["count_talks"], TALK_COUNTS_RULE),            # and the three of S131
                 "count_voices": (counts.LABELS["count_voices"], VOICE_COUNTS_RULE),
                 "count_models": (counts.LABELS["count_models"], MODEL_COUNTS_RULE),
+                "count_speakers": (counts.LABELS["count_speakers"], SPEAKER_COUNTS_RULE),       # and S135's
                 "list_talk_steps": (talk_steps.LABEL, STEPS_RULE),
                 "list_talk_ways": (talk_ways.LABEL, WAYS_RULE)}
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
@@ -862,11 +867,11 @@ class _Checker:
                                              "comes straight from count_images (ops[%d])" % i, ())
 
     def op_game_counts(self, place: str, i: int, o: dict) -> None:
-        # S131 (DP57 to DP59): one of the reader's three counts, for a share file that says what it is for; and S132 (DP60) and S134
+        # S131 (DP57 to DP59): one of the reader's counts, or S135's (DP62), for a share file that says what it is for; and S132 (DP60) and S134
         # (DP61), the steps of a few kinds and what is asked before them, which take the same sheet and the same people.
         op = o["op"]
         if op in self.counted:
-            self.add(place, "a job counts these once (DP57 to DP61)", i)
+            self.add(place, "a job counts these once (DP57 to DP62)", i)
         self.counted.add(op)
         as_ = self.new_table(place + ".as", o.get("as"), i) if "as" in o else None
         if "rows" in o:
@@ -1614,6 +1619,7 @@ _CHECKS = {
     "count_talks": _Checker.op_game_counts,
     "count_voices": _Checker.op_game_counts,
     "count_models": _Checker.op_game_counts,
+    "count_speakers": _Checker.op_game_counts,
     "list_talk_steps": _Checker.op_game_counts,
     "list_talk_ways": _Checker.op_game_counts,
 }
@@ -1865,6 +1871,11 @@ def _line(o: dict) -> str:
         return ("how your game's own voice recordings are packed, how long they are and how many can be read, through EldenNet's "
                 "devkit%s - counts only: nothing is decoded or played, and no sound is written"
                 % (", and whether each of %s has enough of them" % _plural(len(o["people"]), "person", "people") if "people" in o else ""))
+    if op == "count_speakers":
+        return ("whether the numbers of your game's own spoken texts lead to its voice recordings%s, and how long finding them takes, "
+                "through EldenNet's devkit - counts only: no text and no line's number, and nothing is decoded or played"
+                % (", and whether the lines of each of %s begin as their talks do" % _plural(len(o["people"]), "person", "people")
+                   if "people" in o else ""))
     if op == "count_models":
         return ("how large your game's own character models are, through EldenNet's devkit: of %d characters at most, spread evenly "
                 "- counts only, no model, no picture and no character's number" % counts.MODELS_MOST)
@@ -2166,7 +2177,9 @@ def summary(job: Job) -> str:
         elif op in counts.STEPS:
             reads.append({"count_talks": "what the game's talk scripts are made of, as counts, through EldenNet's devkit",
                           "count_voices": "how the game's voice recordings are packed, as counts, through EldenNet's devkit",
-                          "count_models": "how large the game's character models are, as counts, through EldenNet's devkit"}[op])
+                          "count_models": "how large the game's character models are, as counts, through EldenNet's devkit",
+                          "count_speakers": "whether the numbers of the game's spoken texts lead to its voice recordings, as counts, "
+                                            "through EldenNet's devkit"}[op])
         elif op == talk_steps.STEP:
             reads.append("where the game's talk scripts take a step of %s, through EldenNet's devkit" % _plural(
                 sum(len(o["steps"]) for o in ops), "kind that the job names", "kinds that the job names"))

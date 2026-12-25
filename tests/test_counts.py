@@ -1,5 +1,6 @@
-"""count_talks, count_voices and count_models (DP57 to DP59, settled S131): what the game's talk scripts are made of, how its
-voices are packed and how large its characters are, as counts. The helper process is DataPiler's own; the library in it is a
+"""count_talks, count_voices and count_models (DP57 to DP59, settled S131), and count_speakers (DP62, S135): what the game's talk
+scripts are made of, how its voices are packed, how large its characters are, and whether its texts lead to its voices, as
+counts. The helper process is DataPiler's own; the library in it is a
 stand-in (reader_standin.py) with invented numbers."""
 
 import _repo  # noqa: F401
@@ -23,6 +24,7 @@ SHEET = {"op": "fetch_rows", "as": "sheet", "param": "TalkParam",
 TALKS = {"op": "count_talks", "as": "t_dp58", "rows": "sheet", "people": PEOPLE}
 VOICES = {"op": "count_voices", "as": "t_dp59", "rows": "sheet", "people": PEOPLE}
 MODELS = {"op": "count_models", "as": "t_dp57"}
+SPEAKERS = {"op": "count_speakers", "as": "t_dp62", "rows": "sheet", "people": PEOPLE}
 
 
 def write(name: str, *steps: dict) -> dict:
@@ -58,6 +60,11 @@ GIVEN = {
                "tallies": [tally(20, n=(140, 1)), tally(24, n=(9_000, 20, 0, 9_000, 6, 3)), tally(28, n=(200, 199)),
                            tally(29, n=(2, 2, 2, 2, 1, 1)), tally(29, (1,), (1, 1, 1, 1, 1, 1)), tally(30, (1,), (3,)),
                            tally(30, (2,), (0,))]},
+    "speakers": {"asked": [MAPS, LINES, [], THEIRS],
+                 "tallies": [tally(50, (1,), (7_000, 6_900, 6_000, 5_900, 30)), tally(50, (360,), (1_500, 1_500, 1_400, 1_390)),
+                             tally(51, n=(8_000, 7_900, 7_300, 7_250)), tally(52, n=(320, 7_600, 4_100, 12, 40, 210)),
+                             tally(53, n=(900, 610, 1_100, 3)), tally(54, (1,), (40, 40, 12, 1, 1, 25)),
+                             tally(54, (2,), (9, 3, 0, 2, 1, 4)), tally(55, n=(210, 90, 3_800, 9_100))]},
     "models": {"asked": 200, "tallies": [tally(40, n=(420, 200, 1)), tally(41, n=(1_500_000, 2_000_000, 90_000, 120_000, 40_000)),
                                          tally(43, (0, 4), (1,)), tally(44, n=(3_000, 60, 2, 2_900, 80, 1))]}}
 
@@ -87,7 +94,8 @@ class ReadingTest(unittest.TestCase):
         got = counts.Reading(tallies=[row(9, (1,), (4,)), row(9, (2,), (1,)), row(30, (2,), (3,))])
         rows, left = counts.settle(got, PEOPLE)
         self.assertEqual((rows[1:], left), ([row(9, (1, 2), (4,)), row(9, (2, 1), (1,)), row(30, (2,), (3,))], 0))
-        for bad in (row(9, (3,), (4,)), row(9, (-1,), (4,)), row(30, (0,), (1,)), row(30, (3,), (1,))):
+        for bad in (row(9, (3,), (4,)), row(9, (-1,), (4,)), row(30, (0,), (1,)), row(30, (3,), (1,)),
+                    row(54, (0,)), row(54, (3,))):
             with self.assertRaises(_Wrong):
                 counts.settle(counts.Reading(tallies=[bad]), PEOPLE)
         rows, left = counts.settle(counts.Reading(tallies=[row(5, (22, k)) for k in range(counts.ROWS_MOST + 5)]))
@@ -98,23 +106,28 @@ class ReadingTest(unittest.TestCase):
         self.assertEqual(counts.empties(columns, [(k, *v) for k, v in ROWS.items()]),
                          [row(62, (1, 1, 1, 1), (1,)), row(62, (1, 1, 0, 0), (1,)), row(62, (1, -1, 0, 0), (1,))])
         self.assertEqual(counts.empties(columns[:3], [(1, 2, 3)]), [])
+        self.assertEqual(counts.paired(columns, [(k, *v) for k, v in ROWS.items()]),
+                         [row(63, (), (2, 0, 1)), row(64, (0, 0), (2,)), row(63, (1,), (1,)), row(64, (1, 0), (1,))])
+        self.assertEqual(counts.paired(columns, [(5, 50, 50, 0, 7), (6, 6, 6, 60, 60), (7, 70, 700, 7000, 0), (-8, 0, -8, 1, 1)]),
+                         [row(63, (), (3, 2)), row(64, (0, 1), (1,)), row(64, (0, 10), (1,)), row(64, (0, 100), (1,)),
+                          row(63, (1,), (2, 2, 1, 1)), row(64, (1, 0), (2,)), row(64, (1, 10), (1,))])
         self.assertEqual(counts.lines_of(["id"], [(8,), (5,)]), [(5, 0, 0), (8, 0, 0)])
 
 
 class JobTest(unittest.TestCase):
     def test_a_share_file_needs_the_labels(self):
-        steps = [TALKS, VOICES, MODELS]
+        steps = [TALKS, VOICES, MODELS, SPEAKERS]
         j = check(job([FIELDS, SHEET, *steps, write("t-dp58", *steps)]))
         for o in steps:
             self.assertEqual(jobs.columns_of(j)[o["as"]], list(counts.COLUMNS))
         told = " ".join(jobs.preview(j)["reads"])
         for words in ("no text and no line's number", "whether each of 2 people has enough of them", "nothing is decoded or played",
-                      "no model, no picture"):
+                      "no model, no picture", "whether the lines of each of 2 people begin as their talks do"):
             self.assertIn(words, told)
-        self.assertEqual(jobs.summary(j).count("as counts"), 3)
+        self.assertEqual(jobs.summary(j).count("as counts"), 4)
         got = refusals(job([FIELDS, SHEET, *steps, dict(write("t-dp58", *steps), notes=["summary"])]))
-        self.assertEqual([r.where for r in got], ["ops[5].tables[%d]" % k for k in range(3)])
-        for r, decided in zip(got, ("DP58", "DP59", "DP57")):
+        self.assertEqual([r.where for r in got], ["ops[6].tables[%d]" % k for k in range(4)])
+        for r, decided in zip(got, ("DP58", "DP59", "DP57", "DP62")):
             self.assertIn(decided, r.text)
         self.assertLessEqual(set(counts.LABELS.values()), set(guard.LABELS))
 
@@ -127,6 +140,7 @@ class JobTest(unittest.TestCase):
         self.assertEqual(wrong(npc, TALKS), ["ops[1].rows"])
         plain = {"op": "fetch_rows", "as": "sheet", "param": "TalkParam", "fields": ["id", "msgId"]}
         self.assertEqual(wrong(plain, VOICES), ["ops[1].rows"])
+        self.assertEqual(wrong(plain, SPEAKERS), ["ops[1].rows"])
         check(job([plain, TALKS, write("t-dp58", TALKS)]))                  # the talks need the rows' numbers alone
         some = {"op": "filter", "as": "some", "rows": "sheet", "where": {"msgId": {"ge": 0}}}
         self.assertEqual(wrong(plain, some, dict(TALKS, rows="some")), ["ops[2].rows"])
@@ -186,6 +200,25 @@ class CountsTest(tt.ReaderBase):
                 self.assertNotIn(str(number), text)
                 self.assertNotIn("{:,}".format(number), text)
         self.assertNotIn(str(self.p.root), said)
+
+    def test_whether_the_texts_lead_to_the_voices(self):
+        self.put(GIVEN)
+        _, seq = logbook.lines_after(0, limit=0)
+        self.run_it("en-0976-dp62", SPEAKERS)
+        got = self.shared("en-0976-dp62")[0]
+        self.assertEqual(got[1:], [row(63, (), (2, 0, 1)), row(64, (0, 0), (2,)), row(63, (1,), (1,)), row(64, (1, 0), (1,)),
+                                   *((w, *of, *n) for w, of, n in GIVEN["speakers"]["tallies"])])
+        said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
+        for words in ("8,500 numbers of spoken texts, 7,400 of them have a voice and 7,290 a recording; 8,000 voices in the talk sheet, "
+                      "7,300 of them have a recording and the texts lead to 7,250 of these",
+                      "320 speakers with 7,600 recordings, 4,100 of them of 3 to 10 seconds; 210 speakers stand on a map; 1,103 maps read, "
+                      "3 of them could not be", "2 people were asked about; 2 have a line with a recording, and of 1 all lines begin as",
+                      "210 ms for the banks, 90 for the texts, 3,800 for the recordings' heads, 9,100 for the maps"):
+            self.assertIn(words, said)
+        for number in (*ROWS, 9600001, 9700009, *PEOPLE[0], PEOPLE[1][0]):          # no line, no voice and no talk
+            for text in (json.dumps(got), said):
+                self.assertNotIn(str(number), text)
+                self.assertNotIn("{:,}".format(number), text)
 
     def test_what_is_not_there_is_an_answer_too(self):
         self.put({"talks": 1, "models": 1})

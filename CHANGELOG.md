@@ -11,6 +11,9 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
   scripts of the job's people; and for up to three kinds of question, in whoever's script, which step comes right after one (DP61, S134).
   For each question: whether the answer is to be the same, above or below, and the number, the flags among them, and whether a line is
   spoken in between. No text and no line's number. A share file of it needs the new label `talk_ways`.
+- New: `count_speakers` counts whether the numbers of the game's spoken texts lead to its voice recordings, and whether a person's lines
+  begin as their talks do (DP62, S135). Counts alone: no text is read, nothing is decoded or played, and no line's number is told. A
+  share file of it needs the new label `speaker_counts`.
 - Holds the reader devkit.25 (interface 19).
 
 ## 0.2.73 - 2026-12-25

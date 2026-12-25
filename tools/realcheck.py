@@ -69,6 +69,9 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
     files.update({"/chr/c%04d.chrbnd.dcx" % k: h.binder([("c%04d.flver" % k, model[:60] if k == 40 else model)])
                   for k in range(0, 8400, 40)})
     files.update(w.VOICE_FILES)
+    # The spoken texts are the menus' second table: 5000 to 5003, two of which those recordings have
+    files["/msg/engus/menu.msgbnd.dcx"] = h.binder([("A.fmg", h.text_table(["Marrow"] * 9)),
+                                                    ("B.fmg", h.text_table(["Oxlip"] * 4, 5_000))])
     says = [n for n in people if n > 9999] or [712_000_010]                 # no map's file has the others
     files["/script/talk/m12_09_00_00.talkesdbnd.dcx"] = h.binder(
         [("t%09d.esd" % n, w.talk_script(w.SPEAKS if k == 0 else w.SPEAKS_TOO)) for k, n in enumerate(says)])
@@ -98,7 +101,7 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
 
 def talk_sheet(w, job: dict) -> dict[int, dict]:
     """The rows of the talk sheet that the writers' two scripts say, and 10,000 that nobody says; none where no job asks."""
-    if not any(o["op"] in ("count_talks", "count_voices", "list_talk_steps", "list_talk_ways") for o in job["ops"]):
+    if not any(o["op"] in ("count_talks", "count_voices", "count_speakers", "list_talk_steps", "list_talk_ways") for o in job["ops"]):
         return {}
     said = {row: (row, voice, row if second else 0, second) for row, voice, second in w.LINES}
     rows = {**{k * 10: (k * 10, k * 10, 0, 0) for k in range(1_000, 11_000)}, **said}

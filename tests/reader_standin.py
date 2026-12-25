@@ -326,6 +326,10 @@ class Library:
         assert game.value == 1
         return self.counted("voices", self.lists(ask), take)
 
+    def en_dk_count_speakers(self, game, ask, take, context):
+        assert game.value == 1
+        return self.counted("speakers", self.lists(ask), take)
+
     def en_dk_named_steps(self, game, ask, kinds, kind_count, take, context, count):
         assert game.value == 1
         there = self.plan.get("counts", {}).get("steps", 1)

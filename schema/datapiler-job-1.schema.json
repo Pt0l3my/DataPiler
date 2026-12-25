@@ -90,6 +90,9 @@
             "$ref": "#/$defs/op_count_models"
           },
           {
+            "$ref": "#/$defs/op_count_speakers"
+          },
+          {
             "$ref": "#/$defs/op_list_talk_steps"
           },
           {
@@ -1739,6 +1742,43 @@
         }
       }
     },
+    "op_count_speakers": {
+      "type": "object",
+      "description": "Whether the numbers of the player's own game's spoken texts lead to its voice recordings, counted through EldenNet's devkit; waits while the game runs. rows is the table of a fetch_rows of TalkParam, whole, with id, msgId, voiceId, msgId_female and voiceId_female. people: as in count_talks; the table says of each person how many of their lines with a recording begin as one of their talks does. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; from 60 on DataPiler's own: 60 the reader's answer, 61 the texts of a table, 63 rows of the talk sheet whose text and voice have the same number, 64 rows by how many times their own number the voice is), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No text is read, nothing is decoded or played, and no number of a text, a recording or a line is told. It may go to a share file for research only, with the label speaker_counts (DP62).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "rows"
+      ],
+      "properties": {
+        "op": {
+          "const": "count_speakers"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "rows": {
+          "$ref": "#/$defs/table"
+        },
+        "people": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1024,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999
+            }
+          }
+        }
+      }
+    },
     "op_list_talk_steps": {
       "type": "object",
       "description": "Where the talk scripts of the player's own game take a step of the kinds that the job names, listed through EldenNet's devkit; waits while the game runs. steps: 1 to 10 kinds, each as [bank, number], the bank 1 (what every script may do) or 5 (the same, done only when a question holds). A kind that speaks a line (1), offers an answer (17, 19, 149) or sets a flag (11) is refused. rows is the table of a fetch_rows of TalkParam, whole, with id: a number that is one of its rows, or a text of the menus, is held back. people: the talks of people that EldenNet has, a list for each of them. Makes one table, at most 500 rows, in the order of the kinds and in each the people's first: bank, kind, person (by the place in people, from 1; 0: another's), given (how many numbers the step is given), known and held (for the first four a bit each: told, or held back), number1 to number4, own (how many of the questions the step asks itself), asks (how many kinds of question come before it), ask1 to ask8, scripts and times (how many scripts have it, and how often). Once a job. It may go to a share file for research only, with the label talk_steps (DP60).",
@@ -2320,6 +2360,7 @@
               "talk_counts",
               "voice_counts",
               "model_counts",
+              "speaker_counts",
               "talk_steps",
               "talk_ways"
             ]

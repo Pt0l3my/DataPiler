@@ -371,7 +371,7 @@ def _declare(lib) -> None:
         lib.en_dk_talk_flags.restype = ctypes.c_int32
         lib.en_dk_talk_flags.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                          _TakeTalkFlag, ctypes.c_void_p, ctypes.POINTER(_TalkCount)]
-        for call in (lib.en_dk_count_talks, lib.en_dk_count_voices):
+        for call in (lib.en_dk_count_talks, lib.en_dk_count_voices, lib.en_dk_count_speakers):
             call.restype = ctypes.c_int32
             call.argtypes = [ctypes.c_void_p, ctypes.POINTER(_CountAsk), _TakeTally, ctypes.c_void_p]
         lib.en_dk_named_steps.restype = ctypes.c_int32
@@ -686,7 +686,7 @@ def _forms(lib, game, kinds: list[int], packs: int, out: _Out) -> None:
 
 
 def _count(lib, game, ask: dict, out: _Out) -> None:
-    """One of the library's three counts, which hands the tallies over once it has counted all; or, for "steps" and
+    """One of the library's four counts, which hands the tallies over once it has counted all; or, for "steps" and
     "ways", its lists of the steps of a few kinds in the talk scripts (DP60) and of what is asked before them (DP61)."""
     raised: list[BaseException] = []
     take = _TakeTally(_guarded(lambda _context, tally: out.add(b"A", ctypes.string_at(tally, ctypes.sizeof(_Tally))), raised))
@@ -721,7 +721,7 @@ def _count(lib, game, ask: dict, out: _Out) -> None:
                                              ctypes.byref(seen))) if maps else NOT_FOUND
             more = {name: int(getattr(seen, name)) for name, _ in _WayCount._fields_}
         else:
-            call = lib.en_dk_count_talks if ask["count"] == "talks" else lib.en_dk_count_voices
+            call = {"talks": lib.en_dk_count_talks, "voices": lib.en_dk_count_voices, "speakers": lib.en_dk_count_speakers}[ask["count"]]
             answer = int(call(game, ctypes.byref(asked), take, None)) if maps else NOT_FOUND
     if raised:
         raise raised[0]

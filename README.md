@@ -367,8 +367,8 @@ shared then.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
   a job's `index_places`, `read_fights`, `read_flags`, `read_switches`, `read_asks`, `read_talks`, `list_talks`,
-  `count_images`, `count_talks`, `count_voices`, `count_models`, `list_talk_steps` and `list_talk_ways` steps (DP39, DP43,
-  DP44, DP50, DP52 to DP61). The tool comes from the folder you set. The reader comes with DataPiler's update (DP45). Each
+  `count_images`, `count_talks`, `count_voices`, `count_models`, `count_speakers`, `list_talk_steps` and `list_talk_ways` steps
+  (DP39, DP43, DP44, DP50, DP52 to DP62). The tool comes from the folder you set. The reader comes with DataPiler's update (DP45). Each
   runs only once it matches its package's `SHA256SUMS`.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
@@ -378,7 +378,7 @@ shared then.
   from Smithbox, a filter or distinct of one, or a count of one by a column of ids (a row id, a name number, a message
   id, a placement's character, dialogue or model id); a count by other columns is a summary. The guard, which checks
   every share file before it is written, then refuses a file whose tables from one game table cover, together, more
-  than half of that table's rows (DP8). Twelve labels of DataPiler's own lift both rules for a few tables, for research
+  than half of that table's rows (DP8). Labels of DataPiler's own lift both rules for a few tables, for research
   only and never to be published: a share file marked `map_coords` may hold the map tables' rows whole (DP21),
   one marked `key_layout` the rows of the game's key-assignment tables (`KeyAssignParam`, or its three tables
   `KeyAssignParam_TypeA` to `_TypeC`, and `KeyAssignMenuItemParam`; DP37), one marked `great_fights` the numbers
@@ -396,7 +396,9 @@ shared then.
   the job names whether its rows of the talk sheet are its own, one marked `voice_counts` how the game's voice recordings are
   packed and how long they are (`count_voices`, DP59): nothing is decoded or played, no sound is written, and of each person that
   the job names it says whether they have none, a few or enough, one marked `model_counts` how large up to 200 of the
-  game's character models are (`count_models`, DP57): no model, no picture and no character's number, one marked
+  game's character models are (`count_models`, DP57): no model, no picture and no character's number, one marked `speaker_counts`
+  whether the numbers of the game's spoken texts lead to its voice recordings, and how many lines of each person that the job names
+  begin as their talks do (`count_speakers`, DP62): counts alone, no text and no line's number, one marked
   `talk_steps` where the talk scripts take a step of up to ten kinds that the job names, such as turning to face somebody
   (`list_talk_steps`, DP60): whose script it is of the people that the job names, the numbers of the step and which kinds of question
   come before it, 500 rows at most. A step that speaks a line or offers an answer is refused, and a line's number is held back,

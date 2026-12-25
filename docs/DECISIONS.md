@@ -59,9 +59,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   share, for Melina's steps. Both on 2026-12-24.
 - **Decided 2026-12-25.** DP57 (a): a count of the characters' models. DP58 (a): a count over the talk scripts and the talk
   sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played. DP60 (a): which talk scripts turn a
-  character to face somebody.
+  character to face somebody. DP61 (a): what those scripts ask just before the turn.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit. DP61 (what the talk scripts ask just before a character turns), recommended: (a) yes.
+  source at a named commit.
 
 ## DP51
 
@@ -1522,7 +1522,7 @@ step it tells the last ones asked on each way there, not all that lie further ba
 
 ## DP61
 
-**What the talk scripts ask just before a character turns** · *2026-12-25 · Open*
+**What the talk scripts ask just before a character turns** · *2026-12-25 · Decided: (a)*
 
 **Question.** May a job also list what a talk script asks just before such a step, such as whether the player stands behind the character?
 
@@ -1539,6 +1539,10 @@ Its characters are to turn as the game's own do (EldenNet's O261).
   number: a number that is a row of the talk sheet or a text of the menus is held back, as under DP60.
 - **(b) The angle alone.** Whose scripts ask it, and with which numbers. That settles D, and leaves the other three to play.
 - **(c) No.** EldenNet finds it out in play, one character at a time.
+
+**Decision.** (a).
+
+**Owner's words.** "Allow turn questions" (2026-12-25), to "May the next job also list what a talk script asks just before a character turns?".
 
 **What it gives up.** Some numbers and flags out of the scripts of a few dozen characters leave the PC.
 

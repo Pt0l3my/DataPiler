@@ -61,6 +61,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
+  DP60 (which talk scripts turn a character to face somebody, from EldenNet's Lodestar session), recommended: (a), yes.
 
 ## DP51
 
@@ -1487,3 +1488,23 @@ each character has enough of the right length.
 packets in memory and decodes nothing.
 
 **Follows from.** DP39 and DP55; EldenNet's O260 and 0013 §21.4.
+
+## DP60
+
+**Which talk scripts turn a character to face somebody** · *2026-12-25 · Open*
+
+**Question.** May a job list where the game's talk scripts turn a character, or have them look at somebody: which of EldenNet's characters, with which animation, and towards whom?
+
+**Why.** Somebody who is spoken to should turn to the player (EldenNet's O261), and the owner asks what makes them turn in the game. In play D turned once by an animation of the game's own, and Varre and Kenneth Haight turned only the head.
+Which step of a script does it, and for whom, stands in the talk scripts. DP58's count tells how many scripts have such a step, and no more.
+
+**Options.**
+- **(a) Yes (recommended).** A job names at most ten kinds of step, never one that speaks a line or offers an answer. For each such step in a talk script: which of EldenNet's characters the script belongs to, or that it is another's, the numbers the
+  step is given (the animation, the target), and which kinds of question are asked before it. Numbers only, at most 500 rows a job, on the owner's PC with the game closed, and the share file for research and never committed. No text and no
+  line's number.
+- **(b) Counts only.** Then EldenNet knows how common it is, and looks for the people and the animations in play, one by one.
+- **(c) No.** The same, without the count's help beyond DP58's.
+
+**What it gives up.** The numbers of some animations and characters leave the PC.
+
+**Follows from.** DP52 and DP58, whose bounds say that anything else needs asking again; EldenNet's O261 and Lodestar's round 52.

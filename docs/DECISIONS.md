@@ -58,7 +58,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP55 (a): a count of the game's icons and character textures. DP56 (a): every flag of the talk that the sites of grace
   share, for Melina's steps. Both on 2026-12-24.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  source at a named commit. Asked together on 2026-12-25, each recommended: DP57 (a count of the characters' models), DP58
+  (a count over the talk scripts and the talk sheet) and DP59 (a count of the voice recordings).
 
 ## DP51
 
@@ -1400,3 +1401,67 @@ maps (EldenNet's y1.33). DP54 allows a character's talks only, and this one belo
 (S129).
 
 **Follows from.** DP54; EldenNet's y1.33 and y1.69.
+
+## DP57
+
+**A count of the characters' models** · *2026-12-25 · Open*
+
+**Question.** May a job count what the models of the game's characters are made of?
+
+**Why.** EldenNet's last viewer in the browser is one for models (its proposal 0013 §19), wanted later. Three things aren't known: where
+a character's model lies, whether its pieces hang on joints, and how large they are.
+
+**Options.**
+- **(a) Yes (recommended).** Of at most 200 characters, spread evenly: how many read, how many pieces, corners and triangles, how many
+  pieces hang on a joint, and the faults by kind. Counts alone, with no number of a character, no model and no picture; on the owner's
+  PC with the game closed.
+- **(b) No.** The viewer is built on guesses, or not at all.
+
+**What it gives up.** Nothing but counts leaves the PC.
+
+**Follows from.** DP55; EldenNet's K688.
+
+## DP58
+
+**A count over the talk scripts and the talk sheet** · *2026-12-25 · Open*
+
+**Question.** May a job count which kinds of steps the game's talk scripts are made of, and how they fit the talk sheet?
+
+**Why.** EldenNet is to say the game's own lines in the person's own words (EldenNet's O256, O264, O267). For that it has to know a
+talk's first line and where the talk stops or offers a choice. The way there is built and tried on invented scripts (0013 §20.6, §20.8).
+Which steps of the game's scripts speak, and which offer a choice, is known from other projects' lists only, and those aren't facts here.
+
+**Options.**
+- **(a) Yes (recommended).** For each kind of step and question: how many there are, and how often its number is a row of the talk sheet or
+  a text of the menus; the small numbers, up to 100, that a question's answer is compared with; how long the runs of rows are; why the
+  reading of a script stops, counted. For four fields of the talk sheet: how many rows hold no number there, and whether they are the same
+  rows. For each talk of EldenNet's characters, yes or no: its rows are its own. **No line's number and no text**; on the
+  owner's PC with the game closed, and the share file for research and never committed.
+- **(b) The kinds of steps alone,** without the talk sheet. Then it stays open which field is the voice's, and whose lines are whose.
+- **(c) No.** The game's lines are followed in play only, one by one, as they are heard.
+
+**What it gives up.** How the game's talk scripts are built, in counts, leaves the PC.
+
+**Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
+
+## DP59
+
+**A count of the voice recordings** · *2026-12-25 · Open*
+
+**Question.** May a job count the game's voice recordings: how many, packed how, how long, and how many each of EldenNet's characters has?
+
+**Why.** The owner wants voices now (EldenNet's O260), and later the characters' own, made from the player's own copy of the game. A way
+there with open code is found on paper (0013 §21). What is missing is whether the game's recordings are packed as expected, and whether
+each character has enough of the right length.
+
+**Options.**
+- **(a) Yes (recommended).** How many banks and recordings; by packing, rate, channels and length in five steps; of up to 200 recordings, how
+  many have a head and packets that read to the end; how many rows of the talk sheet lead to a recording; and for each of EldenNet's
+  characters "none", "1 to 4" or "5 or more" of 5 to 15 seconds. **Nothing is decoded or played, and no sound is written to a file.** No
+  number of a recording or of a line; on the owner's PC with the game closed.
+- **(b) The same without the characters.** Then it stays open for whom a voice can be made.
+- **(c) No.** Voices are the voice server's own.
+
+**What it gives up.** Counts, and for each character of EldenNet's which of three steps they are in.
+
+**Follows from.** DP39 and DP55; EldenNet's O260 and 0013 §21.4.

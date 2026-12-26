@@ -39,15 +39,17 @@ FIELDS = ("msgId", "voiceId", "msgId_female", "voiceId_female")      # DP58's fo
 # By step: what the reader is asked for, the first and the last `what` it answers with, and the columns that the talk sheet's
 # table must have
 STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
-    "count_talks": ("talks", 1, 14, ("id",)),
+    "count_talks": ("talks", 1, 16, ("id",)),
     "count_voices": ("voices", 20, 30, ("id", "voiceId", "voiceId_female")),
     "count_models": ("models", 40, 45, ()),
-    "count_speakers": ("speakers", 50, 55, ("id", *FIELDS)),
+    "count_speakers": ("speakers", 50, 59, ("id", *FIELDS)),
 }
 LABELS = {"count_talks": "talk_counts", "count_voices": "voice_counts", "count_models": "model_counts",
           "count_speakers": "speaker_counts"}
 # eldennet_devkit.h: EN_DK_TALLY_OWNER, and EN_DK_TALLY_ENOUGH and _ALIKE, which are told by the people's places
 OWNER, ENOUGH, ALIKE = 9, 30, 54
+SETTLED = 15                           # EN_DK_TALLY_SETTLED: the answer that each question has where nothing happens
+DIGITS, HELD, NAMED = 56, 57, 59      # EN_DK_TALLY_ of the same names: why numbers have no voice (DP63)
 TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
 
 # DataPiler's own. ANSWERED: the reader's answer; n: maps with talk scripts, texts that an answer may have, seconds.

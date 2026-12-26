@@ -2782,6 +2782,10 @@ class Runner:
         ctx.log.info("op %s count_talks: %s talks were asked about, the rows of %s are their own; %s scripts say a line while "
                      "nothing happens; the search was cut short: %s", i, n(len(whose)), n(whose.count(4)),
                      n(sum(sum(t[6:9]) for t in got.of(13) if t[1:3] == (0, 0))), own("yes" if got.n(14, 2) else "no"))
+        settled = got.of(counts.SETTLED)
+        ctx.log.info("op %s count_talks: %s scripts come to where they ask for the talk's key; %s questions have an answer while nothing "
+                     "happens, %s of them another one than alone", i, n(sum(t[5] for t in settled if t[1] == counts.TALK_KEY)),
+                     n(len(settled)), n(sum(t[6] for t in settled)))
         # What follows the talk's key: by the turn of its stir, with every flag clear, the flags in one of seven ways (S131).
         key = next((t[8] for t in got.of(11) if t[1:3] == (counts.TALK_KEY, 1)), 0)
         said = [t for t in got.of(13) if t[1:3] == (key, 0)] if key else []
@@ -2814,8 +2818,14 @@ class Runner:
                      n(got.n(53, 3) + got.n(53, 4)), n(got.n(53, 4)))
         ctx.log.info("op %s count_speakers: %s people were asked about; %s have a line with a recording, and of %s all lines begin as "
                      "their talks do", i, n(len(alike)), n(sum(t[5] > 0 for t in alike)), n(sum(0 < t[5] == t[6] for t in alike)))
-        ctx.log.info("op %s count_speakers: %s ms for the banks, %s for the texts, %s for the recordings' heads, %s for the maps", i,
-                     *(n(got.n(55, k)) for k in range(1, 5)))
+        # DP63: why numbers have no voice. The best of the ways that the reader tried: a common beginning, a common ending.
+        named, digits = got.of(counts.NAMED), got.of(counts.DIGITS)
+        best = [max((t[6] for t in named if t[1] == way), default=0) for way in (1, 2)]
+        ctx.log.info("op %s count_speakers: %s of the talk sheet's voices have none under the name that the reader makes, and %s events that play a "
+                     "recording are asked for by none; looking for other names, a beginning came out for %s of the numbers tried, an "
+                     "ending for %s", i, n(sum(t[6] for t in digits if t[1] == 0)), n(sum(t[6] - t[7] for t in got.of(counts.HELD))), *map(n, best))
+        ctx.log.info("op %s count_speakers: %s ms for the banks, %s for the texts, %s for the recordings' heads, %s for the maps, %s "
+                     "for the names", i, *(n(got.n(55, k)) for k in range(1, 6)))
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S118 (DP43): the great fights' numbers from the game's event scripts. That the reader understands the scripts is

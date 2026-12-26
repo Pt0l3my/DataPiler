@@ -55,7 +55,8 @@ GIVEN = {
                           tally(11, (6, 100), (9, 9, 9, 1)), tally(11, (56, 1), (300, 250, 280, 2)),
                           tally(12, (2, 0, 9, 23), (120, 120)), tally(12, (2, 1, 9, 23), (7, 7)),
                           tally(13, (), (200, 100, 40, 13)), tally(13, (2,), (58, 30, 200, 70)), tally(13, (2, 1), (5, 5, 5, 5)),
-                          tally(13, (100,), (60, 100, 140, 21)), tally(14, n=(12, 0))]},
+                          tally(13, (100,), (60, 100, 140, 21)), tally(14, n=(12, 0)),
+                          tally(15, (56, 0), (311,)), tally(15, (27, 0), (340, 1)), tally(16, (0, 1, 19, -3), (0, 0, 4))]},
     "voices": {"asked": [MAPS, LINES, [], THEIRS],
                "tallies": [tally(20, n=(140, 1)), tally(24, n=(9_000, 20, 0, 9_000, 6, 3)), tally(28, n=(200, 199)),
                            tally(29, n=(2, 2, 2, 2, 1, 1)), tally(29, (1,), (1, 1, 1, 1, 1, 1)), tally(30, (1,), (3,)),
@@ -64,7 +65,11 @@ GIVEN = {
                  "tallies": [tally(50, (1,), (7_000, 6_900, 6_000, 5_900, 30)), tally(50, (360,), (1_500, 1_500, 1_400, 1_390)),
                              tally(51, n=(8_000, 7_900, 7_300, 7_250)), tally(52, n=(320, 7_600, 4_100, 12, 40, 210)),
                              tally(53, n=(900, 610, 1_100, 3)), tally(54, (1,), (40, 40, 12, 1, 1, 25)),
-                             tally(54, (2,), (9, 3, 0, 2, 1, 4)), tally(55, n=(210, 90, 3_800, 9_100))]},
+                             tally(54, (2,), (9, 3, 0, 2, 1, 4)), tally(55, n=(210, 90, 3_800, 9_100, 640)),
+                             tally(56, (0, 9, 3), (6_100, 900)), tally(56, (0, 9, 4), (0, 1_300)), tally(56, (360, 9, 4), (60, 1_440)),
+                             tally(57, (5,), (57, 7_300, 7_000, 40, 3)), tally(57, (6,), (17, 1_600, 50, 1, 16)),
+                             tally(58, (1,), (6_100, 40)), tally(59, (1, 0, 0), (2_200, 410, 7)), tally(59, (1, 360, 3), (1_440, 3, 3)),
+                             tally(59, (2, 0, 22), (32, 2, 1, 3)), tally(59, (3, 9), (30, 40, 16, 0, 0))]},
     "models": {"asked": 200, "tallies": [tally(40, n=(420, 200, 1)), tally(41, n=(1_500_000, 2_000_000, 90_000, 120_000, 40_000)),
                                          tally(43, (0, 4), (1,)), tally(44, n=(3_000, 60, 2, 2_900, 80, 1))]}}
 
@@ -190,6 +195,8 @@ class CountsTest(tt.ReaderBase):
         said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
         for words in ("358 talk scripts, 2 more that could not be read", "with 3 rows of the talk sheet and 3 talks of 2 people",
                       "3 maps with talk scripts, 3 texts that an answer may have", "the rows of 1 are their own; 153 scripts say",
+                      "311 scripts come to where they ask for the talk's key; 2 questions have an answer while nothing happens, 1 of "
+                      "them another one than alone",
                       "with the talk's key pressed 300 scripts say a line and 58 say none; 120 stop at a choice, and behind 261 of 321 "
                       "answers a line is said",
                       "140 banks, 1 of them could not be read", "3 voices named by rows of the talk sheet, 2 of them lead to a "
@@ -213,7 +220,9 @@ class CountsTest(tt.ReaderBase):
                       "7,300 of them have a recording and the texts lead to 7,250 of these",
                       "320 speakers with 7,600 recordings, 4,100 of them of 3 to 10 seconds; 210 speakers stand on a map; 1,103 maps read, "
                       "3 of them could not be", "2 people were asked about; 2 have a line with a recording, and of 1 all lines begin as",
-                      "210 ms for the banks, 90 for the texts, 3,800 for the recordings' heads, 9,100 for the maps"):
+                      "2,200 of the talk sheet's voices have none under the name that the reader makes, and 1,850 events that play a recording "
+                      "are asked for by none; looking for other names, a beginning came out for 410 of the numbers tried, an ending for 2",
+                      "210 ms for the banks, 90 for the texts, 3,800 for the recordings' heads, 9,100 for the maps, 640 for the names"):
             self.assertIn(words, said)
         for number in (*ROWS, 9600001, 9700009, *PEOPLE[0], PEOPLE[1][0]):          # no line, no voice and no talk
             for text in (json.dumps(got), said):

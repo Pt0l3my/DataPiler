@@ -62,7 +62,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   character to face somebody. DP61 (a): what those scripts ask just before the turn. DP62 (a):
   whether the spoken texts lead to everybody's recordings.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  source at a named commit. DP63 (whether the count of DP62 runs once more, and says why the expansion's lines find no
+  recording), recommended: yes.
 
 ## DP51
 
@@ -1461,6 +1462,10 @@ job's list, never by number. 0.2.73 counts once more, in en-0113, as the first r
 reader's; it adds that a question's answer is held against a number with a part behind the point (not which), and why the reading stops
 in finer steps.
 
+**Later (2026-12-26).** en-0113 and en-0114 got past that wait and still to no line in any of the 365 scripts. 0.2.75 (S137) looks for
+answers that lead on only together, and where a script still stops it counts, within these bounds, which kinds of question it asks there
+and the small numbers that their answers are held against. It runs in en-0117, beside DP63's count.
+
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59
@@ -1591,3 +1596,30 @@ the three tables of spoken texts have, and never reads a text; a recording's len
 place in the job's list, and the maps are opened only to see whose bodies have a talk.
 
 **Follows from.** DP52, DP58 and DP59, whose bounds say that anything else needs asking again; EldenNet's O270.
+
+**Later (2026-12-26).** en-0116 answered it: both leads hold, and all of it took five seconds. What it left open is DP63.
+
+## DP63
+
+**Under which name the expansion's recordings lie** · *2026-12-26 · Open*
+
+**Question.** May the count run once more, and also count why the expansion's lines find no recording?
+
+**Why.** en-0116 found a recording for nearly every spoken line of the game itself, and for 60 of 1,790 of the expansion's, although the
+expansion's banks hold 1,651 recordings that can be read. A bank keeps no name, only a number made from it, and the reader makes that
+number from "Play_v" and the voice's nine digits. The expansion's are LIKELY named another way. Without that the Voice page can list
+nobody of the expansion (EldenNet's O270).
+
+**Options.**
+- **(a) Yes (recommended).** DP62's counts again, and beside them: of the numbers without a voice, how many digits they have and which is the
+  first; how many recordings lie in which archive that no number leads to, and of how many banks; how a row's number stands to its
+  voice's; and for each way of making the name that the reader tries, how many numbers it finds a voice for, and how many chance
+  would. Counts alone, under DP62's bounds: no number of a line, a text or a recording, no letter of a name, no text is read, and
+  nothing is decoded or played.
+- **(b) No.** The Voice page lists the game's own people and says that the expansion's aren't found.
+
+**As built (0.2.75, S136).** In `count_speakers`, with the same label; job en-0117.
+
+**What it gives up.** Some more counts leave the PC.
+
+**Follows from.** DP62, whose bounds name what is counted; EldenNet's O270.

@@ -61,9 +61,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   sheet. DP59 (a): a count of the voice recordings, with nothing decoded or played. DP60 (a): which talk scripts turn a
   character to face somebody. DP61 (a): what those scripts ask just before the turn. DP62 (a):
   whether the spoken texts lead to everybody's recordings.
+- **Decided 2026-12-26.** DP63 (a): that count once more, which also says why the expansion's lines find no recording.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit. DP63 (whether the count of DP62 runs once more, and says why the expansion's lines find no
-  recording), recommended: yes.
+  source at a named commit.
 
 ## DP51
 
@@ -1601,7 +1601,7 @@ place in the job's list, and the maps are opened only to see whose bodies have a
 
 ## DP63
 
-**Under which name the expansion's recordings lie** · *2026-12-26 · Open*
+**Under which name the expansion's recordings lie** · *2026-12-26 · Decided: (a)*
 
 **Question.** May the count run once more, and also count why the expansion's lines find no recording?
 
@@ -1620,6 +1620,11 @@ nobody of the expansion (EldenNet's O270).
   many of these another's too, and how many begin as their talks do. Counts alone, under DP62's bounds: no number of a line, a text or a recording, no letter of a name, no text is read, and
   nothing is decoded or played.
 - **(b) No.** The Voice page lists the game's own people and says that the expansion's aren't found.
+
+**Decision.** (a).
+
+**Owner's words.** "of course" (2026-12-26), to "May DataPiler count once more, to find out why the expansion's lines have no recording? Running the
+job counts as a yes."
 
 **As built (0.2.75, S136 and S138).** In `count_speakers`, with the same label; job en-0117.
 

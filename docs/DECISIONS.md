@@ -64,7 +64,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-26.** DP63 (a): that count once more, which also says why the expansion's lines find no recording.
   DP64 (a): where the colours of the characters' models lie, as counts.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  source at a named commit. DP65 (whether the game has silent sounds for its people's voices), recommended: yes, as counts.
 
 ## DP51
 
@@ -1668,3 +1668,32 @@ would probably need "one more short DataPiler job from you, to find where the ga
 **What it gives up.** Some more counts leave the PC.
 
 **Follows from.** DP57; EldenNet's proposal 0013 §19.
+
+## DP65
+
+**Whether the game has silent sounds for its people's voices** · *2026-12-26 · Open*
+
+**Question.** May the count of the voices' sounds run once more, and also count which of them are silent, and how long those are?
+
+**Why.** When EldenNet lets a character say one of the game's own lines in their own words (EldenNet's O267), the game's voice is not to be
+heard over it, and the owner wants that for one character alone, not by a setting. EldenNet's test in the running game showed that a line
+of the game lasts exactly as long as its sound: without a sound the game skips the line at once. So a line can only be kept up without
+its voice by a sound that exists, is silent and is long enough. en-0111 found 72 sounds in the voices' banks that no recording stands
+behind, and 27 rows of the talk sheet that lead to one: LIKELY the game's own silent lines. What they are, and how long, wasn't counted.
+
+**Options.**
+- **(a) Yes (recommended).** DP59's count again, and beside it: the sounds that are made as they play, by what makes them and how
+  long they last; the recordings by their bytes a second, their largest packet and their length, each in steps; how many of both are
+  silent, for 3, 5, 15 and 30 seconds or more; in how many banks they lie and whether the one that LIKELY is always loaded is among
+  them, how many rows of the talk sheet lead there, and how many of EldenNet's characters have one in a bank of their own. Counts
+  alone, under DP59's bounds: nothing is decoded or played, no sound is written to a file, no number of a recording or of a line; on
+  the owner's PC with the game closed; the share file for research and never committed.
+- **(b) No.** EldenNet lowers the voices' loudness for as long as such a line lasts, which quietens everybody who speaks then.
+
+**Decision.** Open.
+
+**As built (0.2.77, S140).** In `count_voices`, with the same label; job en-0120. It is ready and waits for the owner's yes.
+
+**What it gives up.** Some more counts leave the PC.
+
+**Follows from.** DP59 and DP63, whose bounds say that a further count needs asking; EldenNet's O267.

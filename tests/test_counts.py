@@ -61,7 +61,9 @@ GIVEN = {
     "voices": {"asked": [MAPS, LINES, [], THEIRS],
                "tallies": [tally(20, n=(140, 1)), tally(24, n=(9_000, 20, 0, 9_000, 6, 3)), tally(28, n=(200, 199)),
                            tally(29, n=(2, 2, 2, 2, 1, 1)), tally(29, (1,), (1, 1, 1, 1, 1, 1)), tally(30, (1,), (3,)),
-                           tally(30, (2,), (0,))]},
+                           tally(30, (2,), (0,)), tally(31, (101, 12, 0, 2), (40, 30, 20)), tally(31, (100, 0, 0, 5), (32, 9, 7)),
+                           tally(32, (0, 0, 3), (3, 2, 1)), tally(33, (), (43, 31, 21, 2)), tally(33, (2,), (43, 31, 19, 1, 1)),
+                           tally(34, n=(1_400,))]},
     "speakers": {"asked": [MAPS, LINES, [], THEIRS],
                  "tallies": [tally(50, (1,), (7_000, 6_900, 6_000, 5_900, 30)), tally(50, (360,), (1_500, 1_500, 1_400, 1_390)),
                              tally(51, n=(8_000, 7_900, 7_300, 7_250)), tally(52, n=(320, 7_600, 4_100, 12, 40, 210)),
@@ -211,7 +213,10 @@ class CountsTest(tt.ReaderBase):
                       "with the talk's key pressed 300 scripts say a line and 58 say none; 120 stop at a choice, and behind 261 of 321 "
                       "answers a line is said",
                       "140 banks, 1 of them could not be read", "3 voices named by rows of the talk sheet, 2 of them lead to a "
-                      "recording that can be read; 2 people were asked about, 1 of them have enough", "420 characters with a model"):
+                      "recording that can be read; 2 people were asked about, 1 of them have enough",
+                      "72 sounds are made as they play; 43 sounds are silent, 43 of them for 5 seconds or more, in 31 banks, 1 of "
+                      "them common to all; 19 rows of the talk sheet lead to one so long, and 1 of the people have one in a "
+                      "bank of theirs", "420 characters with a model"):
             self.assertIn(words, said)
         for number in (*ROWS, 9600001, 9700009, *PEOPLE[0], PEOPLE[1][0]):          # no line, no voice and no talk
             for text in (json.dumps(self.shared("en-0970-dp58")), said):

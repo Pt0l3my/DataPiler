@@ -394,7 +394,7 @@ shared then.
   (`count_images`, DP55): counts alone, no picture and no item's or character's number, one marked `talk_counts` what the game's
   talk scripts are made of (`count_talks`, DP58): counts and small numbers, no text and no line's number, and for each talk that
   the job names whether its rows of the talk sheet are its own, one marked `voice_counts` how the game's voice recordings are
-  packed and how long they are (`count_voices`, DP59): nothing is decoded or played, no sound is written, and of each person that
+  packed, how long they are and how many are silent (`count_voices`, DP59, DP65): nothing is decoded or played, no sound is written, and of each person that
   the job names it says whether they have none, a few or enough, one marked `model_counts` how large up to 200 of the
   game's character models are (`count_models`, DP57): no model, no picture and no character's number, one marked `colour_counts`
   whether the pieces of those models lead to a picture with their colours, and the formats and sizes of those pictures

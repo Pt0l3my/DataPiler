@@ -224,7 +224,7 @@ IMAGES_RULE = ("in which forms the game's images are stored goes into a share fi
 TALK_COUNTS_RULE = ("what the game's talk scripts are made of goes into a share file for research alone, marked with the note "
                     "`talk_counts` (DP58)")
 VOICE_COUNTS_RULE = ("what the game holds of voices goes into a share file for research alone, marked with the note "
-                     "`voice_counts` (DP59)")
+                     "`voice_counts` (DP59, DP65)")
 MODEL_COUNTS_RULE = ("how large the game's characters' models are goes into a share file for research alone, marked with the note "
                      "`model_counts` (DP57)")
 COLOUR_COUNTS_RULE = ("where the colours of the game's characters' models lie goes into a share file for research alone, marked with "
@@ -1875,7 +1875,7 @@ def _line(o: dict) -> str:
                 "number")
     if op == "count_voices":
         return ("how your game's own voice recordings are packed, how long they are and how many can be read, through EldenNet's "
-                "devkit%s - counts only: nothing is decoded or played, and no sound is written"
+                "devkit, and how many of them are silent%s - counts only: nothing is decoded or played, and no sound is written"
                 % (", and whether each of %s has enough of them" % _plural(len(o["people"]), "person", "people") if "people" in o else ""))
     if op == "count_speakers":
         return ("whether the numbers of your game's own spoken texts lead to its voice recordings%s, and how long finding them takes, "

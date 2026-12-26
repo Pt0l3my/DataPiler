@@ -1,4 +1,4 @@
-"""Five counts over the player's own game, made by EldenNet's devkit (DP57 to DP59, settled S131; DP62, S135; DP64, S139): what
+"""Five counts over the player's own game, made by EldenNet's devkit (DP57 to DP59, settled S131; DP62, S135; DP64, S139; DP65, S140): what
 its talk scripts are made of, its voices' recordings, its characters' models, where the colours of those models lie, and whether
 the numbers of its spoken texts lead to everybody's recordings.
 
@@ -40,7 +40,7 @@ FIELDS = ("msgId", "voiceId", "msgId_female", "voiceId_female")      # DP58's fo
 # table must have
 STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
     "count_talks": ("talks", 1, 16, ("id",)),
-    "count_voices": ("voices", 20, 30, ("id", "voiceId", "voiceId_female")),
+    "count_voices": ("voices", 20, 34, ("id", "voiceId", "voiceId_female")),
     "count_models": ("models", 40, 45, ()),
     "count_colours": ("colours", 70, 83, ()),
     "count_speakers": ("speakers", 48, 59, ("id", *FIELDS)),
@@ -53,6 +53,7 @@ TOLD = 48                              # EN_DK_TALLY_TOLD: whether the scripts a
 SETTLED = 15                           # EN_DK_TALLY_SETTLED: the answer that each question has where nothing happens
 DIGITS, HELD, NAMED = 56, 57, 59      # EN_DK_TALLY_ of the same names: why numbers have no voice (DP63)
 WEARERS, WORN, ENDS, HOMES, COLOURS, TIMES_TAKEN = 73, 74, 78, 80, 81, 83      # EN_DK_TALLY_: the models' colours (DP64)
+MADE, PACKED, SILENT, LEARNT = 31, 32, 33, 34      # EN_DK_TALLY_: the sounds that nobody hears (DP65)
 TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
 
 # DataPiler's own. ANSWERED: the reader's answer; n: maps with talk scripts, texts that an answer may have, seconds.

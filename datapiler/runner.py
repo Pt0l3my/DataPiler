@@ -2820,6 +2820,13 @@ class Runner:
         ctx.log.info("op %s count_voices: %s voices named by rows of the talk sheet, %s of them lead to a recording that can be "
                      "read; %s people were asked about, %s of them have enough", i, n(got.n(29, 1)), n(got.n(29, 5)),
                      n(len(enough)), n(enough.count(3)))
+        # Of any length that is told, and of 5 s or more (S140).
+        silent = {t[1]: t[5:] for t in got.of(counts.SILENT)}
+        some, long = (silent.get(k, (0,) * 6) for k in (0, 2))
+        ctx.log.info("op %s count_voices: %s sounds are made as they play; %s sounds are silent, %s of them for 5 seconds or more, in "
+                     "%s banks, %s of them common to all; %s rows of the talk sheet lead to one so long, and %s of the people have one in "
+                     "a bank of theirs", i, n(got.n(counts.MADE, 1)), n(some[0]), n(long[0]), n(long[1]), n(long[4]), n(long[2]),
+                     n(long[3]))
 
     @staticmethod
     def _speakers_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:

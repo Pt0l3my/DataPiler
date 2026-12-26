@@ -3,6 +3,14 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.77 - 2026-12-26
+
+- `count_voices` also counts the sounds that nobody hears (DP65, S140): those that are made as they play, with how long they last, and
+  recordings with nothing in them; in how many banks they lie, how many rows of the talk sheet lead to one, and how many of the job's
+  people have one in a bank of theirs. Counts alone, as before: no line's number and no recording's, and nothing is decoded or played. The
+  label stays `voice_counts`.
+- Holds the reader devkit.28 (interface 22).
+
 ## 0.2.76 - 2026-12-26
 
 - New: `count_colours` counts whether the pieces of the game's character models lead to a picture with their colours, where the others

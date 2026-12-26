@@ -42,12 +42,13 @@ STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
     "count_talks": ("talks", 1, 16, ("id",)),
     "count_voices": ("voices", 20, 30, ("id", "voiceId", "voiceId_female")),
     "count_models": ("models", 40, 45, ()),
-    "count_speakers": ("speakers", 50, 59, ("id", *FIELDS)),
+    "count_speakers": ("speakers", 48, 59, ("id", *FIELDS)),
 }
 LABELS = {"count_talks": "talk_counts", "count_voices": "voice_counts", "count_models": "model_counts",
           "count_speakers": "speaker_counts"}
-# eldennet_devkit.h: EN_DK_TALLY_OWNER, and EN_DK_TALLY_ENOUGH and _ALIKE, which are told by the people's places
-OWNER, ENOUGH, ALIKE = 9, 30, 54
+# eldennet_devkit.h: EN_DK_TALLY_OWNER, and EN_DK_TALLY_ENOUGH, _ALIKE and _THEIRS, which are told by the people's places
+OWNER, ENOUGH, ALIKE, THEIRS = 9, 30, 54, 49
+TOLD = 48                              # EN_DK_TALLY_TOLD: whether the scripts alone tell whose a line is (DP63)
 SETTLED = 15                           # EN_DK_TALLY_SETTLED: the answer that each question has where nothing happens
 DIGITS, HELD, NAMED = 56, 57, 59      # EN_DK_TALLY_ of the same names: why numbers have no voice (DP63)
 TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
@@ -161,7 +162,7 @@ def settle(got: Reading, people: Sequence[Sequence[int]] = (), more: Sequence[tu
             if not 0 <= t[1] < len(places):
                 raise _Wrong
             t = (t[0], *places[t[1]], *t[3:])
-        elif t[0] in (ENOUGH, ALIKE) and not 1 <= t[1] <= len(people):
+        elif t[0] in (ENOUGH, ALIKE, THEIRS) and not 1 <= t[1] <= len(people):
             raise _Wrong
         rows.append(t)
     return rows[:ROWS_MOST], max(0, len(rows) - ROWS_MOST)

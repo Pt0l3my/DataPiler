@@ -65,7 +65,8 @@ GIVEN = {
                  "tallies": [tally(50, (1,), (7_000, 6_900, 6_000, 5_900, 30)), tally(50, (360,), (1_500, 1_500, 1_400, 1_390)),
                              tally(51, n=(8_000, 7_900, 7_300, 7_250)), tally(52, n=(320, 7_600, 4_100, 12, 40, 210)),
                              tally(53, n=(900, 610, 1_100, 3)), tally(54, (1,), (40, 40, 12, 1, 1, 25)),
-                             tally(54, (2,), (9, 3, 0, 2, 1, 4)), tally(55, n=(210, 90, 3_800, 9_100, 640)),
+                             tally(54, (2,), (9, 3, 0, 2, 1, 4)), tally(48, n=(700, 5_000, 1_900, 6_600, 300, 210)),
+                             tally(49, (1,), (40, 38, 2, 1, 40)), tally(49, (2,), (8, 8, 0, 2, 3)), tally(55, n=(210, 90, 3_800, 9_100, 640)),
                              tally(56, (0, 9, 3), (6_100, 900)), tally(56, (0, 9, 4), (0, 1_300)), tally(56, (360, 9, 4), (60, 1_440)),
                              tally(57, (5,), (57, 7_300, 7_000, 40, 3)), tally(57, (6,), (17, 1_600, 50, 1, 16)),
                              tally(58, (1,), (6_100, 40)), tally(59, (1, 0, 0), (2_200, 410, 7)), tally(59, (1, 360, 3), (1_440, 3, 3)),
@@ -220,6 +221,8 @@ class CountsTest(tt.ReaderBase):
                       "7,300 of them have a recording and the texts lead to 7,250 of these",
                       "320 speakers with 7,600 recordings, 4,100 of them of 3 to 10 seconds; 210 speakers stand on a map; 1,103 maps read, "
                       "3 of them could not be", "2 people were asked about; 2 have a line with a recording, and of 1 all lines begin as",
+                      "by the scripts' own numbers 5,000 recordings are one talk's, 1,900 several talks' and 700 no talk's; the talk sheet "
+                      "agrees 6,600 times, and 510 times it does not",
                       "2,200 of the talk sheet's voices have none under the name that the reader makes, and 1,850 events that play a recording "
                       "are asked for by none; looking for other names, a beginning came out for 410 of the numbers tried, an ending for 2",
                       "210 ms for the banks, 90 for the texts, 3,800 for the recordings' heads, 9,100 for the maps, 640 for the names"):

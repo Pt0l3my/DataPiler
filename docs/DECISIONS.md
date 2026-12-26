@@ -1606,7 +1606,8 @@ place in the job's list, and the maps are opened only to see whose bodies have a
 **Question.** May the count run once more, and also count why the expansion's lines find no recording?
 
 **Why.** en-0116 found a recording for nearly every spoken line of the game itself, and for 60 of 1,790 of the expansion's, although the
-expansion's banks hold 1,651 recordings that can be read. A bank keeps no name, only a number made from it, and the reader makes that
+expansion's banks hold 1,651 recordings that can be read. And two of EldenNet's characters share their first three digits with
+another, so that only a script can say whose line is whose. A bank keeps no name, only a number made from it, and the reader makes that
 number from "Play_v" and the voice's nine digits. The expansion's are LIKELY named another way. Without that the Voice page can list
 nobody of the expansion (EldenNet's O270).
 
@@ -1614,11 +1615,13 @@ nobody of the expansion (EldenNet's O270).
 - **(a) Yes (recommended).** DP62's counts again, and beside them: of the numbers without a voice, how many digits they have and which is the
   first; how many recordings lie in which archive that no number leads to, and of how many banks; how a row's number stands to its
   voice's; and for each way of making the name that the reader tries, how many numbers it finds a voice for, and how many chance
-  would. Counts alone, under DP62's bounds: no number of a line, a text or a recording, no letter of a name, no text is read, and
+  would. And whether the talk scripts alone tell whose a line is, for EldenNet's reader has no talk sheet: how many recordings they
+  give to no talk, to one or to several, how often the sheet agrees, and for each of EldenNet's characters how many are theirs, how
+  many of these another's too, and how many begin as their talks do. Counts alone, under DP62's bounds: no number of a line, a text or a recording, no letter of a name, no text is read, and
   nothing is decoded or played.
 - **(b) No.** The Voice page lists the game's own people and says that the expansion's aren't found.
 
-**As built (0.2.75, S136).** In `count_speakers`, with the same label; job en-0117.
+**As built (0.2.75, S136 and S138).** In `count_speakers`, with the same label; job en-0117.
 
 **What it gives up.** Some more counts leave the PC.
 

@@ -7,7 +7,7 @@ All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init
 
 - `count_speakers` also counts why numbers have no voice (DP63, S136): how many digits those numbers have and which is the first, in which
   archive the recordings lie that no number leads to, how a row's number stands to its voice's, and whether another way of making a
-  sound's name leads to them. Counts alone, as before: no line's number, no text and no letter of a name. The label stays
+  sound's name leads to them. And of the recordings, how many the talk scripts alone say whose they are (S138). Counts alone, as before: no line's number, no text and no letter of a name. The label stays
   `speaker_counts`.
 - `count_talks` follows the scripts further (DP58, S137): answers that lead on only together are looked for together, and for the scripts
   that still stop it counts what they ask there. The label stays `talk_counts`.

@@ -2818,7 +2818,12 @@ class Runner:
                      n(got.n(53, 3) + got.n(53, 4)), n(got.n(53, 4)))
         ctx.log.info("op %s count_speakers: %s people were asked about; %s have a line with a recording, and of %s all lines begin as "
                      "their talks do", i, n(len(alike)), n(sum(t[5] > 0 for t in alike)), n(sum(0 < t[5] == t[6] for t in alike)))
-        # DP63: why numbers have no voice. The best of the ways that the reader tried: a common beginning, a common ending.
+        # DP63: whose line it is by the scripts' own numbers, and why numbers have no voice.
+        if told := got.of(counts.TOLD):
+            ctx.log.info("op %s count_speakers: by the scripts' own numbers %s recordings are one talk's, %s several talks' and %s no "
+                         "talk's; the talk sheet agrees %s times, and %s times it does not", i, n(told[0][6]), n(told[0][7]),
+                         n(told[0][5]), n(told[0][8]), n(told[0][9] + told[0][10]))
+        # The best of the ways that the reader tried: a common beginning, a common ending.
         named, digits = got.of(counts.NAMED), got.of(counts.DIGITS)
         best = [max((t[6] for t in named if t[1] == way), default=0) for way in (1, 2)]
         ctx.log.info("op %s count_speakers: %s of the talk sheet's voices have none under the name that the reader makes, and %s events that play a "

@@ -10,7 +10,7 @@ In: one line of JSON, {"library": full path, "executable": full path} and what t
 "sheet", "level", "shrink" and "pieces" ("all", "none" or a number) for the pictures of a map sheet; "land", a sheet, and
 "puts" (each a map's number and where its origin lies in that sheet's world, x, y and z), for how high its ground lies;
 "floor", a map's number, for the floor someone gets to on foot there; or "images", kinds of images, and "packs", how many
-packs of a kind may be opened, for how many images have which form; or "count", "talks", "voices" or "models", with
+packs of a kind may be opened, for how many images have which form; or "count", "talks", "voices", "models" or "colours", with
 "candidates" (the numbers that a map with talk scripts can have), "lines" (the talk sheet's rows, each with two voices),
 "people" (each a person's number and a talk's) and "answers" (tables of the texts that an answer has), or with "most", how
 many characters' models may be opened (DP57 to DP59). "workers": how many threads may read maps,
@@ -35,7 +35,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 20                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 21                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -380,8 +380,9 @@ def _declare(lib) -> None:
         lib.en_dk_talk_ways.restype = ctypes.c_int32
         lib.en_dk_talk_ways.argtypes = [ctypes.c_void_p, ctypes.POINTER(_CountAsk), ctypes.POINTER(_WaysAsk), _TakeTalkWay,
                                         ctypes.c_void_p, ctypes.POINTER(_WayCount)]
-        lib.en_dk_count_models.restype = ctypes.c_int32
-        lib.en_dk_count_models.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _TakeTally, ctypes.c_void_p]
+        for call in (lib.en_dk_count_models, lib.en_dk_count_colours):
+            call.restype = ctypes.c_int32
+            call.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _TakeTally, ctypes.c_void_p]
 
 
 def _guarded(take, raised: list[BaseException]):
@@ -686,14 +687,15 @@ def _forms(lib, game, kinds: list[int], packs: int, out: _Out) -> None:
 
 
 def _count(lib, game, ask: dict, out: _Out) -> None:
-    """One of the library's four counts, which hands the tallies over once it has counted all; or, for "steps" and
+    """One of the library's five counts, which hands the tallies over once it has counted all; or, for "steps" and
     "ways", its lists of the steps of a few kinds in the talk scripts (DP60) and of what is asked before them (DP61)."""
     raised: list[BaseException] = []
     take = _TakeTally(_guarded(lambda _context, tally: out.add(b"A", ctypes.string_at(tally, ctypes.sizeof(_Tally))), raised))
     began = time.monotonic()
     maps, texts, more = [], {table: set() for table in ask.get("answers", ())}, {}
-    if ask["count"] == "models":
-        answer = int(lib.en_dk_count_models(game, int(ask["most"]), take, None))
+    if ask["count"] in ("models", "colours"):
+        call = lib.en_dk_count_models if ask["count"] == "models" else lib.en_dk_count_colours
+        answer = int(call(game, int(ask["most"]), take, None))
     else:
         maps = _with_talks(lib, game, ask["candidates"])
         if texts:

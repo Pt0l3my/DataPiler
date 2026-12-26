@@ -62,6 +62,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   character to face somebody. DP61 (a): what those scripts ask just before the turn. DP62 (a):
   whether the spoken texts lead to everybody's recordings.
 - **Decided 2026-12-26.** DP63 (a): that count once more, which also says why the expansion's lines find no recording.
+  DP64 (a): where the colours of the characters' models lie, as counts.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1636,3 +1637,31 @@ job counts as a yes."
 beginning: 471 of 513 of them agree upon it. EldenNet's reader now finds that beginning in the player's own files (EldenNet's 0013
 §21.10), so no name had to be told and no other count is needed. And the scripts tell whose a line is as the talk sheet does, in 12,970
 of 13,210 cases.
+
+## DP64
+
+**A count of where the characters' models have their colours** · *2026-12-26 · Decided: (a)*
+
+**Question.** May a job count whether the models of the game's characters lead to pictures with their colours?
+
+**Why.** EldenNet's dashboard can draw the game's own character models, in plain grey (its proposal 0013 §19). The owner asked for the
+game's own colours. A model holds none: each of its pieces names a material, the material's file names pictures, and those lie in packs
+elsewhere. How one leads to the next is known from other projects' notes alone, so a viewer built on it now would be a guess.
+
+**Options.**
+- **(a) Yes (recommended).** Of the same up to 200 characters as DP57's count: how many pieces lead to a picture with their colours, and
+  where the others stop; whose pictures they are and in which kind of pack they lie; how a corner's place in its picture is stored; the
+  formats and sizes of those pictures, and how much of them is clear. Counts alone, under DP57's bounds: no number of a character, no name, no path and nothing
+  of a picture; on the owner's PC with the game closed.
+- **(b) No.** The viewer stays grey.
+
+**Decision.** (a).
+
+**Owner's words.** "Add colours" (2026-12-26), to "Shall I add the game's own colours to the models viewer next?", after being told that it
+would probably need "one more short DataPiler job from you, to find where the game keeps the colours for each model".
+
+**As built (0.2.76, S139).** `count_colours`, with the reader devkit.27; the label `colour_counts`; job en-0119.
+
+**What it gives up.** Some more counts leave the PC.
+
+**Follows from.** DP57; EldenNet's proposal 0013 §19.

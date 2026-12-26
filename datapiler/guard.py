@@ -49,7 +49,7 @@ LABELS: tuple[str, ...] = ("named_only", "vanilla_rows", "loaded_maps_only", "su
                            "key_layout", "maps_unread", "great_fights", "script_flags",
                            "script_switches", "talk_flags", "event_asks", "talk_lists",
                            "image_counts", "talk_counts", "voice_counts", "model_counts",
-                           "speaker_counts",
+                           "colour_counts", "speaker_counts",
                            "talk_steps", "talk_ways")   # ours; snake_case ASCII
 ENUMS: dict[str, tuple[str, ...]] = {"source": ("server", "guided")}
 MAX_BYTES = 4 * 1024 * 1024

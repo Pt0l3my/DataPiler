@@ -74,7 +74,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 20)
+        return self.plan.get("abi", 21)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -366,6 +366,10 @@ class Library:
     def en_dk_count_models(self, game, most, take, context):
         assert game.value == 1
         return self.counted("models", most, take)
+
+    def en_dk_count_colours(self, game, most, take, context):
+        assert game.value == 1
+        return self.counted("colours", most, take)
 
     def en_dk_tile(self, game, sheet, level, column, row, pieces, what, shrink, pixels, room, picture):
         assert game.value == 1 and shrink in (1, 2, 4, 8) and what in (0, 1)

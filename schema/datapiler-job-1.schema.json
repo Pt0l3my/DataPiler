@@ -90,6 +90,9 @@
             "$ref": "#/$defs/op_count_models"
           },
           {
+            "$ref": "#/$defs/op_count_colours"
+          },
+          {
             "$ref": "#/$defs/op_count_speakers"
           },
           {
@@ -1653,7 +1656,7 @@
     },
     "op_count_talks": {
       "type": "object",
-      "description": "What the talk scripts of the player's own game are made of, counted through EldenNet's devkit; waits while the game runs. rows is the table of a fetch_rows of TalkParam, whole, with id. people: the talks of people that EldenNet has, a list for each of them; the table tells them by their places in it, and says whether each talk's rows are its own. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; from 60 on DataPiler's own: 60 the reader's answer, 61 the texts of a table, 62 rows of the talk sheet by which of their four numbers are there), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No line's number, no text and no script's number is told. It may go to a share file for research only, with the label talk_counts (DP58).",
+      "description": "What the talk scripts of the player's own game are made of, counted through EldenNet's devkit; waits while the game runs. rows is the table of a fetch_rows of TalkParam, whole, with id. people: the talks of people that EldenNet has, a list for each of them; the table tells them by their places in it, and says whether each talk's rows are its own. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; 60 to 69 are DataPiler's own: 60 the reader's answer, 61 the texts of a table, 62 rows of the talk sheet by which of their four numbers are there), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No line's number, no text and no script's number is told. It may go to a share file for research only, with the label talk_counts (DP58).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1690,7 +1693,7 @@
     },
     "op_count_voices": {
       "type": "object",
-      "description": "How the voices' recordings of the player's own game are packed, how long they are, how many can be read, and how many rows of the talk sheet lead to one, counted through EldenNet's devkit; waits while the game runs, and can take some minutes. rows is the table of a fetch_rows of TalkParam, whole, with id, voiceId and voiceId_female. people: as in count_talks; the table says of each person whether there are no, one to four, or five and more recordings of 5 to 15 seconds. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; from 60 on DataPiler's own: 60 the reader's answer, 61 the texts of a table, 62 rows of the talk sheet by which of their four numbers are there), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. Nothing is decoded or played, no sound is written, and no number of a recording or a line is told. It may go to a share file for research only, with the label voice_counts (DP59).",
+      "description": "How the voices' recordings of the player's own game are packed, how long they are, how many can be read, and how many rows of the talk sheet lead to one, counted through EldenNet's devkit; waits while the game runs, and can take some minutes. rows is the table of a fetch_rows of TalkParam, whole, with id, voiceId and voiceId_female. people: as in count_talks; the table says of each person whether there are no, one to four, or five and more recordings of 5 to 15 seconds. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; 60 to 69 are DataPiler's own: 60 the reader's answer, 61 the texts of a table, 62 rows of the talk sheet by which of their four numbers are there), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. Nothing is decoded or played, no sound is written, and no number of a recording or a line is told. It may go to a share file for research only, with the label voice_counts (DP59).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1727,7 +1730,7 @@
     },
     "op_count_models": {
       "type": "object",
-      "description": "How large the character models of the player's own game are, counted through EldenNet's devkit: of up to 200 characters, spread evenly, the pieces, corners, triangles, joints and faults; needs no Smithbox, and waits while the game runs. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; from 60 on DataPiler's own: 60 the reader's answer, 61 the texts of a table, 62 rows of the talk sheet by which of their four numbers are there), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No model, no picture and no character's number is told. It may go to a share file for research only, with the label model_counts (DP57).",
+      "description": "How large the character models of the player's own game are, counted through EldenNet's devkit: of up to 200 characters, spread evenly, the pieces, corners, triangles, joints and faults; needs no Smithbox, and waits while the game runs. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; 60 to 69 are DataPiler's own: 60 the reader's answer, 61 the texts of a table, 62 rows of the talk sheet by which of their four numbers are there), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No model, no picture and no character's number is told. It may go to a share file for research only, with the label model_counts (DP57).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -1742,9 +1745,26 @@
         }
       }
     },
+    "op_count_colours": {
+      "type": "object",
+      "description": "Whether the pieces of the character models of the player's own game lead to a picture with their colours, and in which formats and sizes those pictures are, counted through EldenNet's devkit: of the same up to 200 characters as count_models; needs no Smithbox, and waits while the game runs. Makes one table, at most 10,000 rows: what (what the row counts, 70 to 83, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; 60 to 69 are DataPiler's own: 60 the reader's answer), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No model, nothing of a picture, no name and no character's number is told. It may go to a share file for research only, with the label colour_counts (DP64).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as"
+      ],
+      "properties": {
+        "op": {
+          "const": "count_colours"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        }
+      }
+    },
     "op_count_speakers": {
       "type": "object",
-      "description": "Whether the numbers of the player's own game's spoken texts lead to its voice recordings, counted through EldenNet's devkit; waits while the game runs. rows is the table of a fetch_rows of TalkParam, whole, with id, msgId, voiceId, msgId_female and voiceId_female. people: as in count_talks; the table says of each person how many of their lines with a recording begin as one of their talks does. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; from 60 on DataPiler's own: 60 the reader's answer, 61 the texts of a table, 63 rows of the talk sheet whose text and voice have the same number, 64 rows by how many times their own number the voice is; 56 to 59 say why numbers have no voice, and 48 and 49 whether the talk scripts alone tell whose a line is), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No text is read, nothing is decoded or played, and no number of a text, a recording or a line is told. It may go to a share file for research only, with the label speaker_counts (DP62, DP63).",
+      "description": "Whether the numbers of the player's own game's spoken texts lead to its voice recordings, counted through EldenNet's devkit; waits while the game runs. rows is the table of a fetch_rows of TalkParam, whole, with id, msgId, voiceId, msgId_female and voiceId_female. people: as in count_talks; the table says of each person how many of their lines with a recording begin as one of their talks does. Makes one table, at most 10,000 rows: what (what the row counts, as EN_DK_TALLY_ in EldenNet's eldennet_devkit.h; 60 to 69 are DataPiler's own: 60 the reader's answer, 61 the texts of a table, 63 rows of the talk sheet whose text and voice have the same number, 64 rows by how many times their own number the voice is; 56 to 59 say why numbers have no voice, and 48 and 49 whether the talk scripts alone tell whose a line is), of1 to of4 (which of it) and n1 to n6 (how many). Once a job. No text is read, nothing is decoded or played, and no number of a text, a recording or a line is told. It may go to a share file for research only, with the label speaker_counts (DP62, DP63).",
       "additionalProperties": false,
       "required": [
         "op",
@@ -2360,6 +2380,7 @@
               "talk_counts",
               "voice_counts",
               "model_counts",
+              "colour_counts",
               "speaker_counts",
               "talk_steps",
               "talk_ways"

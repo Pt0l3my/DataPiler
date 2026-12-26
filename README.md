@@ -367,8 +367,8 @@ shared then.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
   a job's `index_places`, `read_fights`, `read_flags`, `read_switches`, `read_asks`, `read_talks`, `list_talks`,
-  `count_images`, `count_talks`, `count_voices`, `count_models`, `count_speakers`, `list_talk_steps` and `list_talk_ways` steps
-  (DP39, DP43, DP44, DP50, DP52 to DP63). The tool comes from the folder you set. The reader comes with DataPiler's update (DP45). Each
+  `count_images`, `count_talks`, `count_voices`, `count_models`, `count_colours`, `count_speakers`, `list_talk_steps` and `list_talk_ways` steps
+  (DP39, DP43, DP44, DP50, DP52 to DP64). The tool comes from the folder you set. The reader comes with DataPiler's update (DP45). Each
   runs only once it matches its package's `SHA256SUMS`.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
@@ -396,7 +396,9 @@ shared then.
   the job names whether its rows of the talk sheet are its own, one marked `voice_counts` how the game's voice recordings are
   packed and how long they are (`count_voices`, DP59): nothing is decoded or played, no sound is written, and of each person that
   the job names it says whether they have none, a few or enough, one marked `model_counts` how large up to 200 of the
-  game's character models are (`count_models`, DP57): no model, no picture and no character's number, one marked `speaker_counts`
+  game's character models are (`count_models`, DP57): no model, no picture and no character's number, one marked `colour_counts`
+  whether the pieces of those models lead to a picture with their colours, and the formats and sizes of those pictures
+  (`count_colours`, DP64): counts alone, nothing of a picture and no name, one marked `speaker_counts`
   whether the numbers of the game's spoken texts lead to its voice recordings, and how many lines of each person that the job names
   begin as their talks do (`count_speakers`, DP62, DP63): counts alone, no text and no line's number, one marked
   `talk_steps` where the talk scripts take a step of up to ten kinds that the job names, such as turning to face somebody

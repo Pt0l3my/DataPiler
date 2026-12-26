@@ -12,7 +12,7 @@ from datapiler import VERSION, fields, jobs
 
 FIXTURES = os.path.join(_repo.ROOT, "tests", "fixtures", "job-files")
 PLANTED = "Quillon Marrowgate"
-OPS_LIST = "fetch_rows, check_fields, load_maps, read_placements, index_places, read_fights, read_flags, read_switches, read_asks, read_talks, list_talks, count_images, count_talks, count_voices, count_models, count_speakers, list_talk_steps, list_talk_ways, read_map_tiles, check_map_tiles, check_game_tiles, unpack_game_file, join_names, unused_names, check_names, check_items, filter, count, distinct, write_local, write_share, make_map_overview, draw_heights, draw_floor, probe_exe"
+OPS_LIST = "fetch_rows, check_fields, load_maps, read_placements, index_places, read_fights, read_flags, read_switches, read_asks, read_talks, list_talks, count_images, count_talks, count_voices, count_models, count_colours, count_speakers, list_talk_steps, list_talk_ways, read_map_tiles, check_map_tiles, check_game_tiles, unpack_game_file, join_names, unused_names, check_names, check_items, filter, count, distinct, write_local, write_share, make_map_overview, draw_heights, draw_floor, probe_exe"
 
 # Each bad fixture gives exactly one refusal: (where, text).
 EXPECTED = {
@@ -92,7 +92,8 @@ class ExampleTest(unittest.TestCase):
         self.assertEqual(set(o["op"] for o in job.ops) | {"probe_exe", "index_places", "check_game_tiles", "draw_heights",
                                                           "draw_floor", "read_fights", "read_flags", "read_switches", "read_talks",
                                                           "read_asks", "list_talks", "count_images", "count_talks",
-                                                          "count_voices", "count_models", "count_speakers", "list_talk_steps", "list_talk_ways",
+                                                          "count_voices", "count_models", "count_colours", "count_speakers",
+                                                          "list_talk_steps", "list_talk_ways",
                                                           "check_items"}, set(jobs.OPS))
 
     def test_s98_the_r0_job_passes(self):

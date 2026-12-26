@@ -1,14 +1,14 @@
-"""Four counts over the player's own game, made by EldenNet's devkit (DP57 to DP59, settled S131; DP62, S135): what its talk
-scripts are made of, its voices' recordings, its characters' models, and whether the numbers of its spoken texts lead to
-everybody's recordings.
+"""Five counts over the player's own game, made by EldenNet's devkit (DP57 to DP59, settled S131; DP62, S135; DP64, S139): what
+its talk scripts are made of, its voices' recordings, its characters' models, where the colours of those models lie, and whether
+the numbers of its spoken texts lead to everybody's recordings.
 
 The reader opens the files, counts, and hands over the counts (`devkit_helper.py`, `en_dk_count_talks`, `_voices`,
-`_models` and `_speakers`): no line's number, no text, no number of a script, a recording or a character, no sound and no model ever reaches
-DataPiler. What DataPiler gives it are the rows of the talk sheet, which a step before read through Smithbox, and the talks of
-the people that the job names.
+`_models`, `_colours` and `_speakers`): no line's number, no text, no number of a script, a recording or a character, no sound, no
+model and no picture ever reaches DataPiler. What DataPiler gives it are the rows of the talk sheet, which a step before read
+through Smithbox, and the talks of the people that the job names.
 
 Each step makes one table, COLUMNS: `what` says what a row counts, `of1` to `of4` which of it, and `n1` to `n6` how many.
-What each means stands in `eldennet_devkit.h` (EN_DK_TALLY_); those from FIRST_OWN on are DataPiler's own and stand below. A
+What each means stands in `eldennet_devkit.h` (EN_DK_TALLY_); those from FIRST_OWN up to 69 are DataPiler's own and stand below. A
 person is told by the place in the job's list, and a talk by its place among that person's, both from 1.
 
 They may go to a share file for research that carries the step's label (LABELS). Such a file is never committed."""
@@ -42,15 +42,17 @@ STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
     "count_talks": ("talks", 1, 16, ("id",)),
     "count_voices": ("voices", 20, 30, ("id", "voiceId", "voiceId_female")),
     "count_models": ("models", 40, 45, ()),
+    "count_colours": ("colours", 70, 83, ()),
     "count_speakers": ("speakers", 48, 59, ("id", *FIELDS)),
 }
 LABELS = {"count_talks": "talk_counts", "count_voices": "voice_counts", "count_models": "model_counts",
-          "count_speakers": "speaker_counts"}
+          "count_colours": "colour_counts", "count_speakers": "speaker_counts"}
 # eldennet_devkit.h: EN_DK_TALLY_OWNER, and EN_DK_TALLY_ENOUGH, _ALIKE and _THEIRS, which are told by the people's places
 OWNER, ENOUGH, ALIKE, THEIRS = 9, 30, 54, 49
 TOLD = 48                              # EN_DK_TALLY_TOLD: whether the scripts alone tell whose a line is (DP63)
 SETTLED = 15                           # EN_DK_TALLY_SETTLED: the answer that each question has where nothing happens
 DIGITS, HELD, NAMED = 56, 57, 59      # EN_DK_TALLY_ of the same names: why numbers have no voice (DP63)
+WEARERS, WORN, ENDS, HOMES, COLOURS, TIMES_TAKEN = 73, 74, 78, 80, 81, 83      # EN_DK_TALLY_: the models' colours (DP64)
 TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
 
 # DataPiler's own. ANSWERED: the reader's answer; n: maps with talk scripts, texts that an answer may have, seconds.
@@ -89,8 +91,8 @@ class Reading:
 
 def ask(op: str, lines: Sequence[Sequence[int]] = (), people: Sequence[Sequence[int]] = ()) -> dict:
     """What the helper is told. `lines`: row, voice and second voice; the talks of each of the people."""
-    if op == "count_models":
-        return {"count": "models", "most": MODELS_MOST}
+    if op in ("count_models", "count_colours"):
+        return {"count": STEPS[op][0], "most": MODELS_MOST}
     return {"count": STEPS[op][0], "candidates": talks.candidates(), "lines": [list(x) for x in lines],
             "people": [[person, talk] for person, theirs in enumerate(people, 1) for talk in theirs],
             "answers": list(ANSWERS) if op == "count_talks" else [], "language": "engus"}

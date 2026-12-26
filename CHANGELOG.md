@@ -3,6 +3,14 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.76 - 2026-12-26
+
+- New: `count_colours` counts whether the pieces of the game's character models lead to a picture with their colours, where the others
+  stop, and in which formats and sizes those pictures are (DP64, S139), for the viewer of the game's models in EldenNet's dashboard.
+  Counts alone, of up to 200 characters: no model, nothing of a picture, no name and no character's number. A share file of it needs the
+  new label `colour_counts`.
+- Holds the reader devkit.27 (interface 21).
+
 ## 0.2.75 - 2026-12-26
 
 - `count_speakers` also counts why numbers have no voice (DP63, S136): how many digits those numbers have and which is the first, in which

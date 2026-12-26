@@ -1,6 +1,6 @@
-"""count_talks, count_voices and count_models (DP57 to DP59, settled S131), and count_speakers (DP62, S135): what the game's talk
-scripts are made of, how its voices are packed, how large its characters are, and whether its texts lead to its voices, as
-counts. The helper process is DataPiler's own; the library in it is a
+"""count_talks, count_voices and count_models (DP57 to DP59, settled S131), count_speakers (DP62, S135) and count_colours (DP64,
+S139): what the game's talk scripts are made of, how its voices are packed, how large its characters are, whether its texts lead
+to its voices, and where the colours of its characters lie, as counts. The helper process is DataPiler's own; the library in it is a
 stand-in (reader_standin.py) with invented numbers."""
 
 import _repo  # noqa: F401
@@ -24,6 +24,7 @@ SHEET = {"op": "fetch_rows", "as": "sheet", "param": "TalkParam",
 TALKS = {"op": "count_talks", "as": "t_dp58", "rows": "sheet", "people": PEOPLE}
 VOICES = {"op": "count_voices", "as": "t_dp59", "rows": "sheet", "people": PEOPLE}
 MODELS = {"op": "count_models", "as": "t_dp57"}
+COLOURS = {"op": "count_colours", "as": "t_dp64"}
 SPEAKERS = {"op": "count_speakers", "as": "t_dp62", "rows": "sheet", "people": PEOPLE}
 
 
@@ -72,7 +73,14 @@ GIVEN = {
                              tally(58, (1,), (6_100, 40)), tally(59, (1, 0, 0), (2_200, 410, 7)), tally(59, (1, 360, 3), (1_440, 3, 3)),
                              tally(59, (2, 0, 22), (32, 2, 1, 3)), tally(59, (3, 9), (30, 40, 16, 0, 0))]},
     "models": {"asked": 200, "tallies": [tally(40, n=(420, 200, 1)), tally(41, n=(1_500_000, 2_000_000, 90_000, 120_000, 40_000)),
-                                         tally(43, (0, 4), (1,)), tally(44, n=(3_000, 60, 2, 2_900, 80, 1))]}}
+                                         tally(43, (0, 4), (1,)), tally(44, n=(3_000, 60, 2, 2_900, 80, 1))]},
+    "colours": {"asked": 200,
+                "tallies": [tally(70, (0, 0), (5_000, 9_000)), tally(71, n=(5_000, 4, 30, 700, 900)), tally(73, n=(426, 200, 1, 3, 3_100, 2)),
+                            tally(74, n=(2_400, 0, 6_000, 40, 12, 27_000)), tally(76, (0x15, 0, 1), (3_000, 1_900_000)),
+                            tally(78, (0,), (2_500, 1_700_000, 180)), tally(78, (2,), (30, 9_000, 4)), tally(78, (4,), (50, 8_000, 9)),
+                            tally(78, (5,), (7, 400, 2)), tally(78, (6,), (500, 150_000, 40)), tally(78, (8,), (11, 5_000, 3)),
+                            tally(80, (0, 2), (2_500, 1_700_000)), tally(81, (3, 2048, 2048, 12), (700,)),
+                            tally(81, (1, 1024, 1024, 11), (20,)), tally(82, (3, 1), (300,)), tally(83, n=(900, 61_000))]}}
 
 
 class ReadingTest(unittest.TestCase):
@@ -122,18 +130,18 @@ class ReadingTest(unittest.TestCase):
 
 class JobTest(unittest.TestCase):
     def test_a_share_file_needs_the_labels(self):
-        steps = [TALKS, VOICES, MODELS, SPEAKERS]
+        steps = [TALKS, VOICES, MODELS, SPEAKERS, COLOURS]
         j = check(job([FIELDS, SHEET, *steps, write("t-dp58", *steps)]))
         for o in steps:
             self.assertEqual(jobs.columns_of(j)[o["as"]], list(counts.COLUMNS))
         told = " ".join(jobs.preview(j)["reads"])
         for words in ("no text and no line's number", "whether each of 2 people has enough of them", "nothing is decoded or played",
-                      "no model, no picture", "whether the lines of each of 2 people begin as their talks do"):
+                      "no model, no picture", "nothing of a picture, no name and no character's number", "whether the lines of each of 2 people begin as their talks do"):
             self.assertIn(words, told)
-        self.assertEqual(jobs.summary(j).count("as counts"), 4)
+        self.assertEqual(jobs.summary(j).count("as counts"), 5)
         got = refusals(job([FIELDS, SHEET, *steps, dict(write("t-dp58", *steps), notes=["summary"])]))
-        self.assertEqual([r.where for r in got], ["ops[6].tables[%d]" % k for k in range(4)])
-        for r, decided in zip(got, ("DP58", "DP59", "DP57", "DP62")):
+        self.assertEqual([r.where for r in got], ["ops[7].tables[%d]" % k for k in range(5)])
+        for r, decided in zip(got, ("DP58", "DP59", "DP57", "DP62", "DP64")):
             self.assertIn(decided, r.text)
         self.assertLessEqual(set(counts.LABELS.values()), set(guard.LABELS))
 
@@ -155,6 +163,8 @@ class JobTest(unittest.TestCase):
             self.assertEqual(wrong(plain, dict(TALKS, people=people)), ["ops[1].people" + where])
         self.assertTrue(wrong({k: v for k, v in TALKS.items() if k != "rows"}))
         self.assertTrue(wrong(dict(MODELS, rows="sheet")))
+        self.assertTrue(wrong(dict(COLOURS, people=PEOPLE)))
+        self.assertEqual(wrong(COLOURS, dict(COLOURS, **{"as": "again"})), ["ops[1]"])
 
 
 class CountsTest(tt.ReaderBase):
@@ -231,6 +241,19 @@ class CountsTest(tt.ReaderBase):
             for text in (json.dumps(got), said):
                 self.assertNotIn(str(number), text)
                 self.assertNotIn("{:,}".format(number), text)
+
+    def test_where_the_colours_lie(self):
+        self.put(GIVEN)
+        _, seq = logbook.lines_after(0, limit=0)
+        self.run_it("en-0977-dp64", COLOURS)
+        got = self.shared("en-0977-dp64")[0]
+        self.assertEqual((got[0][:2], got[1:]), ((60, 0), [(w, *of, *n) for w, of, n in GIVEN["colours"]["tallies"]]))
+        said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
+        for words in ("426 characters with a model, 200 opened, 1 of them could not be read; of 3,098 pieces 2,500 lead to their colours, 0 "
+                      "name no material, 30 one that isn't there, 57 have no picture of colours, 500 one that no pack has, 11 one that "
+                      "can't be unpacked", "720 pictures of colours in 2 forms; 27,000 KiB of pictures for one model at most; 900 ms for "
+                      "the materials, 61,000 for the characters"):
+            self.assertIn(words, said)
 
     def test_what_is_not_there_is_an_answer_too(self):
         self.put({"talks": 1, "models": 1})

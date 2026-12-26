@@ -2653,8 +2653,8 @@ class Runner:
         return many, many
 
     def _game_counts(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
-        """S131 (DP57 to DP59) and S135 (DP62): one of the reader's counts. Nothing but counts reaches DataPiler; the log says the main
-        ones, in numbers alone."""
+        """S131 (DP57 to DP59), S135 (DP62) and S139 (DP64): one of the reader's counts. Nothing but counts reaches DataPiler;
+        the log says the main ones, in numbers alone."""
         self._safe_use_told()
         op, n, people = o["op"], logbook.n, o.get("people", [])
         columns, sheet, lines = self._talk_sheet(ctx, o["rows"]) if "rows" in o else ([], [], [])
@@ -2683,6 +2683,8 @@ class Runner:
             self._voices_counted(ctx, i, got)
         elif op == "count_speakers":
             self._speakers_counted(ctx, i, got)
+        elif op == "count_colours":
+            self._colours_counted(ctx, i, got)
         else:
             ctx.log.info("op %s count_models: %s characters with a model, %s opened, %s of them could not be read; %s corners and "
                          "%s triangles in %s pieces, %s of them broken", i, n(got.n(40, 1)), n(got.n(40, 2)), n(got.n(40, 3)),
@@ -2693,6 +2695,18 @@ class Runner:
                          n(counts.ROWS_MOST))
         ctx.tables[o["as"]] = (list(counts.COLUMNS), rows)
         return 1, 1
+
+    @staticmethod
+    def _colours_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:
+        n, ends = logbook.n, {t[1]: t[5] for t in got.of(counts.ENDS)}
+        ctx.log.info("op %s count_colours: %s characters with a model, %s opened, %s of them could not be read; of %s pieces %s lead to "
+                     "their colours, %s name no material, %s one that isn't there, %s have no picture of colours, %s one that no "
+                     "pack has, %s one that can't be unpacked", i, n(got.n(counts.WEARERS, 1)), n(got.n(counts.WEARERS, 2)),
+                     n(got.n(counts.WEARERS, 3)), n(sum(ends.values())), n(ends.get(0, 0)), n(ends.get(1, 0)), n(ends.get(2, 0)),
+                     n(ends.get(4, 0) + ends.get(5, 0)), n(ends.get(6, 0)), n(ends.get(8, 0)))
+        ctx.log.info("op %s count_colours: %s pictures of colours in %s forms; %s KiB of pictures for one model at most; %s ms for the "
+                     "materials, %s for the characters", i, n(got.n(counts.COLOURS, 1)), n(len(got.of(counts.COLOURS))),
+                     n(got.n(counts.WORN, 6)), n(got.n(counts.TIMES_TAKEN, 1)), n(got.n(counts.TIMES_TAKEN, 2)))
 
     @staticmethod
     def _talk_sheet(ctx: _Ctx, table: str) -> tuple[list[str], list, list[tuple[int, ...]]]:

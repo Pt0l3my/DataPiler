@@ -1662,6 +1662,9 @@ would probably need "one more short DataPiler job from you, to find where the ga
 
 **As built (0.2.76, S139).** `count_colours`, with the reader devkit.27; the label `colour_counts`; job en-0119.
 
+**Answered (2026-12-26, en-0119).** 2,774 of 2,835 pieces lead to a picture that can be unpacked; what follows from it is in EldenNet's
+0013 §19.8. The viewer is built on it.
+
 **What it gives up.** Some more counts leave the PC.
 
 **Follows from.** DP57; EldenNet's proposal 0013 §19.

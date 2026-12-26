@@ -1631,3 +1631,8 @@ job counts as a yes."
 **What it gives up.** Some more counts leave the PC.
 
 **Follows from.** DP62, whose bounds name what is counted; EldenNet's O270.
+
+**Later (2026-12-26).** en-0117 answered it, in twelve seconds. The expansion's numbers have ten digits, and their sounds' names another
+beginning: 471 of 513 of them agree upon it. EldenNet's reader now finds that beginning in the player's own files (EldenNet's 0013
+§21.10), so no name had to be told and no other count is needed. And the scripts tell whose a line is as the talk sheet does, in 12,970
+of 13,210 cases.

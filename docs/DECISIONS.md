@@ -63,8 +63,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   whether the spoken texts lead to everybody's recordings.
 - **Decided 2026-12-26.** DP63 (a): that count once more, which also says why the expansion's lines find no recording.
   DP64 (a): where the colours of the characters' models lie, as counts.
+- **Decided 2026-12-27.** DP65 (a): whether the game has silent sounds for its people's voices, as counts.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit. DP65 (whether the game has silent sounds for its people's voices), recommended: yes, as counts.
+  source at a named commit.
 
 ## DP51
 
@@ -1671,7 +1672,7 @@ would probably need "one more short DataPiler job from you, to find where the ga
 
 ## DP65
 
-**Whether the game has silent sounds for its people's voices** · *2026-12-26 · Open*
+**Whether the game has silent sounds for its people's voices** · *2026-12-26 · Decided: (a), 2026-12-27*
 
 **Question.** May the count of the voices' sounds run once more, and also count which of them are silent, and how long those are?
 
@@ -1690,9 +1691,11 @@ behind, and 27 rows of the talk sheet that lead to one: LIKELY the game's own si
   the owner's PC with the game closed; the share file for research and never committed.
 - **(b) No.** EldenNet lowers the voices' loudness for as long as such a line lasts, which quietens everybody who speaks then.
 
-**Decision.** Open.
+**Decision.** (a).
 
-**As built (0.2.77, S140).** In `count_voices`, with the same label; job en-0120. It is ready and waits for the owner's yes.
+**Owner's words.** "Allow silent count" (2026-12-27), to "May DataPiler count whether the game has silent sounds for its people's voices?"
+
+**As built (0.2.77, S140).** In `count_voices`, with the same label; job en-0120, with the owner since 2026-12-27.
 
 **What it gives up.** Some more counts leave the PC.
 

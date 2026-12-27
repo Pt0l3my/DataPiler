@@ -1697,6 +1697,10 @@ behind, and 27 rows of the talk sheet that lead to one: LIKELY the game's own si
 
 **As built (0.2.77, S140).** In `count_voices`, with the same label; job en-0120, with the owner since 2026-12-27.
 
+**Answered (2026-12-27, en-0120).** Yes, there are: 72 sounds are made as silence and no recording is silent. Two of them last 5 to 15 seconds, one of
+these in the bank that LIKELY is always loaded, and 9 rows of the talk sheet lead to the two. What follows from it is in EldenNet's
+proposal 0013 §21.12 and its log (y1.193).
+
 **What it gives up.** Some more counts leave the PC.
 
 **Follows from.** DP59 and DP63, whose bounds say that a further count needs asking; EldenNet's O267.

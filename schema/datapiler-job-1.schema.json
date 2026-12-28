@@ -105,6 +105,9 @@
             "$ref": "#/$defs/op_list_movements"
           },
           {
+            "$ref": "#/$defs/op_list_turnings"
+          },
+          {
             "$ref": "#/$defs/op_list_plays"
           },
           {
@@ -2064,6 +2067,46 @@
         }
       }
     },
+    "op_list_turnings": {
+      "type": "object",
+      "description": "Which movements turn the game's characters on the spot, whatever their numbers are, looked up through EldenNet's devkit in the player's own game; waits while the game runs, and needs no Smithbox. bodies: up to 30 numbers in the names of characters' models (0 for the human one). movements: numbers as in list_movements, and with its own; these are told whatever they do, and may be left out. Makes a table of numbers, 400 rows at most: a row for each body with its counts, and one for each movement with how far it turns the body, how far away it ends and how long it lasts. Of movements that do exactly the same one stands for all. A share file made from it needs the note turnings and is never committed (DP67)",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "bodies"
+      ],
+      "properties": {
+        "op": {
+          "const": "list_turnings"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "bodies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+          }
+        },
+        "movements": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 60,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          }
+        }
+      }
+    },
     "op_list_plays": {
       "type": "object",
       "description": "Where the event scripts of the player's own game have a character that the job names by its row in the table of characters play a movement or turn to somebody, read through EldenNet's devkit; waits while the game runs, and needs no Smithbox. movements: up to 60 numbers as in list_movements, and with its own. Makes a table of numbers, a row for each step and each body of these characters that it is for: map (0 for the script that belongs to none), event, entityId (0 for a body without a number of its own), npcParamId, how (1: plays a movement, 2: turns to somebody, 3: a step of another kind that holds one of these bodies and one of the named movements), movement (-1 or 0 for a turn that names none), target (the number of whom it turns to, 0 for none) and named (true: the movement is one of the job's). Turns stand first, then the named movements, then the others; at most 500 rows, and the log counts the rest. What the game's own program or a talk script has a body play isn't seen. A share file of it needs the note script_plays (DP66).",
@@ -2473,7 +2516,8 @@
               "talk_steps",
               "talk_ways",
               "movements",
-              "script_plays"
+              "script_plays",
+              "turnings"
             ]
           }
         }

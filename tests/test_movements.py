@@ -168,9 +168,10 @@ class RunTest(tt.ReaderBase):
                       "another, 0 not known",
                       "2 say how long they last, 1 of them by the other; 3 files opened for it, 1 don't say it",
                       "2 maps read, 0 not; 3 of 3 characters asked about stand somewhere, with 3 bodies; groups are used",
-                      "180 play a movement, 80 turn a body, and 12 of these have a named movement; 5 are for a character asked about",
-                      "6 rows, 6 of them told: 2 play a movement, 3 turn to somebody, 2 of these with no movement named, 1 are steps of "
-                      "another kind; 3 have a named movement",
+                      "180 have a body move by a number and 80 have it face another; 12 hold a number asked for; 5 are for characters asked "
+                      "about",
+                      "6 found, 6 in the table: 2 by a number, 3 facing another, 2 of them without a number, 1 of other kinds; 3 hold a "
+                      "number asked for",
                       "another kind of step, 99 in bank 2,003: 1 times"):
             self.assertIn(words, said)
         for word in ("90000", "90,000", "5010", "10000700", "5230000", str(self.p.root)):

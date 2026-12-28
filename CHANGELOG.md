@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.84 - 2026-12-28
+
+- A new step, `list_turnings`, for finding out which animations turn somebody on the spot, whatever their numbers are (DP67, S147). For up
+  to 30 kinds of body it tells the number, how far it turns the body and to which side, how far away it ends and how long it lasts,
+  400 rows at most, and counts of all others. Nothing is told of how anybody moves otherwise, and no text is read. It waits while the
+  game runs, and its share file needs the note `turnings`.
+- Two lines of a `list_plays` job's log are worded anew: Save logs left them out, since a word in them is also one of the game's names.
+- Holds the reader devkit.35 (interface 28).
+
 ## 0.2.83 - 2026-12-28
 
 - Two new steps, for finding out which people the game itself gives real steps for a turn (DP66, S146). `list_movements` asks which of up to

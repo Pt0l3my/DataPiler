@@ -93,10 +93,12 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
     if bodies and movements:                                # the first body has the first two, the second one as another
         own, more = (*movements, movements[0])[:2]
         files["/chr/c%04d.anibnd.dcx" % bodies[0]] = h.binder([
-            ("x\\a%03d_%06d.hkx" % divmod(n, 1_000_000), w.movement(31 * (k + 1))) for k, n in enumerate((own, more))])
+            ("x\\a%03d_%06d.hkx" % divmod(n, 1_000_000), w.movement(31 * (k + 1))) for k, n in enumerate((own, more))] + [
+                # and three more turn it: two on the spot that do the same, and one that goes away meanwhile
+                ("x\\a000_060100.hkx", w.way(90, 0, 1)), ("x\\a023_060100.hkx", w.way(90, 0, 1)), ("x\\a000_060101.hkx", w.way(-90, 3, 1))])
         files["/chr/c%04d.anibnd.dcx" % bodies[-1]] = h.binder([
             ("x\\a%02d.tae" % (own // 1_000_000), w.movement_table([(own % 1_000_000, 1, 0, own % 1_000_000 + 1)])),
-            ("x\\a%03d_%06d.hkx" % divmod(own + 1, 1_000_000), w.movement(61))])
+            ("x\\a%03d_%06d.hkx" % divmod(own + 1, 1_000_000), w.way(-180, 0.25, 2))])
     talks = [w.talk_script([([(w.is_set(3_443), 1), (w.is_set(3_473), 2), (w.plain(1), 3)], []),
                             ([(w.is_set(3_453), 3), (w.plain(1), 2)], []), ([], [w.set_flag(first, 1)]), ([], [])]),
              w.talk_script([([(w.is_set(3_443), 1), (w.plain(1), 2)], []), ([], [w.set_flag(3_443, 1)]),

@@ -50,7 +50,7 @@ LABELS: tuple[str, ...] = ("named_only", "vanilla_rows", "loaded_maps_only", "su
                            "script_switches", "talk_flags", "event_asks", "talk_lists",
                            "image_counts", "talk_counts", "voice_counts", "model_counts",
                            "colour_counts", "speaker_counts",
-                           "talk_steps", "talk_ways", "movements", "script_plays")   # ours; snake_case ASCII
+                           "talk_steps", "talk_ways", "movements", "script_plays", "turnings")   # ours; snake_case ASCII
 ENUMS: dict[str, tuple[str, ...]] = {"source": ("server", "guided")}
 MAX_BYTES = 4 * 1024 * 1024
 MAX_VALUES = 200_000
@@ -240,8 +240,8 @@ def fixed_words() -> frozenset[str]:
     words.update(c for c, _ in talk_steps.COLUMNS)          # S132: list_talk_steps's columns
     from . import talk_ways
     words.update(c for c, _ in talk_ways.COLUMNS)           # S134: list_talk_ways's columns
-    from . import movements, plays
-    words.update(c for c, _ in (*movements.COLUMNS, *plays.COLUMNS))       # S146: list_movements's and list_plays's columns
+    from . import movements, plays, turnings
+    words.update(c for c, _ in (*movements.COLUMNS, *plays.COLUMNS, *turnings.COLUMNS))    # S146, S147: the columns of these three steps
     from . import items
     words.update(c for c, _ in items.COLUMNS)               # S121: check_items's columns
     from . import maptiles

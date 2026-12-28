@@ -17,7 +17,8 @@ entity, number, after], ...], "flags": [[flag, event, sets, how, kind, first, la
 [[body, event, on, after, asks, ways, eight flags, eight set, eight clear], ...]}}, likewise; of its flags and switches those are handed
 over that were asked for; "sets": [[step, flag, event, on, how, after, ways, asks, ask, set, clear], ...], the same.
 "plays": [[body, event, bank, kind, movement, target], ...] in there, the same; and "movements": {"<a body's number>": {"answer": a number, "count":
-the numbers of en_dk_movement_count, "has": {"<movement>": [file, entry, lasts, by]}}}, a body that is not in it having no such file.
+the numbers of en_dk_movement_count, "has": {"<movement>": [file, entry, lasts, by]}}}, a body that is not in it having no such file; and "turnings", likewise, with the numbers of en_dk_turning_count and "does": {"<movement>":
+[says, turns, moves, lasts]}, of which the ones not asked for are told when they turn on the spot.
 "talks": {"<map's number>": {"answer", "unread", "amiss", "odd": numbers; "head", "takers", "odd_at", "differs", "came_to":
 numbers; "steps": [[talk, step, flag, on, ways, asks, ask, set, clear], ...], "flags": [[talk, turn, flag, does], ...]}},
 likewise; a step or turn 0 says that a talk is there.
@@ -76,7 +77,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 27)
+        return self.plan.get("abi", 28)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -211,6 +212,26 @@ class Library:
         return self._script(game, number, context, self.play, lambda t: [
             p for p in t.get("plays", []) if t.get("stray") or (p[0] in asked and (p[2:4] in ([2003, 18], [2004, 14]) or p[4] in moves))],
             take, count._obj, (("played", 90), ("turned", 40), ("named", 6)))
+
+    def en_dk_turnings(self, game, character, wanted, wanted_count, take, context, count):
+        assert game.value == 1 and character < 10_000 and 0 <= wanted_count <= 64
+        there = self.plan.get("turnings", {}).get(str(character))
+        if there is None:
+            return 1
+        c, does, asked = count._obj, there["does"], [wanted[k] for k in range(wanted_count)]
+        for (name, _), value in zip(c._fields_, there["count"]):
+            if isinstance(value, list):
+                getattr(c, name)[:] = value
+            else:
+                setattr(c, name, value)
+        if there.get("answer", 0):
+            return there["answer"]
+        others = [n for n in sorted(map(int, does)) if n not in asked and abs(does[str(n)][1]) >= 200 and does[str(n)][2] < 1000]
+        for number in [*asked, *others]:
+            turning = self.turning(number, number in asked, *does.get(str(number), [0, 0, 0, 0]))
+            if take(context, ctypes.addressof(turning)):
+                return 10
+        return 0
 
     def en_dk_movements(self, game, character, wanted, wanted_count, take, context, count):
         assert game.value == 1 and character < 10_000 and 0 < wanted_count <= 64
@@ -500,7 +521,7 @@ def play(helper, plan: dict) -> None:
     Library.form, Library.tally, Library.named_step = helper._Form, helper._Tally, helper._NamedStep
     Library.talk_way = helper._TalkWay
     Library.body, Library.switch, Library.talk = helper._Body, helper._Switch, helper._Talk
-    Library.play, Library.movement = helper._Play, helper._Movement
+    Library.play, Library.movement, Library.turning = helper._Play, helper._Movement, helper._Turning
     Library.set, Library.talk_flag = helper._Set, helper._TalkFlag
 
 

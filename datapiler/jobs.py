@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from typing import Collection, Mapping
 
 from . import VERSION, conversion, devkit_text, event_asks, fields, fights, fileio, flags, gamefiles, guard, heights, maptiles, paths
-from . import counts, images, items, movements, places, plays, switches, talk_lists, talk_steps, talk_ways, talks, textdb, textures
+from . import counts, images, items, movements, places, plays, switches, talk_lists, talk_steps, talk_ways, talks, textdb, textures, turnings
 from .link import MAP_RX
 
 # A family of maps by area, as `m10_*`: every map of the project whose id starts `m10_` (S45).
@@ -36,7 +36,7 @@ MAX_DEPTH = 16
 MAX_OPS = 64
 OPS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "index_places", "read_fights", "read_flags",
        "read_switches", "read_asks", "read_talks", "list_talks", "count_images", "count_talks", "count_voices",
-       "count_models", "count_colours", "count_speakers", "list_talk_steps", "list_talk_ways", "list_movements", "list_plays", "read_map_tiles",
+       "count_models", "count_colours", "count_speakers", "list_talk_steps", "list_talk_ways", "list_movements", "list_turnings", "list_plays", "read_map_tiles",
        "check_map_tiles", "check_game_tiles", "unpack_game_file", "join_names", "unused_names", "check_names",
        "check_items", "filter", "count", "distinct", "write_local", "write_share", "make_map_overview",
        "draw_heights", "draw_floor", "probe_exe")
@@ -143,6 +143,7 @@ ARGS: dict[str, dict[str, bool]] = {
     # S134 (DP61): what those scripts ask last before such a step, or a step right after one of the questions that the job names
     "list_talk_ways": {"as": True, "rows": True, "people": False, "steps": False, "questions": False, "behind": False},
     "list_movements": {"as": True, "bodies": True, "movements": True},
+    "list_turnings": {"as": True, "bodies": True, "movements": False},
     "list_plays": {"as": True, "characters": True, "movements": True},
     "read_text": {"as": True},
 }
@@ -151,7 +152,7 @@ READS = ("fetch_rows", "check_fields", "load_maps", "read_placements", "read_map
          "check_game_tiles", "unpack_game_file", "probe_exe", "read_text", "index_places", "read_fights", "read_flags",
          "read_switches", "read_asks", "read_talks", "list_talks", "count_images",
          "count_talks", "count_voices", "count_models", "count_colours", "count_speakers", "list_talk_steps", "list_talk_ways",
-         "list_movements", "list_plays")
+         "list_movements", "list_turnings", "list_plays")
 # What check_fields makes (S67): one row per field the job names, by its place in the list - whether the server's
 # answer has it, and its type as fields.type_code numbers it. Field names never go into the table; values never do.
 CHECK_COLUMNS: tuple[tuple[str, str], ...] = (("field", "int"), ("present", "bool"), ("type", "int"))
@@ -240,6 +241,8 @@ WAYS_RULE = ("what the game's talk scripts ask before a step goes into a share f
              "`talk_ways` (DP61)")
 MOVEMENTS_RULE = ("which of a job's movements the game's characters have goes into a share file for research alone, marked with the "
                   "note `movements` (DP66)")
+TURNINGS_RULE = ("which movements turn the game's characters on the spot goes into a share file for research alone, marked with the note "
+                 "`turnings` (DP67)")
 PLAYS_RULE = ("where the game's event scripts have a character play a movement goes into a share file for research alone, marked with "
               "the note `script_plays` (DP66)")
 # What the game's scripts gave, by the step that read it: the label a share file of it needs, and the words that say so.
@@ -256,7 +259,9 @@ SCRIPT_RULES = {"read_fights": (GREAT_FIGHTS, FIGHTS_RULE), "read_flags": (SCRIP
                 "list_talk_steps": (talk_steps.LABEL, STEPS_RULE),
                 "list_talk_ways": (talk_ways.LABEL, WAYS_RULE),
                 "list_movements": (movements.LABEL, MOVEMENTS_RULE),
+                "list_turnings": (turnings.LABEL, TURNINGS_RULE),
                 "list_plays": (plays.LABEL, PLAYS_RULE)}
+MOVES_COLUMNS = {movements.STEP: movements.COLUMNS, turnings.STEP: turnings.COLUMNS, plays.STEP: plays.COLUMNS}
 TYPE_WORDS = {"int": "whole numbers", "number": "numbers", "bool": "flags (true or false)",
               "text_local": "local text"}
 TEXT_WORDS = {"character_names": "the character names", "place_names": "the place names",
@@ -914,7 +919,7 @@ class _Checker:
 
     def op_movements(self, place: str, i: int, o: dict) -> None:
         # S146 (DP66): which of the job's movements a few bodies have, or where the event scripts have one of the job's characters
-        # play a movement, for a share file that says what it is for.
+        # play a movement; S147 (DP67): which movements turn a body on the spot. For a share file that says what it is for.
         op = o["op"]
         if op in self.counted:
             self.add(place, "a job does this once (DP66)", i)
@@ -939,8 +944,11 @@ class _Checker:
                 else:
                     self.numbers(place + ".movements", v, i, movements.NUMBER_MOST,
                                  "not a movement's number (a whole number from 1 to %s)" % "{:,}".format(movements.NUMBER_MOST))
+        if op == turnings.STEP and isinstance(o.get("bodies"), list) and isinstance(o.get("movements", []), list) and \
+                len(o["bodies"]) * (1 + len(o.get("movements", []))) > turnings.ROWS_MOST:
+            self.add(place, "a job tells %d rows at most, and these bodies and movements alone could fill more (DP67)" % turnings.ROWS_MOST, i)
         if as_ is not None:
-            self.tables[as_] = list(movements.COLUMNS if op == movements.STEP else plays.COLUMNS)
+            self.tables[as_] = list(MOVES_COLUMNS[op])
             self.lineage[as_] = Lineage("raw", i, op, None, (), True, False, "comes straight from %s (ops[%d])" % (op, i), ())
 
     def way_questions(self, place: str, o: dict, i: int) -> None:
@@ -1670,6 +1678,7 @@ _CHECKS = {
     "list_talk_steps": _Checker.op_game_counts,
     "list_talk_ways": _Checker.op_game_counts,
     "list_movements": _Checker.op_movements,
+    "list_turnings": _Checker.op_movements,
     "list_plays": _Checker.op_movements,
 }
 
@@ -1954,6 +1963,12 @@ def _line(o: dict) -> str:
         return ("which of the %s that the job names your game's characters with %s of body have, and how long they last, through "
                 "EldenNet's devkit - numbers only, and nothing of any other movement"
                 % (_plural(len(o["movements"]), "movement", "movements"), _plural(len(o["bodies"]), "kind", "kinds")))
+    if op == turnings.STEP:
+        return ("which movements turn your game's characters with %s of body on the spot, through EldenNet's devkit: how far, how far away "
+                "they end and how long they last%s - numbers only, %d rows at most, and nothing of how the limbs move"
+                % (_plural(len(o["bodies"]), "kind", "kinds"),
+                   ", and the same of %s that the job names" % _plural(len(o["movements"]), "movement", "movements")
+                   if o.get("movements") else "", turnings.ROWS_MOST))
     if op == plays.STEP:
         return ("where your game's own event scripts have %s that the job names play a movement or turn to somebody, through EldenNet's "
                 "devkit: the map, the event, the body, the movement and whom it turns to - numbers only, %d rows at most"
@@ -2250,6 +2265,9 @@ def summary(job: Job) -> str:
         elif op == movements.STEP:
             reads.append("which of %s the game's characters have, through EldenNet's devkit" % _plural(
                 sum(len(o["movements"]) for o in ops), "movement that the job names", "movements that the job names"))
+        elif op == turnings.STEP:
+            reads.append("which movements turn the game's characters with %s of body on the spot, through EldenNet's devkit" % _plural(
+                sum(len(o["bodies"]) for o in ops), "kind", "kinds"))
         elif op == plays.STEP:
             reads.append("where the game's event scripts have %s play a movement, through EldenNet's devkit" % _plural(
                 sum(len(o["characters"]) for o in ops), "character that the job names", "characters that the job names"))
@@ -2408,8 +2426,8 @@ def columns_of(job: Job) -> dict[str, list[tuple[str, str]]]:
             tables[o["as"]] = list(talk_steps.COLUMNS)
         elif op == talk_ways.STEP:
             tables[o["as"]] = list(talk_ways.COLUMNS)
-        elif op in (movements.STEP, plays.STEP):
-            tables[o["as"]] = list(movements.COLUMNS if op == movements.STEP else plays.COLUMNS)
+        elif op in MOVES_COLUMNS:
+            tables[o["as"]] = list(MOVES_COLUMNS[op])
         elif op == "join_names":
             tables[o["as"]] = tables[o["rows"]] + list(JOIN_COLUMNS)
         elif op == "unused_names":

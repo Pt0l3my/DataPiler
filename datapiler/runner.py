@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Protocol, Sequence
 
 from . import catalogue, conversion, deleted, devkit, devkit_text, event_asks, events, fields, fileio, gamefiles, hardware, jobs
-from . import counts, fights, flags, heights, images, items, logbook, maptiles, movements, paths as paths_mod, places, plays, scripts, sevenzip, switches, talk_lists, talk_steps, talk_ways, talks, textures
+from . import counts, fights, flags, heights, images, items, logbook, maptiles, movements, paths as paths_mod, places, plays, scripts, sevenzip, switches, talk_lists, talk_steps, talk_ways, talks, textures, turnings
 from . import versions
 from . import derive as derive_mod
 from . import game as game_mod
@@ -72,11 +72,11 @@ LINK_WAITS = {
 }
 # S98 (DP36), S125 (DP52), S127 (DP54), S128 (DP55), S131 (DP57 to DP59), S132 (DP60), S134 (DP61), S146 (DP66): these wait while the game runs, and are stopped when it starts
 GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP, talk_ways.STEP, movements.STEP,
-               plays.STEP)
+               turnings.STEP, plays.STEP)
 # S130: these read the game in the folder set in Settings, so a job with one of them says at once when it isn't there
 READS_GAME = ("probe_exe", "read_text", "draw_heights", "draw_floor", "index_places", "read_fights", "read_flags",
               "read_switches", "read_asks", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP, talk_ways.STEP,
-              movements.STEP, plays.STEP)
+              movements.STEP, turnings.STEP, plays.STEP)
 FULL_PARAM = "NpcParam"              # S141: a param that always has rows, asked where another lists none
 NOT_LOADED = ("Smithbox lists no rows yet (asked for: %s), so its project isn't open there, or not loaded yet. Open your "
               "project in Smithbox, wait until its params show their rows, then start this job again")
@@ -91,7 +91,7 @@ UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tile
          "read_switches": "map numbers", "read_asks": "map numbers", "read_talks": "map numbers",
          "list_talks": "map numbers", "count_images": "kinds",
          **dict.fromkeys(counts.STEPS, "counts"), talk_steps.STEP: "lists", talk_ways.STEP: "lists",
-         movements.STEP: "bodies", plays.STEP: "map numbers"}
+         movements.STEP: "bodies", turnings.STEP: "bodies", plays.STEP: "map numbers"}
 MAPS_UNREAD = "maps_unread"         # S104: a share file's note, one of guard.LABELS
 ACTIVE = ("queued", "waiting", "running")
 
@@ -2076,6 +2076,8 @@ class Runner:
             return self._list_talk_ways(ctx, i, o)
         if op == movements.STEP:
             return self._list_movements(ctx, i, o)
+        if op == turnings.STEP:
+            return self._list_turnings(ctx, i, o)
         if op == plays.STEP:
             return self._list_plays(ctx, i, o)
         if op == "load_maps":
@@ -2834,6 +2836,42 @@ class Runner:
         ctx.tables[o["as"]] = (list(movements.COLUMNS), movements.settle(got))
         return len(asked), len(asked)
 
+    def _list_turnings(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
+        """S147 (DP67): which movements of a few bodies turn them on the spot. The log holds each body's counts, which bear out the leads
+        on how a movement's file is laid out, in words that a log pack doesn't leave out."""
+        self._safe_use_told()
+        n, asked, named = logbook.n, o["bodies"], o.get("movements", [])
+        ctx.on_op(i, "running", 0, len(asked), None)
+
+        def read(library: devkit_text.Library, exe: Path) -> turnings.Reading:
+            ctx.log.info("op %s list_turnings: EldenNet's reader (sha256 %s) looks for what takes %s kinds of body round on the spot", i,
+                         own(library.sha256[:12]), n(len(asked)))
+            return turnings.read(library, exe, asked, named, cancel=ctx.cancel, launch=self.devkit_helper,
+                                 progress=lambda done: ctx.on_op(i, "running", done, len(asked), None), game_running=self._game_runs)
+
+        got = self._read_devkit(turnings.TIMEOUT // 60, read)
+        reads, listed = [b.read for b in got.bodies], turnings.settle(got)
+        ctx.log.info("op %s list_turnings: game version %s; %s of %s archives opened; of %s bodies every file was read, of %s only some, "
+                     "and %s have none", i, own("v" + ".".join(str(x) for x in got.version) if got.version else "not known"),
+                     n(got.usable), n(got.archives), n(reads.count(movements.WHOLE)), n(reads.count(movements.IN_PART)),
+                     n(reads.count(movements.MISSING)))
+        for b in got.bodies:
+            c = b.count
+            if b.read == movements.IN_PART:
+                why = b.answer if b.answer != devkit_text.OK else c["why"]
+                ctx.log.info("op %s list_turnings: body %s: %s of %s files could not be read%s", i, n(b.number), n(c["unread"]),
+                             n(c["binders"]), own(" (" + devkit_text.words(why) + ")" if why != devkit_text.OK else ""))
+            if b.read != movements.MISSING:
+                ctx.log.info("op %s list_turnings: body %s: %s files, and %s more of the same; %s say how the body goes, %s say nothing of "
+                             "it, %s are not clear, %s are laid out in another way; %s last as long as their other numbers say; %s go "
+                             "round, wherever they end, and on the spot by how far %s to one side and %s to the other", i, n(b.number),
+                             n(c["files"]), n(c["again"]), n(c["read"]), n(c["still"]), n(c["unclear"]), n(c["other"]), n(c["agree"]),
+                             n(c["turned"]), own("/".join(str(x) for x in b.steps[:4])), own("/".join(str(x) for x in b.steps[4:])))
+        ctx.log.info("op %s list_turnings: %s on the spot in all; %s in the table, %s more the same as one of them, %s left out", i,
+                     n(listed.on_the_spot), n(listed.on_the_spot - listed.alike - listed.left), n(listed.alike), n(listed.left))
+        ctx.tables[o["as"]] = (list(turnings.COLUMNS), listed.rows)
+        return len(asked), len(asked)
+
     def _list_plays(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S146 (DP66): where the game's event scripts have a character that the job names play a movement or turn to somebody. The
         log holds counts only, and of the steps of other kinds which kinds they are: the two kinds are leads."""
@@ -2847,11 +2885,12 @@ class Runner:
         ctx.log.info("op %s list_plays: %s maps read, %s not; %s of %s characters asked about stand somewhere, with %s bodies; groups are "
                      "%s", i, n(len(got.maps) - len(refused)), n(len(refused)), n(len({r[2] for r in got.bodies})),
                      n(len(o["characters"])), n(len(got.bodies)), own("used" if got.grouped else "left out"))
-        ctx.log.info("op %s list_plays: of all steps gone through, whoever's, %s play a movement, %s turn a body, and %s of these have a "
-                     "named movement; %s are for a character asked about", i, n(got.total("played")), n(got.total("turned")),
+        # Words that no name in the game is likely to be: two lines about this stayed out of a log pack for theirs (en-0129).
+        ctx.log.info("op %s list_plays: whoever is meant, %s have a body move by a number and %s have it face another; %s hold a number "
+                     "asked for; %s are for characters asked about", i, n(got.total("played")), n(got.total("turned")),
                      n(got.total("named")), n(len(got.rows)))
-        ctx.log.info("op %s list_plays: %s rows, %s of them told: %s play a movement, %s turn to somebody, %s of these with no movement "
-                     "named, %s are steps of another kind; %s have a named movement", i, n(listed.found), n(len(listed.rows)),
+        ctx.log.info("op %s list_plays: %s found, %s in the table: %s by a number, %s facing another, %s of them without a number, %s of "
+                     "other kinds; %s hold a number asked for", i, n(listed.found), n(len(listed.rows)),
                      n(listed.hows[plays.PLAYS]), n(listed.hows[plays.TURNS]), n(listed.plain), n(listed.hows[plays.ELSE]),
                      n(listed.named))
         for (bank, kind), many in listed.kinds.most_common(places.MOST_TOLD):
@@ -3894,8 +3933,9 @@ class Runner:
                                                  "check_game_tiles", "unpack_game_file", "read_text",
                                                  "read_fights", "read_flags", "read_switches", "read_talks",
                                                  "read_asks", "list_talks", "count_images", *counts.STEPS,
-                                                 talk_steps.STEP, talk_ways.STEP, movements.STEP, plays.STEP):
-            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128, S131, S132, S134, S146: what fields, files or scripts are, never rows of a game table
+                                                 talk_steps.STEP, talk_ways.STEP, movements.STEP, turnings.STEP,
+                                                 plays.STEP):
+            return None               # S67, S73, S81, S101, S107, S118, S119, S123, S125 to S128, S131, S132, S134, S146, S147: what fields, files or scripts are, never rows of a game table
         src = ctx.sources.get(lin.source) if lin is not None and lin.source is not None else None
         if lin is None or src is None:
             return (None, 0, UNKNOWN_SOURCE)

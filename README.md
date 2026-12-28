@@ -367,8 +367,8 @@ shared then.
 - Of other projects' programs it runs only EldenNet's devkit: the tool in a job's `probe_exe` step, with the game closed
   (DP36), and the reader in Extract's Game text and Characters on maps rows and in
   a job's `index_places`, `read_fights`, `read_flags`, `read_switches`, `read_asks`, `read_talks`, `list_talks`,
-  `count_images`, `count_talks`, `count_voices`, `count_models`, `count_colours`, `count_speakers`, `list_talk_steps`, `list_talk_ways`, `list_movements` and `list_plays` steps
-  (DP39, DP43, DP44, DP50, DP52 to DP64). The tool comes from the folder you set. The reader comes with DataPiler's update (DP45). Each
+  `count_images`, `count_talks`, `count_voices`, `count_models`, `count_colours`, `count_speakers`, `list_talk_steps`, `list_talk_ways`, `list_movements`, `list_turnings` and `list_plays` steps
+  (DP39, DP43, DP44, DP50, DP52 to DP67). The tool comes from the folder you set. The reader comes with DataPiler's update (DP45). Each
   runs only once it matches its package's `SHA256SUMS`.
 - The game's text and data stay on your PC, in the **workspace** folder, which Settings refuses to put on a network
   share or a mapped network drive. What DataPiler writes for sharing, in the **share** folder, holds numbers, counts
@@ -407,7 +407,9 @@ shared then.
   and one marked `talk_ways` what the scripts ask last before such a step, or which step comes right after one of up to three kinds of
   question (`list_talk_ways`, DP61): whether the answer is to be the same, above or below, and the number, up to eight flags, and
   whether a line is spoken in between, 500 rows at most and under the same rules, one marked `movements` which of up to 60 animations that
-  the job names by their numbers up to 30 kinds of body have, and how long these last (`list_movements`, DP66), and one marked
+  the job names by their numbers up to 30 kinds of body have, and how long these last (`list_movements`, DP66), one marked
+  `turnings` which animations of up to 30 kinds of body turn it on the spot, how far, how far away they end and how long they last
+  (`list_turnings`, DP67), 400 rows at most and counts of the others, and one marked
   `script_plays` where the event scripts have a character that the job names play an animation or turn to somebody (`list_plays`, DP66),
   500 rows at most: numbers alone, and nothing of any other animation.
   Nothing else of a script is handed on. Each label lets through only its own tables. Extract's own share files hold counts only.

@@ -65,7 +65,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP64 (a): where the colours of the characters' models lie, as counts.
 - **Decided 2026-12-27.** DP65 (a): whether the game has silent sounds for its people's voices, as counts.
 - **Decided 2026-12-28.** DP66 (a): which bodies have the game's turning steps, and where its scripts have somebody play one.
-- **Open.** DP67 (which animations of a body turn it on the spot, whatever their numbers), recommended: yes. DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
+  DP67 (a): which animations of a body turn it on the spot, whatever their numbers.
+- **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
 ## DP51
@@ -1762,7 +1763,7 @@ human has none of these. Whether it has others, under numbers that nobody has na
 
 ## DP67
 
-**Which animations of a body turn it on the spot** · *2026-12-28 · Open*
+**Which animations of a body turn it on the spot** · *2026-12-28 · Decided: (a)*
 
 **Question.** May a job look which of a body's animations turn it on the spot, whatever their numbers are, and tell their numbers, how
 far each turns and how long it lasts?
@@ -1788,3 +1789,5 @@ the body as a whole moves and turns while it plays, apart from its limbs. That o
 **What it doesn't decide.** Whether EldenNet ever has somebody play such a step: that is a question of EldenNet's own (O261).
 
 **Follows from.** DP66, whose bounds say that nothing else of an animation is read; EldenNet's O261.
+
+**Decided 2026-12-28: (a).** The owner's words: "Allow wider look".

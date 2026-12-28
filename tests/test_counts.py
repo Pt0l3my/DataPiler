@@ -62,7 +62,9 @@ GIVEN = {
                           tally(18, (2, 1), (11, 11)), tally(18, (2, 3), (2, 2)), tally(18, (2, 4), (30, 30)), tally(18, (3, 1), (90,)),
                           tally(18, (4, 27, 1), (6, 5)), tally(18, (5, 1, 56), (190,)),
                           tally(19, (0, 4), (20,)), tally(19, (1, -1, 0, 1), (17, 0, 17)), tally(19, (4, 2), (3,)),
-                          tally(19, (10, 3), (4,)), tally(19, (10, 3, 0, 1), (5,)), tally(19, (10, 5), (8,)), tally(19, (10, 10, 0, 2), (2,))]},
+                          tally(19, (10, 3), (4,)), tally(19, (10, 3, 0, 1), (5,)), tally(19, (10, 5), (8,)), tally(19, (10, 10, 0, 2), (2,)),
+                          tally(3, (1, 1, 1), (9_000, 0, 8_000)), tally(3, (1, 119, 1), (4_000, 0, 0, 0, 0, 950)),
+                          tally(3, (1, 120, 1), (950, 0, 0, 0, 0, 950))]},
     "voices": {"asked": [MAPS, LINES, [], THEIRS],
                "tallies": [tally(20, n=(140, 1)), tally(24, n=(9_000, 20, 0, 9_000, 6, 3)), tally(28, n=(200, 199)),
                            tally(29, n=(2, 2, 2, 2, 1, 1)), tally(29, (1,), (1, 1, 1, 1, 1, 1)), tally(30, (1,), (3,)),
@@ -219,6 +221,7 @@ class CountsTest(tt.ReaderBase):
                       "answers a line is said",
                       "263 scripts come back to the talk's key without a line; 201 of them say one with other flags alone, 13 with an "
                       "answer changed too; 4 were given up before all was tried",
+                      "1,900 numbers that 2 kinds of steps are given are those of a part of the same script",
                       "of the others 17 come to a place with a way on to a line, the nearest 3 steps before it; 2 have none",
                       "140 banks, 1 of them could not be read", "3 voices named by rows of the talk sheet, 2 of them lead to a "
                       "recording that can be read; 2 people were asked about, 1 of them have enough",

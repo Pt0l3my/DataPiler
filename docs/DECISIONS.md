@@ -1478,6 +1478,11 @@ question. How many flags that took is counted, and never which. It runs in en-01
 the way on and on the way that is taken instead, the small numbers that their answers are held against, and the kinds of step done there.
 The place itself isn't told, nor the order of the steps: that would be another question. It runs in en-0126.
 
+**Later (2026-12-28, en-0126).** In none of the 263 does any way lead from where the runs come to a line. LIKELY the scripts begin the parts
+where the lines lie by a number, which the reader took for nothing. 0.2.81 (S144) holds a reader that begins them. To bear that out it
+counts one thing more of the numbers that a kind of step is given, beside how many are rows or texts: how many are the number of a part
+of the same script. It is a count alone, and no such number is told. It runs in en-0127.
+
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59

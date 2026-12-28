@@ -3,6 +3,14 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.81 - 2026-12-28
+
+- The reader knows how a talk script begins its numbered parts, where LIKELY most of what somebody says lies: until now it passed them by.
+  `count_talks` also tells how many of the numbers that the scripts' steps are given belong to such a part of the same script (S144), and
+  the log says it in one line. It asks for nothing new (DP58): counts alone, no text, no line's number, no flag's number, no script's
+  and no part's.
+- Holds the reader devkit.32 (interface 25).
+
 ## 0.2.80 - 2026-12-28
 
 - `count_talks` tells where the scripts stop that nothing brings to a line (S143): how many steps before one, which kinds of question the

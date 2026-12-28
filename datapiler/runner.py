@@ -2805,6 +2805,9 @@ class Runner:
         ctx.log.info("op %s count_talks: %s scripts come to where they ask for the talk's key; %s questions have an answer while nothing "
                      "happens, %s of them another one than alone", i, n(sum(t[5] for t in settled if t[1] == counts.TALK_KEY)),
                      n(len(settled)), n(sum(t[6] for t in settled)))
+        # S144: the parts of a script, which it begins by their numbers.
+        ctx.log.info("op %s count_talks: %s numbers that %s kinds of steps are given are those of a part of the same script", i,
+                     n(sum(t[10] for t in got.of(3))), n(len({t[1:3] for t in got.of(3) if t[10]})))
         # What follows the talk's key: by the turn of its stir, with every flag clear, the flags in one of seven ways (S131).
         key = next((t[8] for t in got.of(11) if t[1:3] == (counts.TALK_KEY, 1)), 0)
         said = [t for t in got.of(13) if t[1:3] == (key, 0)] if key else []

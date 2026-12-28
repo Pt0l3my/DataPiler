@@ -91,13 +91,15 @@ def read(library: devkit_text.Library, executable: Path, maps: Sequence[int], ro
     """`maps` as scripts.candidates gives them. progress(numbers asked for, of twice as many as there are maps). Raises as
     scripts.read, and DevkitError when the characters have more numbers than one reading looks for."""
     return devkit_text.session(library, executable, {"scripts": list(maps), "characters": list(rows)},
-                               lambda stream: _frames(stream, len(maps), frozenset(rows), progress), cancel=cancel,
+                               lambda stream: frames(stream, len(maps), frozenset(rows), progress), cancel=cancel,
                                timeout=TIMEOUT, launch=launch)
 
 
-def _frames(stream, asked: int, rows: frozenset[int], progress: Callable[[int], None]) -> Reading:
+def frames(stream, asked: int, rows: frozenset[int], progress: Callable[[int], None], record: scripts.Record = RECORD) -> Reading:
+    """The bodies of the characters asked about, and then what the scripts have for them: records of `record`, with the number of a
+    body or a group behind the map's. plays.py reads the steps that have a body play a movement in the same way."""
     out = Reading()
-    steps = devkit_text.steps(stream, (b"B", RECORD.letter))
+    steps = devkit_text.steps(stream, (b"B", record.letter))
     now: list[tuple] = []
     for kind, data in steps:
         if kind == b"B":
@@ -135,27 +137,32 @@ def _frames(stream, asked: int, rows: frozenset[int], progress: Callable[[int], 
         return out
     numbers = {n for r in out.bodies for n in (r[1], *r[4:])}
 
-    def known(switches: Iterator[tuple]) -> Iterator[tuple]:
-        for kind, data in switches:
-            if kind == RECORD.letter and any(r[1] not in numbers for r in RECORD.layout.iter_unpack(data)):
+    def known(given: Iterator[tuple]) -> Iterator[tuple]:
+        for kind, data in given:
+            if kind == record.letter and any(r[1] not in numbers for r in record.layout.iter_unpack(data)):
                 raise _Wrong                         # a body nobody asked about
             yield kind, data
 
-    scripts.gather(known(steps), RECORD, lambda done: progress(asked + done), out)
+    scripts.gather(known(steps), record, lambda done: progress(asked + done), out)
+    return out
+
+
+def whose(got: Reading) -> dict[int, set[tuple[int, int]]]:
+    """For the number of a body or a group, the bodies it stands for, each with its row in the table of characters."""
+    out: dict[int, set[tuple[int, int]]] = {}
+    for _map, entity, row, _type, *groups in got.bodies:
+        for n in (entity, *(groups if got.grouped else ())):
+            if n:
+                out.setdefault(n, set()).add((entity, row))
     return out
 
 
 def settle(got: Reading) -> list[tuple]:
     """The rows as COLUMNS, each once, by map, body, event."""
-    whose: dict[int, set[tuple[int, int]]] = {}
-    for _map, entity, row, _type, *groups in got.bodies:
-        for n in (entity, *(groups if got.grouped else ())):
-            if n:
-                whose.setdefault(n, set()).add((entity, row))
-    out = set()
+    by_number, out = whose(got), set()
     for map_, body, event, on, after, asks, ways, *numbers in got.rows:
         asked = [n for flag in zip(numbers[:ASKS], numbers[ASKS:2 * ASKS], numbers[2 * ASKS:]) for n in flag]
-        for entity, row in whose.get(body, ()):
+        for entity, row in by_number.get(body, ()):
             out.add((scripts.map_of(map_), entity, row, event, bool(on), after in (NOTHING, TIME),
                      asks if asks <= ASKS else TOO_MANY, ways, *asked))
     return sorted(out)

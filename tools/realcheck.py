@@ -44,7 +44,8 @@ def writers(checkout: Path):
     return module
 
 
-def write_game(w, folder: Path, characters: list[int], flags: list[int], named: list[int], people: list[int]) -> None:
+def write_game(w, folder: Path, characters: list[int], flags: list[int], named: list[int], people: list[int],
+               bodies: list[int], movements: list[int]) -> None:
     h, rng = w.helpers(), random.Random(3)
     key = h.pair(rng)
     files = {**w.LAND, **w.CAVE_FILES, **{p.replace("m60", "m61"): c for p, c in w.LAND.items()}}
@@ -83,7 +84,19 @@ def write_game(w, folder: Path, characters: list[int], flags: list[int], named: 
     first, second = (*flags, 5, 6)[:2]
     asks = (62, [(1003, 2, struct.pack("<BBBxI", 1, 1, 0, 3_443)), (2003, 66, struct.pack("<III", 0, first, 1))], [])
     files["/event/m13_00_00_00.emevd.dcx"] = w.script([
-        (0, [*w.SWITCHING[0][1], (2000, 0, struct.pack("<2I", 0, 62))], []), *w.SWITCHING[1:], asks])
+        (0, [*w.SWITCHING[0][1], (2000, 0, struct.pack("<2I", 0, 62)), (2000, 0, struct.pack("<2I", 0, 63))], []),
+        *w.SWITCHING[1:], asks,
+        # and one of them plays a movement that is asked about, plays another, and turns to somebody without one
+        (63, [(2003, 18, struct.pack("<Ii3Bx", 12_080_700, (*movements, 90_100)[0], 0, 0, 0)),
+              (2003, 18, struct.pack("<Ii3Bx", 12_080_700, 90_101, 0, 0, 0)),
+              (2004, 14, struct.pack("<IIiB3x", 12_080_700, 10_000, -1, 1))], [])])
+    if bodies and movements:                                # the first body has the first two, the second one as another
+        own, more = (*movements, movements[0])[:2]
+        files["/chr/c%04d.anibnd.dcx" % bodies[0]] = h.binder([
+            ("x\\a%03d_%06d.hkx" % divmod(n, 1_000_000), w.movement(31 * (k + 1))) for k, n in enumerate((own, more))])
+        files["/chr/c%04d.anibnd.dcx" % bodies[-1]] = h.binder([
+            ("x\\a%02d.tae" % (own // 1_000_000), w.movement_table([(own % 1_000_000, 1, 0, own % 1_000_000 + 1)])),
+            ("x\\a%03d_%06d.hkx" % divmod(own + 1, 1_000_000), w.movement(61))])
     talks = [w.talk_script([([(w.is_set(3_443), 1), (w.is_set(3_473), 2), (w.plain(1), 3)], []),
                             ([(w.is_set(3_453), 3), (w.plain(1), 2)], []), ([], [w.set_flag(first, 1)]), ([], [])]),
              w.talk_script([([(w.is_set(3_443), 1), (w.plain(1), 2)], []), ([], [w.set_flag(3_443, 1)]),
@@ -181,7 +194,9 @@ def main() -> int:
             named, flags, talks = ([n for o in json.loads(self.path.read_bytes())["ops"] for n in o.get(k, ())]
                                    for k in ("characters", "flags", "talks"))
             people = [t for o in json.loads(self.path.read_bytes())["ops"] for x in o.get("people", ()) for t in x]
-            write_game(w, self.game_dir, named, flags, talks, sorted(set(people)))
+            bodies, moves = ([n for o in json.loads(self.path.read_bytes())["ops"] for n in o.get(k, ())]
+                             for k in ("bodies", "movements"))
+            write_game(w, self.game_dir, named, flags, talks, sorted(set(people)), bodies, moves)
             self.put_library(body=a.library.read_bytes())
             raw = self.path.read_bytes()
             job = json.loads(raw)

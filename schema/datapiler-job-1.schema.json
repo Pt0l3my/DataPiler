@@ -102,6 +102,12 @@
             "$ref": "#/$defs/op_list_talk_ways"
           },
           {
+            "$ref": "#/$defs/op_list_movements"
+          },
+          {
+            "$ref": "#/$defs/op_list_plays"
+          },
+          {
             "$ref": "#/$defs/op_read_map_tiles"
           },
           {
@@ -2017,6 +2023,88 @@
         }
       ]
     },
+    "op_list_movements": {
+      "type": "object",
+      "description": "Which of the movements that the job names the game's characters have, and how long they last, looked up through EldenNet's devkit in the player's own game; waits while the game runs, and needs no Smithbox. bodies: up to 30 numbers in the names of characters' models (0 for the human one). movements: up to 60 numbers, each a movement's set times a million and its number in the set, with those of list_plays. Makes a table of numbers: for each body a row of its own with movement -1 and read (0: it has no such file, 1: every one was read, 2: some could not be, and it may have more than is told), and a row for each named movement that it has: file (true: a file of its own), entry (what the body's tables say: 0 nothing, 1 it stands for itself, 2 it moves as another does, 3 it is another, 4 not known), lasts (milliseconds, 0 when no file says it) and by_other (true: that is the other's). Nothing of any other movement is told but counts in the log. A share file of it needs the note movements (DP66).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "bodies",
+        "movements"
+      ],
+      "properties": {
+        "op": {
+          "const": "list_movements"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "bodies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+          }
+        },
+        "movements": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 60,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          }
+        }
+      }
+    },
+    "op_list_plays": {
+      "type": "object",
+      "description": "Where the event scripts of the player's own game have a character that the job names by its row in the table of characters play a movement or turn to somebody, read through EldenNet's devkit; waits while the game runs, and needs no Smithbox. movements: up to 60 numbers as in list_movements, and with its own. Makes a table of numbers, a row for each step and each body of these characters that it is for: map (0 for the script that belongs to none), event, entityId (0 for a body without a number of its own), npcParamId, how (1: plays a movement, 2: turns to somebody, 3: a step of another kind that holds one of these bodies and one of the named movements), movement (-1 or 0 for a turn that names none), target (the number of whom it turns to, 0 for none) and named (true: the movement is one of the job's). Turns stand first, then the named movements, then the others; at most 500 rows, and the log counts the rest. What the game's own program or a talk script has a body play isn't seen. A share file of it needs the note script_plays (DP66).",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "as",
+        "characters",
+        "movements"
+      ],
+      "properties": {
+        "op": {
+          "const": "list_plays"
+        },
+        "as": {
+          "$ref": "#/$defs/table"
+        },
+        "characters": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "movements": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 60,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          }
+        }
+      }
+    },
     "op_read_map_tiles": {
       "type": "object",
       "description": "The map tiles exported from Smithbox's Texture Viewer, found anywhere in DataPiler's folder (its environment, logs, update downloads and Deleted bin left out): one row per distinct tile and size, with sheet, level, x, y and code from the file's name, width and height from its header, and copies. No image is decoded. The table may go to a share file.",
@@ -2383,7 +2471,9 @@
               "colour_counts",
               "speaker_counts",
               "talk_steps",
-              "talk_ways"
+              "talk_ways",
+              "movements",
+              "script_plays"
             ]
           }
         }

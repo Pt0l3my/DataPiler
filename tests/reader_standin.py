@@ -16,6 +16,8 @@ map that is not in it is not there. "bodies": {"<map's number>": {"answer", "cha
 entity, number, after], ...], "flags": [[flag, event, sets, how, kind, first, last], ...], "ranges", "odd_ranges": numbers, "switches":
 [[body, event, on, after, asks, ways, eight flags, eight set, eight clear], ...]}}, likewise; of its flags and switches those are handed
 over that were asked for; "sets": [[step, flag, event, on, how, after, ways, asks, ask, set, clear], ...], the same.
+"plays": [[body, event, bank, kind, movement, target], ...] in there, the same; and "movements": {"<a body's number>": {"answer": a number, "count":
+the numbers of en_dk_movement_count, "has": {"<movement>": [file, entry, lasts, by]}}}, a body that is not in it having no such file.
 "talks": {"<map's number>": {"answer", "unread", "amiss", "odd": numbers; "head", "takers", "odd_at", "differs", "came_to":
 numbers; "steps": [[talk, step, flag, on, ways, asks, ask, set, clear], ...], "flags": [[talk, turn, flag, does], ...]}},
 likewise; a step or turn 0 says that a talk is there.
@@ -74,7 +76,7 @@ class Library:
                 setattr(self, name, Call(getattr(self, name)))
 
     def en_dk_abi(self):
-        return self.plan.get("abi", 26)
+        return self.plan.get("abi", 27)
 
     def en_dk_open(self, executable, game, about):
         with open(executable.decode("utf-8"), "rb") as f:      # its path arrived whole
@@ -201,6 +203,32 @@ class Library:
 
         return self._script(game, number, context, self.switch, records, take, count._obj, (
             ("switches", 50), ("unreached", 1), ("jumps", 70), ("lost_jumps", there.get("lost_jumps", 2)), ("passed_over", 3)))
+
+    def en_dk_plays(self, game, number, wanted, wanted_count, movements, movement_count, take, context, count):
+        assert 0 < wanted_count <= 8192 and 0 < movement_count <= 64
+        asked, moves = [wanted[k] for k in range(wanted_count)], [movements[k] for k in range(movement_count)]
+        assert asked == sorted(set(asked)) and asked[0] > 0
+        return self._script(game, number, context, self.play, lambda t: [
+            p for p in t.get("plays", []) if t.get("stray") or (p[0] in asked and (p[2:4] in ([2003, 18], [2004, 14]) or p[4] in moves))],
+            take, count._obj, (("played", 90), ("turned", 40), ("named", 6)))
+
+    def en_dk_movements(self, game, character, wanted, wanted_count, take, context, count):
+        assert game.value == 1 and character < 10_000 and 0 < wanted_count <= 64
+        time.sleep(self.plan.get("sleep", 0))
+        there = self.plan.get("movements", {}).get(str(character))
+        if there is None:
+            return 1
+        c = count._obj
+        for (name, _), value in zip(c._fields_, there["count"]):
+            setattr(c, name, value)
+        if there.get("answer", 0):
+            return there["answer"]
+        for k in range(wanted_count):
+            its = there["has"].get(str(wanted[k]), [0, 0, 0, 0])
+            movement = self.movement(wanted[k], *its)
+            if take(context, ctypes.addressof(movement)):
+                return 10
+        return 0
 
     def en_dk_sets(self, game, number, wanted, wanted_count, take, context, count):
         assert 0 < wanted_count <= 1024
@@ -472,6 +500,7 @@ def play(helper, plan: dict) -> None:
     Library.form, Library.tally, Library.named_step = helper._Form, helper._Tally, helper._NamedStep
     Library.talk_way = helper._TalkWay
     Library.body, Library.switch, Library.talk = helper._Body, helper._Switch, helper._Talk
+    Library.play, Library.movement = helper._Play, helper._Movement
     Library.set, Library.talk_flag = helper._Set, helper._TalkFlag
 
 

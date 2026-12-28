@@ -3,6 +3,15 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.83 - 2026-12-28
+
+- Two new steps, for finding out which people the game itself gives real steps for a turn (DP66, S146). `list_movements` asks which of up to
+  60 numbers of animations the bodies of up to 30 kinds have, and how long these last; `list_plays` asks where the game's event
+  scripts have a character that the job names play an animation or turn to somebody. Numbers alone, of what the job names: nothing else of an
+  animation is told, and no text is read. Both wait while the game runs, and their share files need the notes `movements` and
+  `script_plays`.
+- Holds the reader devkit.34 (interface 27).
+
 ## 0.2.82 - 2026-12-28
 
 - The reader no longer gives up on a talk script that begins one of its numbered parts again while that part is still going: LIKELY why 50 of

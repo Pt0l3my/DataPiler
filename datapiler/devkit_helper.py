@@ -13,14 +13,16 @@ In: one line of JSON, {"library": full path, "executable": full path} and what t
 packs of a kind may be opened, for how many images have which form; or "count", "talks", "voices", "models" or "colours", with
 "candidates" (the numbers that a map with talk scripts can have), "lines" (the talk sheet's rows, each with two voices),
 "people" (each a person's number and a talk's) and "answers" (tables of the texts that an answer has), or with "most", how
-many characters' models may be opened (DP57 to DP59). "workers": how many threads may read maps,
+many characters' models may be opened (DP57 to DP59); or "bodies" and "movements", numbers of characters' models and of movements, for
+which of these the bodies have, and "movements" with "scripts" and "characters" for where the scripts have one of these play (DP66). "workers": how many threads may read maps,
 scripts and pictures at a time (DP51); what goes out is the same, and in the same order, with one thread or with many.
 Out: frames, each `<cI` (a kind, a length) and its bytes. `J`: JSON, one step of the reading (`_Out.step`); `T`: texts,
 each `<IiI` (table, number, the text's bytes or NONE) and its UTF-8; `P`: places, each the map's number and the
 library's en_dk_place as it is; `M`: the library's en_dk_mask of every place of the level, as they are; `I`: one
 picture, TILE (its column, row and pieces, the library's answer, its width and height) and its pixels; `G`: the library's
 en_dk_tile_ground of every tile, `H`: a sheet's heights, `W`: whose ground was read at each of them, `C`: the library's
-en_dk_cell of a floor, `N`: its en_dk_form of a kind of images, `A`: its en_dk_tally of a count, all as they are.
+en_dk_cell of a floor, `N`: its en_dk_form of a kind of images, `A`: its en_dk_tally of a count, `Y`: a map's number and
+its en_dk_play of a script, `V`: a body's number and its en_dk_movement, all as they are.
 
 It reads through the library alone, writes no file, and reports no path and no message of Python's: a fault of its own is
 the name of the exception's class."""
@@ -35,7 +37,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-ABI = 26                                 # EN_DK_ABI of eldennet_devkit.h
+ABI = 27                                 # EN_DK_ABI of eldennet_devkit.h
 OK, NOT_FOUND, TOO_LARGE = 0, 1, 6       # its answers, of which this file reads three
 HEAD = struct.Struct("<cI")
 RECORD = struct.Struct("<IiI")
@@ -116,6 +118,27 @@ class _SwitchCount(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
         "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
         "cut_short", "switches", "unreached", "jumps", "lost_jumps", "passed_over")] + [("header", ctypes.c_uint32 * 16)]
+
+
+class _Play(ctypes.Structure):
+    _fields_ = [*((name, ctypes.c_uint32) for name in ("body", "event", "bank", "kind")), ("movement", ctypes.c_int32),
+                ("target", ctypes.c_uint32)]
+
+
+class _PlayCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "version", "events", "steps", "amiss", "shared", "shared_amiss", "given", "runs", "lost", "short_of", "odd",
+        "cut_short", "played", "turned", "named")] + [("header", ctypes.c_uint32 * 16)]
+
+
+class _Movement(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("number", "file", "entry", "lasts", "by")]
+
+
+class _MovementCount(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in (
+        "binders", "split", "by_set", "unread", "why", "files", "agree", "tables", "tables_amiss", "entries", "looked",
+        "silent")]
 
 
 class _Talk(ctypes.Structure):
@@ -268,6 +291,8 @@ _TakeFight = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeBody = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeSwitch = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakePlay = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+_TakeMovement = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTalk = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeSet = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
 _TakeTalkFlag = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
@@ -362,6 +387,13 @@ def _declare(lib) -> None:
         lib.en_dk_switches.restype = ctypes.c_int32
         lib.en_dk_switches.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                        _TakeSwitch, ctypes.c_void_p, ctypes.POINTER(_SwitchCount)]
+        lib.en_dk_plays.restype = ctypes.c_int32
+        lib.en_dk_plays.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                    ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32, _TakePlay, ctypes.c_void_p,
+                                    ctypes.POINTER(_PlayCount)]
+        lib.en_dk_movements.restype = ctypes.c_int32
+        lib.en_dk_movements.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
+                                        _TakeMovement, ctypes.c_void_p, ctypes.POINTER(_MovementCount)]
         lib.en_dk_talks.restype = ctypes.c_int32
         lib.en_dk_talks.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32,
                                     ctypes.c_uint32, _TakeTalk, ctypes.c_void_p, ctypes.POINTER(_TalkCount)]
@@ -512,7 +544,7 @@ def read(ask: dict, out: _Out) -> None:
     game = ctypes.c_void_p()
     about = _About()
     answer = int(lib.en_dk_open(ask["executable"].encode("utf-8"), ctypes.byref(game), ctypes.byref(about)))
-    many = any(k in ask for k in ("maps", "scripts", "talks", "sheet"))
+    many = any(k in ask for k in ("maps", "scripts", "talks", "sheet", "bodies"))
     games = _again(lib, game, int(ask.get("workers", 1)) if many else 1) if answer == OK else []
     out.step("open", answer=answer, version=list(about.version) if about.has_version else None,
              archives=int(about.archives), usable=int(about.usable), oodle=int(about.oodle), threads=len(games))
@@ -523,8 +555,10 @@ def read(ask: dict, out: _Out) -> None:
             _count(lib, game, ask, out)
         elif "maps" in ask:
             _places(lib, games, ask["maps"], int(ask["types"]), out)
+        elif "bodies" in ask:
+            _movements(lib, games, ask["bodies"], ask["movements"], out)
         elif "characters" in ask:
-            _switches(lib, games, ask["scripts"], ask["characters"], out)
+            _switches(lib, games, ask["scripts"], ask["characters"], ask.get("movements"), out)
         elif "sets" in ask:
             _sets(lib, games, ask["scripts"], ask["sets"], out)
         elif "named" in ask:
@@ -588,9 +622,9 @@ def _flags(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> N
           lib.en_dk_flags(game, number, numbers, len(wanted), callback, room, count), out)
 
 
-def _switches(lib, games: list, maps: list[int], rows: list[int], out: _Out) -> None:
+def _switches(lib, games: list, maps: list[int], rows: list[int], movements: "list[int] | None", out: _Out) -> None:
     """The bodies of these rows on every map, and then each script's steps that switch one of them, or a group that one of
-    them belongs to, on or off."""
+    them belongs to, on or off; or with `movements` those that have one play a movement or turn (DP66)."""
     named: set[int] = set()
 
     def seen(data: bytes) -> None:
@@ -606,8 +640,39 @@ def _switches(lib, games: list, maps: list[int], rows: list[int], out: _Out) -> 
     if not named or len(named) > BODIES_MOST:
         return
     numbers = (ctypes.c_uint32 * len(named))(*sorted(named))
+    if movements is not None:
+        moves = (ctypes.c_uint32 * len(movements))(*movements)
+        _maps(lib, games, maps, b"Y", "script", _Play, _TakePlay, _PlayCount, lambda game, number, callback, room, count:
+              lib.en_dk_plays(game, number, numbers, len(numbers), moves, len(movements), callback, room, count), out)
+        return
     _maps(lib, games, maps, b"S", "script", _Switch, _TakeSwitch, _SwitchCount, lambda game, number, callback, room, count:
           lib.en_dk_switches(game, number, numbers, len(numbers), callback, room, count), out)
+
+
+def _movements(lib, games: list, bodies: list[int], wanted: list[int], out: _Out) -> None:
+    """Which of the movements `wanted` each of these bodies has, and the counts of what was looked through (DP66)."""
+    numbers = (ctypes.c_uint32 * len(wanted))(*wanted)
+
+    def made(game):
+        def one(body: int) -> tuple:
+            raised: list[BaseException] = []
+            records: list[bytes] = []
+            take = _TakeMovement(_guarded(
+                lambda _context, one: records.append(ctypes.string_at(one, ctypes.sizeof(_Movement))), raised))
+            count = _MovementCount()
+            answer = int(lib.en_dk_movements(game, body, numbers, len(wanted), take, None, ctypes.byref(count)))
+            if raised:
+                raise raised[0]
+            return body, records, answer, {name: int(getattr(count, name)) for name, _ in _MovementCount._fields_}
+        return lambda some: [one(body) for body in some]
+
+    def hand(got) -> None:
+        body, records, answer, count = got
+        for data in records:
+            out.add(b"V", MAP.pack(body) + data)
+        out.step("movements", body=body, answer=answer, **count)
+
+    _each(games, bodies, 1, made, hand)
 
 
 def _talks(lib, games: list, maps: list[int], wanted: list[int], out: _Out) -> None:

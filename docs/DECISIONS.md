@@ -64,7 +64,8 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-26.** DP63 (a): that count once more, which also says why the expansion's lines find no recording.
   DP64 (a): where the colours of the characters' models lie, as counts.
 - **Decided 2026-12-27.** DP65 (a): whether the game has silent sounds for its people's voices, as counts.
-- **Open.** DP66 (which bodies have the game's turning steps, and where its scripts have somebody play one), recommended: yes. DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
+- **Decided 2026-12-28.** DP66 (a): which bodies have the game's turning steps, and where its scripts have somebody play one.
+- **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
 ## DP51
@@ -1727,7 +1728,7 @@ proposal 0013 §21.12 and its log (y1.193).
 
 ## DP66
 
-**Which bodies have the game's turning steps** · *2026-12-28 · Open*
+**Which bodies have the game's turning steps** · *2026-12-28 · Decided: (a)*
 
 **Question.** May a job look up which of the people's bodies have the game's own turning steps, and where the game's scripts make one of them play one?
 
@@ -1739,13 +1740,19 @@ that way stands in the scripts of its maps. DP60 covers only the talk scripts, a
 
 **Options.**
 - **(a) Yes (recommended).** A job names at most 30 kinds of body and at most 60 numbers of animations. For each body: yes or no, its file
-  could be read, which of the named numbers it has, and how long those last, where the file says it. And for the steps of the maps' scripts that have one of EldenNet's people play an
-  animation: the map, the event, the person, the animation and its target, at most 500 rows. Numbers only. Nothing else of an
-  animation is read, no list of what a body has beyond the numbers named, no text; on the owner's PC with the game closed, and the share file for
-  research and never committed.
+  could be read, which of the named numbers it has, and how long those last, where the file says it. And for the steps of
+  the maps' scripts that have one of EldenNet's people play an animation: the map, the event, the person, the animation and
+  its target, at most 500 rows. Numbers only. Nothing else of an animation is read, no list of what a body has beyond the
+  numbers named, no text; on the owner's PC with the game closed, and the share file for research and never committed.
 - **(b) Only the bodies.** Then where the game does it is looked for in play.
 - **(c) No.** The test in the game tries the four numbers on each body, one after the other.
 
 **What it gives up.** Numbers of bodies, people and animations leave the PC.
 
 **Follows from.** DP53, DP57 and DP60, whose bounds say that anything else needs asking; EldenNet's O261.
+
+**Decided 2026-12-28: (a).** The owner's words: "Allow turning steps".
+
+**As built, 2026-12-28 (S146).** Two steps, `list_movements` and `list_plays`, with the labels `movements` and `script_plays`. The reader looks
+where the files are expected and tells what it couldn't read; the log's counts of all bodies together bear that out. A turn to somebody is
+told whether it names an animation or not, since that is where the game itself turns one of these people.

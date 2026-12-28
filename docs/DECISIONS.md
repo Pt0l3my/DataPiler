@@ -1468,6 +1468,11 @@ in finer steps.
 answers that lead on only together, and where a script still stops it counts, within these bounds, which kinds of question it asks there
 and the small numbers that their answers are held against. It runs in en-0117, beside DP63's count.
 
+**Later (2026-12-28).** In en-0124, with the mended reader, 276 of the 365 scripts came to where they ask for the talk's key, and 263 of
+those came back to it without a line. 0.2.79 (S142) counts why, within these bounds: which kinds of question are asked and which kinds of
+step are done on that way round, in how many scripts; and in how many a line comes with other flags, or with another answer to a kind of
+question. How many flags that took is counted, and never which. It runs in en-0125.
+
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59

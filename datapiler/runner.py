@@ -2813,6 +2813,12 @@ class Runner:
                      "behind %s of %s answers a line is said", i, n(sum(sum(t[6:9]) for t in said)), n(sum(t[5] for t in said)),
                      n(sum(t[5] for t in got.of(12) if key and t[1:4] == (key, 0, 9))),
                      n(sum(sum(t[6:9]) for t in behind)), n(sum(sum(t[5:9]) for t in behind)))
+        # S142: of the scripts that come back to the key without a line, what brings one: flags alone, or an answer changed too.
+        sought = {t[1:3]: t[5:] for t in got.of(counts.SOUGHT) if t[1] in (0, 2)}
+        silent, *by = (sought.get(k, (0,) * 6) for k in ((0, 0), (2, 0), (2, 1), (2, 2), (2, 3)))
+        ctx.log.info("op %s count_talks: %s scripts come back to the talk's key without a line; %s of them say one with other flags alone, "
+                     "%s with an answer changed too; %s were given up before all was tried", i, n(silent[0]), n(by[0][0]),
+                     n(sum(x[0] for x in by[1:])), n(silent[2]))
 
     @staticmethod
     def _voices_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:

@@ -3,6 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.79 - 2026-12-28
+
+- `count_talks` looks further into the scripts that come back to the talk's key without a line (S142): with which flags, or with which
+  other answer to a question, each of them says one, and in how many scripts that was enough. The log says it in one line. It asks for
+  nothing new (DP58): counts alone, no text, no line's number, no flag's number and no script's.
+- Holds the reader devkit.30 (interface 23).
+
 ## 0.2.78 - 2026-12-28
 
 - A job no longer goes on when Smithbox lists no rows because its project isn't open or not loaded yet (S141). It stops at once and says

@@ -1739,9 +1739,9 @@ that way stands in the scripts of its maps. DP60 covers only the talk scripts, a
 
 **Options.**
 - **(a) Yes (recommended).** A job names at most 30 kinds of body and at most 60 numbers of animations. For each body: yes or no, its file
-  could be read, and which of the named numbers it has. And for the steps of the maps' scripts that have one of EldenNet's people play an
-  animation: the map, the event, the person, the animation and its target, at most 500 rows. Numbers only. Nothing of an animation itself
-  is read, no list of what a body has beyond the numbers named, no text; on the owner's PC with the game closed, and the share file for
+  could be read, which of the named numbers it has, and how long those last, where the file says it. And for the steps of the maps' scripts that have one of EldenNet's people play an
+  animation: the map, the event, the person, the animation and its target, at most 500 rows. Numbers only. Nothing else of an
+  animation is read, no list of what a body has beyond the numbers named, no text; on the owner's PC with the game closed, and the share file for
   research and never committed.
 - **(b) Only the bodies.** Then where the game does it is looked for in play.
 - **(c) No.** The test in the game tries the four numbers on each body, one after the other.

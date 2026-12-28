@@ -162,7 +162,7 @@ class ReadFightsTest(tt.ReaderBase):
         self.run_it()
         self.assertEqual(json.loads((self.p.share / "en-0910-fights.json").read_text("utf-8"))["notes"],
                          ["great_fights", "maps_unread"])
-        self.assertIn("a script was not read (%s); its header's numbers: 3 144 9 0 0" % devkit_text.words(7), self.said(seq))
+        self.assertIn("a script was not read (%s); the numbers it begins with: 3 144 9 0 0" % devkit_text.words(7), self.said(seq))
         self.plan({"tables": {}, "scripts": {str(SQUARE): {"answer": 7, "fights": []}}})
         self.assertIn(devkit_text.words(7), json.dumps(self.run_it(name="en-0911-none", state="failed")))
         self.plan({"tables": {}})

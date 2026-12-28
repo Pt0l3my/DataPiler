@@ -3,6 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.85 - not released yet
+
+- Save logs and a job's 7z keep the lines they lost for a word of DataPiler's own (S148). A line is left out when one of the game's texts stands
+  anywhere in it, inside a word too, and two words of ours held one. The lines of `list_turnings`, `list_movements`, `list_plays`,
+  `read_switches`, `count_voices`, `count_speakers` and three others are worded anew, and a test keeps both words out of every line. The
+  rule on names itself is unchanged.
+
 ## 0.2.84 - 2026-12-28
 
 - A new step, `list_turnings`, for finding out which animations turn somebody on the spot, whatever their numbers are (DP67, S147). For up

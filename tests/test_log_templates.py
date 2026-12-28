@@ -14,6 +14,9 @@ from datapiler import logbook
 ROOT = Path(_repo.ROOT)
 LOG_METHODS = {"debug", "info", "warn", "error"}
 PLANTED = "Velkor Dunmarrow of Ashgate"
+# Parts of words that cost lines of ours: Save logs leaves a line out when one of the game's texts stands anywhere in it, inside a word too
+# (DP18), and each of these is all that the lost lines of several steps have in common, and in no line that was kept (S148).
+LOST = ("body", "head")
 
 
 def sources():
@@ -78,6 +81,14 @@ class TemplateTest(unittest.TestCase):
                 a = call.args[0] if call.args else None
                 if not (isinstance(a, ast.Constant) and a.value in logbook.SOURCES):
                     problems.append("%s:%d: logbook.get with a source not in SOURCES" % (name, call.lineno))
+        self.assertEqual(problems, [])
+
+    def test_no_line_of_ours_is_lost_by_our_own_word(self):
+        problems = []
+        for name, tree in self.trees.items():
+            for call in log_calls(tree):
+                said = [x.value.casefold() for x in ast.walk(call) if isinstance(x, ast.Constant) and isinstance(x.value, str)]
+                problems += ["%s:%d: %s" % (name, call.lineno, w) for w in LOST if any(w in s for s in said)]
         self.assertEqual(problems, [])
 
     def test_planted_name_never_shows(self):

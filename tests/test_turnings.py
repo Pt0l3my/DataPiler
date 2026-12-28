@@ -152,20 +152,16 @@ class RunTest(tt.ReaderBase):
         self.run_it()
         self.assertEqual(self.rows(), ROWS)
         said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
-        for words in ("looks for what takes 4 kinds of body round on the spot",
+        for words in ("looks for what has bodies of 4 kinds go round on the spot",
                       "of 1 bodies every file was read, of 2 only some, and 1 have none",
-                      "body 100: 1 of 2 files could not be read",
-                      "body 0: 5,000 files, and 30 more of the same; 4,097 say how the body goes, 900 say nothing of it, 2 are not clear, 1 are "
-                      "laid out in another way; 4,096 last as long as their other numbers say; 1,200 go round, wherever they end, and on the "
-                      "spot by how far 2/1/0/0 to one side and 0/2/0/1 to the other",
+                      "bodies of kind 100: 1 of 2 files could not be read",
+                      "bodies of kind 0: 5,000 files, and 30 more of the same; 4,097 say how the whole goes, 900 say nothing of it, 2 are not "
+                      "clear, 1 are laid out in another way; 4,096 last as long as their other numbers say; 1,200 go round at all, and on "
+                      "the spot by how far 2/1/0/0 the one way and 0/2/0/1 the other",
                       "6 on the spot in all; 5 in the table, 1 more the same as one of them, 0 left out"):
             self.assertIn(words, said)
         for word in ("60100", "60,100", "5010", str(self.p.root)):
             self.assertNotIn(word, said)
-        # Two lines of list_plays stayed out of the owner's log pack for a word that is one of the game's names.
-        lines = [x for x in said.splitlines() if "op 1 list_turnings" in x or "op 0 list_turnings" in x]
-        self.assertGreater(len(lines), 5)
-        self.assertEqual([x for x in lines if {"play", "turn", "turns", "movement", "named", "step", "steps"} & set(x.split())], [])
 
     def test_without_a_movement_that_the_job_names(self):
         self.run_it({k: v for k, v in TURNS.items() if k != "movements"})

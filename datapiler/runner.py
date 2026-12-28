@@ -2175,7 +2175,7 @@ class Runner:
         ctx.log.info("op %s read_map_tiles: %s map tile files found (%s distinct) among %s files in DataPiler's folder",
                      i, logbook.n(n["found"]), logbook.n(len(rows)), logbook.n(n["looked"]))
         if n["unread"]:
-            ctx.log.info("op %s read_map_tiles: the size of %s of them is not read (not a PNG, DDS or BMP header)", i,
+            ctx.log.info("op %s read_map_tiles: the size of %s of them is not read (they begin as no PNG, DDS or BMP does)", i,
                          logbook.n(n["unread"]))
         if n["stopped"]:
             ctx.log.warn("op %s read_map_tiles: stopped after %s files; the folder holds more", i,
@@ -2438,7 +2438,7 @@ class Runner:
                      logbook.n(got.total("runs")), logbook.n(got.total("lost")), logbook.n(got.total("short_of")),
                      logbook.n(got.total("odd")), logbook.n(got.total("cut_short")))
         for s in got.refused[:places.MOST_TOLD]:
-            ctx.log.info("op %s %s: a script was not read (%s); its header's numbers: %s", i, own(op),
+            ctx.log.info("op %s %s: a script was not read (%s); the numbers it begins with: %s", i, own(op),
                          own(devkit_text.words(s.answer)), own(" ".join(str(x) for x in s.header)))
         ctx.unread = ctx.unread or bool(got.refused)
         return got
@@ -2482,7 +2482,7 @@ class Runner:
                      "their own (%s like their map's), %s in groups: %s numbers of groups (%s like their map's), %s different",
                      i, n(c["met"]), n(c["asked"]), n(c["bodies"]), n(c["own"]), n(c["own_of_map"]), n(c["in_groups"]),
                      n(c["group_numbers"]), n(c["groups_of_map"]), n(c["groups"]))
-        ctx.log.info("op %s read_switches: %s steps switch some body, %s of them with no way to them; %s steps go to another "
+        ctx.log.info("op %s read_switches: %s steps switch some bodies, %s of them with no way to them; %s steps go to another "
                      "step, %s of them to one that isn't there; %s left out", i, n(got.total("switches")),
                      n(got.total("unreached")), n(got.total("jumps")), n(got.total("lost_jumps")), n(got.total("passed_over")))
         ctx.log.info("op %s read_switches: %s steps for %s numbers of bodies and %s of groups; %s bodies of %s characters are "
@@ -2807,7 +2807,7 @@ class Runner:
         ctx.on_op(i, "running", 0, len(asked), None)
 
         def read(library: devkit_text.Library, exe: Path) -> movements.Reading:
-            ctx.log.info("op %s list_movements: EldenNet's reader (sha256 %s) looks for %s movements of %s kinds of body", i,
+            ctx.log.info("op %s list_movements: EldenNet's reader (sha256 %s) looks for %s movements of bodies of %s kinds", i,
                          own(library.sha256[:12]), n(len(o["movements"])), n(len(asked)))
             return movements.read(library, exe, asked, o["movements"], cancel=ctx.cancel, launch=self.devkit_helper,
                                   progress=lambda done: ctx.on_op(i, "running", done, len(asked), None), game_running=self._game_runs)
@@ -2821,7 +2821,7 @@ class Runner:
         for b in got.bodies:
             if b.read == movements.IN_PART:
                 why = b.answer if b.answer != devkit_text.OK else b.count["why"]
-                ctx.log.info("op %s list_movements: body %s: %s of %s files and %s of %s tables could not be read%s", i, n(b.number),
+                ctx.log.info("op %s list_movements: bodies of kind %s: %s of %s files and %s of %s tables could not be read%s", i, n(b.number),
                              n(b.count["unread"]), n(b.count["binders"]), n(b.count["tables_amiss"]), n(b.count["tables"]),
                              own(" (" + devkit_text.words(why) + ")" if why != devkit_text.OK else ""))
         total = {k: got.total(k) for k in movements.COUNTS}
@@ -2844,7 +2844,7 @@ class Runner:
         ctx.on_op(i, "running", 0, len(asked), None)
 
         def read(library: devkit_text.Library, exe: Path) -> turnings.Reading:
-            ctx.log.info("op %s list_turnings: EldenNet's reader (sha256 %s) looks for what takes %s kinds of body round on the spot", i,
+            ctx.log.info("op %s list_turnings: EldenNet's reader (sha256 %s) looks for what has bodies of %s kinds go round on the spot", i,
                          own(library.sha256[:12]), n(len(asked)))
             return turnings.read(library, exe, asked, named, cancel=ctx.cancel, launch=self.devkit_helper,
                                  progress=lambda done: ctx.on_op(i, "running", done, len(asked), None), game_running=self._game_runs)
@@ -2859,12 +2859,12 @@ class Runner:
             c = b.count
             if b.read == movements.IN_PART:
                 why = b.answer if b.answer != devkit_text.OK else c["why"]
-                ctx.log.info("op %s list_turnings: body %s: %s of %s files could not be read%s", i, n(b.number), n(c["unread"]),
+                ctx.log.info("op %s list_turnings: bodies of kind %s: %s of %s files could not be read%s", i, n(b.number), n(c["unread"]),
                              n(c["binders"]), own(" (" + devkit_text.words(why) + ")" if why != devkit_text.OK else ""))
             if b.read != movements.MISSING:
-                ctx.log.info("op %s list_turnings: body %s: %s files, and %s more of the same; %s say how the body goes, %s say nothing of "
-                             "it, %s are not clear, %s are laid out in another way; %s last as long as their other numbers say; %s go "
-                             "round, wherever they end, and on the spot by how far %s to one side and %s to the other", i, n(b.number),
+                ctx.log.info("op %s list_turnings: bodies of kind %s: %s files, and %s more of the same; %s say how the whole goes, %s say nothing "
+                             "of it, %s are not clear, %s are laid out in another way; %s last as long as their other numbers say; %s "
+                             "go round at all, and on the spot by how far %s the one way and %s the other", i, n(b.number),
                              n(c["files"]), n(c["again"]), n(c["read"]), n(c["still"]), n(c["unclear"]), n(c["other"]), n(c["agree"]),
                              n(c["turned"]), own("/".join(str(x) for x in b.steps[:4])), own("/".join(str(x) for x in b.steps[4:])))
         ctx.log.info("op %s list_turnings: %s on the spot in all; %s in the table, %s more the same as one of them, %s left out", i,
@@ -2885,11 +2885,10 @@ class Runner:
         ctx.log.info("op %s list_plays: %s maps read, %s not; %s of %s characters asked about stand somewhere, with %s bodies; groups are "
                      "%s", i, n(len(got.maps) - len(refused)), n(len(refused)), n(len({r[2] for r in got.bodies})),
                      n(len(o["characters"])), n(len(got.bodies)), own("used" if got.grouped else "left out"))
-        # Words that no name in the game is likely to be: two lines about this stayed out of a log pack for theirs (en-0129).
-        ctx.log.info("op %s list_plays: whoever is meant, %s have a body move by a number and %s have it face another; %s hold a number "
-                     "asked for; %s are for characters asked about", i, n(got.total("played")), n(got.total("turned")),
+        ctx.log.info("op %s list_plays: of all that was gone through %s have one go by a number and %s have one look to another; %s hold a "
+                     "number asked for; %s are for characters asked about", i, n(got.total("played")), n(got.total("turned")),
                      n(got.total("named")), n(len(got.rows)))
-        ctx.log.info("op %s list_plays: %s found, %s in the table: %s by a number, %s facing another, %s of them without a number, %s of "
+        ctx.log.info("op %s list_plays: %s found, %s in the table: %s by a number, %s to look to another, %s of them without a number, %s of "
                      "other kinds; %s hold a number asked for", i, n(listed.found), n(len(listed.rows)),
                      n(listed.hows[plays.PLAYS]), n(listed.hows[plays.TURNS]), n(listed.plain), n(listed.hows[plays.ELSE]),
                      n(listed.named))
@@ -2937,7 +2936,7 @@ class Runner:
                      n(sum(x[0] for x in by[1:])), n(silent[2]))
         # S143: how near the others come to a line, in all their runs.
         near = [(t[2], t[5]) for t in got.of(counts.NEAR) if t[1] == 10]
-        ctx.log.info("op %s count_talks: of the others %s come to a place with a way on to a line, the nearest %s steps before it; %s have "
+        ctx.log.info("op %s count_talks: of the others %s come to a place with a way on to a line, the first %s steps before it; %s have "
                      "none", i, n(sum(some for left, some in near if left < 10)), n(min((left for left, _ in near if left < 10), default=0)),
                      n(sum(some for left, some in near if left == 10)))
 
@@ -2945,7 +2944,7 @@ class Runner:
     def _voices_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:
         n, enough = logbook.n, [t[5] for t in got.of(counts.ENOUGH)]
         ctx.log.info("op %s count_voices: %s banks, %s of them could not be read; %s recordings, %s of them not found, and %s whose "
-                     "head could not be read", i, n(got.n(20, 1)), n(got.n(20, 2)), n(got.n(24, 1)), n(got.n(24, 5)),
+                     "beginning could not be read", i, n(got.n(20, 1)), n(got.n(20, 2)), n(got.n(24, 1)), n(got.n(24, 5)),
                      n(got.n(24, 6)))
         ctx.log.info("op %s count_voices: %s recordings were gone through, %s of them to the end; nothing was decoded, and there is "
                      "no sound", i, n(got.n(28, 1)), n(got.n(28, 2)))
@@ -2982,7 +2981,7 @@ class Runner:
         ctx.log.info("op %s count_speakers: %s of the talk sheet's voices have none under the name that the reader makes, and %s events that play a "
                      "recording are asked for by none; looking for other names, a beginning came out for %s of the numbers tried, an "
                      "ending for %s", i, n(sum(t[6] for t in digits if t[1] == 0)), n(sum(t[6] - t[7] for t in got.of(counts.HELD))), *map(n, best))
-        ctx.log.info("op %s count_speakers: %s ms for the banks, %s for the texts, %s for the recordings' heads, %s for the maps, %s "
+        ctx.log.info("op %s count_speakers: %s ms for the banks, %s for the texts, %s for the beginning of the recordings, %s for the maps, %s "
                      "for the names", i, *(n(got.n(55, k)) for k in range(1, 6)))
 
     def _read_fights(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:

@@ -159,18 +159,18 @@ class RunTest(tt.ReaderBase):
         self.run_it()
         self.assertEqual(self.rows(), {"t_moves": MOVED, "t_plays": PLAYED})
         said = "\n".join(x["msg"] for x in logbook.lines_after(seq)[0])
-        for words in ("looks for 3 movements of 4 kinds of body",
+        for words in ("looks for 3 movements of bodies of 4 kinds",
                       "of 1 bodies every file was read, of 2 only some, and 1 have none",
-                      "body 100: 1 of 2 files and 1 of 1 tables could not be read",
+                      "bodies of kind 100: 1 of 2 files and 1 of 1 tables could not be read",
                       "12 files that hold movements, 3 of them a part, 6 by its sets; 5,040 movements, 5,030 with their name's number; 13 "
                       "tables with 6,000 entries",
                       "3 of 6 are there, of 2 bodies: 2 with a file; the tables say 1 stand for themselves, 1 move as another does, 0 are "
                       "another, 0 not known",
                       "2 say how long they last, 1 of them by the other; 3 files opened for it, 1 don't say it",
                       "2 maps read, 0 not; 3 of 3 characters asked about stand somewhere, with 3 bodies; groups are used",
-                      "180 have a body move by a number and 80 have it face another; 12 hold a number asked for; 5 are for characters asked "
+                      "180 have one go by a number and 80 have one look to another; 12 hold a number asked for; 5 are for characters asked "
                       "about",
-                      "6 found, 6 in the table: 2 by a number, 3 facing another, 2 of them without a number, 1 of other kinds; 3 hold a "
+                      "6 found, 6 in the table: 2 by a number, 3 to look to another, 2 of them without a number, 1 of other kinds; 3 hold a "
                       "number asked for",
                       "another kind of step, 99 in bank 2,003: 1 times"):
             self.assertIn(words, said)

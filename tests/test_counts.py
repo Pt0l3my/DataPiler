@@ -224,7 +224,7 @@ class CountsTest(tt.ReaderBase):
                       "263 scripts come back to the talk's key without a line; 201 of them say one with other flags alone, 13 with an "
                       "answer changed too; 4 were given up before all was tried",
                       "1,900 numbers that 2 kinds of steps are given are those of a part of the same script",
-                      "of the others 17 come to a place with a way on to a line, the nearest 3 steps before it; 2 have none",
+                      "of the others 17 come to a place with a way on to a line, the first 3 steps before it; 2 have none",
                       "140 banks, 1 of them could not be read", "3 voices named by rows of the talk sheet, 2 of them lead to a "
                       "recording that can be read; 2 people were asked about, 1 of them have enough",
                       "72 sounds are made as they play; 43 sounds are silent, 43 of them for 5 seconds or more, in 31 banks, 1 of "
@@ -253,7 +253,7 @@ class CountsTest(tt.ReaderBase):
                       "agrees 6,600 times, and 510 times it does not",
                       "2,200 of the talk sheet's voices have none under the name that the reader makes, and 1,850 events that play a recording "
                       "are asked for by none; looking for other names, a beginning came out for 410 of the numbers tried, an ending for 2",
-                      "210 ms for the banks, 90 for the texts, 3,800 for the recordings' heads, 9,100 for the maps, 640 for the names"):
+                      "210 ms for the banks, 90 for the texts, 3,800 for the beginning of the recordings, 9,100 for the maps, 640 for the names"):
             self.assertIn(words, said)
         for number in (*ROWS, 9600001, 9700009, *PEOPLE[0], PEOPLE[1][0]):          # no line, no voice and no talk
             for text in (json.dumps(got), said):

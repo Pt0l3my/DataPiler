@@ -1473,6 +1473,11 @@ those came back to it without a line. 0.2.79 (S142) counts why, within these bou
 step are done on that way round, in how many scripts; and in how many a line comes with other flags, or with another answer to a kind of
 question. How many flags that took is counted, and never which. It runs in en-0125.
 
+**Later (2026-12-28, en-0125).** No flags and no answers brought a line in any of the 263, so a step behind the key is still read wrongly.
+0.2.80 (S143) counts why, within these bounds: how many steps before a line a script's runs stop, which kinds of question are asked there on
+the way on and on the way that is taken instead, the small numbers that their answers are held against, and the kinds of step done there.
+The place itself isn't told, nor the order of the steps: that would be another question. It runs in en-0126.
+
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59

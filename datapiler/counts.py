@@ -39,7 +39,7 @@ FIELDS = ("msgId", "voiceId", "msgId_female", "voiceId_female")      # DP58's fo
 # By step: what the reader is asked for, the first and the last `what` it answers with, and the columns that the talk sheet's
 # table must have
 STEPS: dict[str, tuple[str, int, int, tuple[str, ...]]] = {
-    "count_talks": ("talks", 1, 18, ("id",)),
+    "count_talks": ("talks", 1, 19, ("id",)),
     "count_voices": ("voices", 20, 34, ("id", "voiceId", "voiceId_female")),
     "count_models": ("models", 40, 45, ()),
     "count_colours": ("colours", 70, 83, ()),
@@ -55,6 +55,7 @@ DIGITS, HELD, NAMED = 56, 57, 59      # EN_DK_TALLY_ of the same names: why numb
 WEARERS, WORN, ENDS, HOMES, COLOURS, TIMES_TAKEN = 73, 74, 78, 80, 81, 83      # EN_DK_TALLY_: the models' colours (DP64)
 MADE, PACKED, SILENT, LEARNT = 31, 32, 33, 34      # EN_DK_TALLY_: the sounds that nobody hears (DP65)
 SOUGHT = 18                            # EN_DK_TALLY_SOUGHT: what brings a line where the talk's key alone brought none
+NEAR = 19                              # EN_DK_TALLY_NEAR: where nothing did, how near they come to one, and what stops them there
 TALK_KEY, BEHIND = 56, 100               # the question of the talk's key, a lead, and the stir's number for what lies behind a choice
 
 # DataPiler's own. ANSWERED: the reader's answer; n: maps with talk scripts, texts that an answer may have, seconds.

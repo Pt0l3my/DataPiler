@@ -3,6 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.80 - 2026-12-28
+
+- `count_talks` tells where the scripts stop that nothing brings to a line (S143): how many steps before one, which kinds of question the
+  way on asks there, and which the script goes back by instead. The log says in one line how many come near. It asks for nothing new
+  (DP58): counts alone, no text, no line's number, no flag's number, no script's and no order of steps.
+- Holds the reader devkit.31 (interface 24).
+
 ## 0.2.79 - 2026-12-28
 
 - `count_talks` looks further into the scripts that come back to the talk's key without a line (S142): with which flags, or with which

@@ -2819,6 +2819,11 @@ class Runner:
         ctx.log.info("op %s count_talks: %s scripts come back to the talk's key without a line; %s of them say one with other flags alone, "
                      "%s with an answer changed too; %s were given up before all was tried", i, n(silent[0]), n(by[0][0]),
                      n(sum(x[0] for x in by[1:])), n(silent[2]))
+        # S143: how near the others come to a line, in all their runs.
+        near = [(t[2], t[5]) for t in got.of(counts.NEAR) if t[1] == 10]
+        ctx.log.info("op %s count_talks: of the others %s come to a place with a way on to a line, the nearest %s steps before it; %s have "
+                     "none", i, n(sum(some for left, some in near if left < 10)), n(min((left for left, _ in near if left < 10), default=0)),
+                     n(sum(some for left, some in near if left == 10)))
 
     @staticmethod
     def _voices_counted(ctx: _Ctx, i: int, got: counts.Reading) -> None:

@@ -65,7 +65,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
   DP64 (a): where the colours of the characters' models lie, as counts.
 - **Decided 2026-12-27.** DP65 (a): whether the game has silent sounds for its people's voices, as counts.
 - **Decided 2026-12-28.** DP66 (a): which bodies have the game's turning steps, and where its scripts have somebody play one.
-- **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
+- **Open.** DP67 (which animations of a body turn it on the spot, whatever their numbers), recommended: yes. DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
 ## DP51
@@ -1756,3 +1756,35 @@ that way stands in the scripts of its maps. DP60 covers only the talk scripts, a
 **As built, 2026-12-28 (S146).** Two steps, `list_movements` and `list_plays`, with the labels `movements` and `script_plays`. The reader looks
 where the files are expected and tells what it couldn't read; the log's counts of all bodies together bear that out. A turn to somebody is
 told whether it names an animation or not, since that is where the game itself turns one of these people.
+
+*Result, 2026-12-28 (`en-0129`).* All 27 bodies were read. Six of them have the four steps of the same numbers; the body of an ordinary
+human has none of these. Whether it has others, under numbers that nobody has named, isn't told by it: DP67.
+
+## DP67
+
+**Which animations of a body turn it on the spot** · *2026-12-28 · Open*
+
+**Question.** May a job look which of a body's animations turn it on the spot, whatever their numbers are, and tell their numbers, how
+far each turns and how long it lasts?
+
+**Why.** The owner wants people to turn to them with real steps (DP66: "Look for real steps"). DP66 allows looking for numbers that are
+named beforehand. The body of an ordinary human, which 282 of the 417 rows of EldenNet's people have, lacks the four by which six other
+bodies turn. Its files hold thousands of others, and no one knows by which number to ask. An animation LIKELY says in its own file how
+the body as a whole moves and turns while it plays, apart from its limbs. That one line of numbers would tell the turning ones apart.
+
+**Options.**
+- **(a) Yes (recommended).** A job names at most 30 kinds of body and at most 60 numbers of animations, as under DP66. Of each body's
+  animations the reader takes the way of the body as a whole, from the first moment to the last. It tells those that turn it by 20
+  degrees or more and end less than a metre from where they began: the number, how far and to which side, how far it moves, and
+  how long it lasts. For the numbers that the job names it tells the same, whatever they do. At most 400 rows a job, and counts of
+  the rest. Numbers only: nothing of how the limbs move, no list of the other animations, no text; on the owner's PC with the game
+  closed, and the share file for research and never committed.
+- **(b) Only for numbers that the job names.** Then it tells whether the three short ones of the human body (5000 to 5002) are
+  turns, and nothing of others.
+- **(c) No.** People turn without steps, and EldenNet looks in play for a number that a human body shows as the game turns it.
+
+**What it gives up.** Numbers of animations that turn a body, with their angle and length, leave the PC.
+
+**What it doesn't decide.** Whether EldenNet ever has somebody play such a step: that is a question of EldenNet's own (O261).
+
+**Follows from.** DP66, whose bounds say that nothing else of an animation is read; EldenNet's O261.

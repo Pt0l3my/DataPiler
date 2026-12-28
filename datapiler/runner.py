@@ -75,6 +75,9 @@ GAME_CLOSED = ("probe_exe", "read_talks", "list_talks", "count_images", *counts.
 # S130: these read the game in the folder set in Settings, so a job with one of them says at once when it isn't there
 READS_GAME = ("probe_exe", "read_text", "draw_heights", "draw_floor", "index_places", "read_fights", "read_flags",
               "read_switches", "read_asks", "read_talks", "list_talks", "count_images", *counts.STEPS, talk_steps.STEP, talk_ways.STEP)
+FULL_PARAM = "NpcParam"              # S141: a param that always has rows, asked where another lists none
+NOT_LOADED = ("Smithbox lists no rows yet (asked for: %s), so its project isn't open there, or not loaded yet. Open your "
+              "project in Smithbox, wait until its params show their rows, then start this job again")
 GAME_WAIT = "the game is running: EldenNet's devkit does this step with the game closed - close the game"
 UNITS = {"fetch_rows": "rows", "check_fields": "fields", "read_map_tiles": "tiles", "check_map_tiles": "tiles",
          "check_game_tiles": "tiles",
@@ -1751,6 +1754,8 @@ class Runner:
             return None
         if ctx.job.share_name is not None and doc.get("listed") is None:
             return None                                    # check 6 needs the param's rows as Smithbox lists them
+        if doc.get("listed") == 0:
+            return None                                    # S141: LIKELY read while the project wasn't loaded
         doc["_folder"] = folder
         return doc
 
@@ -3298,12 +3303,27 @@ class Runner:
                      max((max(r[9], r[10]) for r in beside), default=0))
         return len(rows), len(rows)
 
+    def _listed(self, ctx: _Ctx, i: int, param: str) -> list[int]:
+        """The param's row ids, as Smithbox lists them. S141: Smithbox answered once with no rows of a param that has
+        thousands, and with no error, LIKELY as its project wasn't loaded yet. The job took the param for empty and stopped
+        at a later step, with words about something else (en-0121). So where none are listed, a param that always has some
+        is asked too."""
+        ids = self.link.list_param_rows(param)
+        if ids:
+            return ids
+        if param == FULL_PARAM or not self.link.list_param_rows(FULL_PARAM):
+            raise _Fail(NOT_LOADED % ", ".join(dict.fromkeys((param, FULL_PARAM))))
+        ctx.log.warn("op %s: Smithbox lists no rows of %s, though it does of %s", i, own(param), own(FULL_PARAM))
+        return ids
+
     def _check_fields(self, ctx: _Ctx, i: int, o: dict) -> tuple[int, int | None]:
         """S67: one row per field the job names: its place in the job's list, whether the server's answer for the
         param's first row has it, and its type as a number (fields.type_code). No value and no name is kept."""
         names = list(o["fields"])
         ctx.on_op(i, "running", 0, len(names), None)
         types = self.link.field_types(o["param"])
+        if not types:
+            self._listed(ctx, i, o["param"])
         rows = [[j, f in types, fields.type_code(types.get(f))] for j, f in enumerate(names)]
         ctx.checked.setdefault(o["param"], {}).update({f: types[f] for f in names if f in types})
         ctx.tables[o["as"]] = ([c for c in jobs.CHECK_COLUMNS], rows)
@@ -3350,15 +3370,17 @@ class Runner:
             row_ids = list(dict.fromkeys(ids))
             # Check 6 measures a share table against the whole param's rows, as Smithbox lists them.
             if ctx.job.share_name is not None:
-                listed = len(self.link.list_param_rows(param))
+                listed = len(self._listed(ctx, i, param))
         else:
-            every = self.link.list_param_rows(param)
+            every = self._listed(ctx, i, param)
             listed = len(every)
             row_ids = [x for x in every if ids["from"] <= x <= ids["to"]] if isinstance(ids, dict) else list(every)
         ctx.on_op(i, "running", 0, len(row_ids), None)
         t0 = time.monotonic()
         recs = self.link.get_param_rows(param, row_ids, [c for c, _ in cols], cancel=ctx.cancel,
                                         progress=lambda d, t: ctx.on_op(i, "running", d, t, None))
+        if not recs and listed is None:
+            self._listed(ctx, i, param)                    # ids that have no row, or a project that isn't loaded
         rows: list[tuple] = []
         for rec in recs:
             row = []

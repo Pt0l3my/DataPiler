@@ -343,6 +343,46 @@ class JobRunTest(RunnerBase):
         self.assertEqual([c["type"] for c in doc["tables"][0]["columns"]], ["int", "number", "bool"])
         self.assertEqual(doc["tables"][0]["rows"], [[9000000, 1.5, False], [9000001, 1.6, True]])
 
+    def test_s141_a_project_that_isnt_loaded_stops_the_job_and_says_so(self):
+        # No rows and no error (en-0121): nothing may be told from that.
+        self.link.npc, self.link.talk = {}, {}
+        reads = {
+            "whole": [{"op": "fetch_rows", "as": "t", "param": "TalkParam", "fields": ["msgId"]}],
+            "always-full": [{"op": "fetch_rows", "as": "t", "param": "NpcParam", "fields": ["nameId"]}],
+            "span": [{"op": "fetch_rows", "as": "t", "param": "TalkParam", "fields": ["msgId"],
+                      "ids": {"from": 9000000, "to": 9000005}}],
+            "ids": [{"op": "fetch_rows", "as": "t", "param": "TalkParam", "fields": ["msgId"], "ids": [9000000]}],
+            "fields": [{"op": "check_fields", "as": "t", "param": "NpcParam", "fields": ["nameId"]}],
+        }
+        self.link.field_types = lambda param: {}
+        for name, ops in reads.items():
+            with self.subTest(name):
+                card = self.run_job(json.dumps({"format": "datapiler-job/1", "id": "test-0141-" + name, "title": "Invented",
+                                                "ops": ops + [{"op": "write_local", "name": "t", "tables": ["t"]}]}).encode(),
+                                    state="failed")
+                failed = card["result"]["failed"]
+                self.assertEqual(failed["op"], 0)
+                asked = "NpcParam" if ops[0]["param"] == "NpcParam" else "TalkParam, NpcParam"
+                self.assertIn("lists no rows yet (asked for: %s)" % asked, failed["why"])
+                self.assertIn("Open your project in Smithbox", failed["why"])
+
+    def test_s141_a_param_without_rows_is_read_as_one_while_others_have_some(self):
+        self.link.talk = {}
+        for name, ids in (("whole", {}), ("ids", {"ids": [9000000]})):
+            with self.subTest(name):
+                card = self.run_job(json.dumps({
+                    "format": "datapiler-job/1", "id": "test-0141-" + name, "title": "Invented",
+                    "ops": [{"op": "fetch_rows", "as": "t", "param": "TalkParam", "fields": ["msgId"], **ids},
+                            {"op": "write_local", "name": "t", "tables": ["t"]}]}).encode())
+                self.assertEqual(card["ops"][0]["state"], "done")
+                self.assertIn(("ListParamRows", "NpcParam"), self.link.calls)
+
+    def test_s141_ids_without_a_row_are_no_unloaded_project(self):
+        card = self.run_job(job_bytes([
+            {"op": "fetch_rows", "as": "t", "param": "TalkParam", "fields": ["msgId"], "ids": [8999999]},
+            {"op": "write_local", "name": "t", "tables": ["t"]}]))
+        self.assertEqual(card["ops"][0]["state"], "done")
+
     def test_dp24_a_field_the_check_did_not_find_stops_the_job(self):
         ops = [{"op": "check_fields", "as": "fc", "param": "NpcParam", "fields": ["noSuchField"]},
                {"op": "fetch_rows", "as": "npc", "param": "NpcParam", "fields": ["id", "noSuchField"]}]

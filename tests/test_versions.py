@@ -223,6 +223,19 @@ class UpdateTest(UpdateBase):
         self.assertEqual(card["result"]["changes"]["lines"],
                          ["npc (NpcParam): 20 → 20 rows: 0 added, 0 changed, 0 removed, 20 unchanged"])
 
+    def test_s141_a_kept_read_without_a_row_is_read_again(self):
+        # DataPiler before 0.2.78 took a project that wasn't loaded for a param without rows, and kept that read
+        self.run_job(param_doc())
+        path = self.p.versions / F1 / JID / "reads" / "npc.json"
+        doc = json.loads(path.read_text("ascii"))
+        doc["rows"], doc["listed"] = [], 0
+        path.write_text(json.dumps(doc), "ascii")
+        self.prov = dict(V1_EXE)
+        self.link.calls = []
+        self.act(JID, "update")
+        self.assertIn(("ListParamRows", "NpcParam"), self.link.calls)
+        self.assertEqual(len(self.read(versions.find(self.p, versions.key_of(V1_EXE)), JID, "npc")["rows"]), 20)
+
     def test_the_old_outputs_are_kept_and_nothing_new_reaches_a_share_file(self):
         self.run_job(param_doc())
         old_local = (self.p.local / JID / "npc-rows.json").read_bytes()

@@ -3,6 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## Not released yet
+
+- A job no longer goes on when Smithbox lists no rows because its project isn't open or not loaded yet (S141). It stops at once and says
+  what to do: open the project in Smithbox, wait until its params show their rows, start the job again. Before, the job took the param
+  for empty and stopped later with words about something else, or told that none of its fields were there.
+- A read that was kept without a single row is made again, not used again.
+
 ## 0.2.77 - 2026-12-26
 
 - `count_voices` also counts the sounds that nobody hears (DP65, S140): those that are made as they play, with how long they last, and

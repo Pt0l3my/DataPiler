@@ -64,7 +64,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-26.** DP63 (a): that count once more, which also says why the expansion's lines find no recording.
   DP64 (a): where the colours of the characters' models lie, as counts.
 - **Decided 2026-12-27.** DP65 (a): whether the game has silent sounds for its people's voices, as counts.
-- **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
+- **Open.** DP66 (which bodies have the game's turning steps, and where its scripts have somebody play one), recommended: yes. DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
 ## DP51
@@ -1724,3 +1724,28 @@ proposal 0013 §21.12 and its log (y1.193).
 **What it gives up.** Some more counts leave the PC.
 
 **Follows from.** DP59 and DP63, whose bounds say that a further count needs asking; EldenNet's O267.
+
+## DP66
+
+**Which bodies have the game's turning steps** · *2026-12-28 · Open*
+
+**Question.** May a job look up which of the people's bodies have the game's own turning steps, and where the game's scripts make one of them play one?
+
+**Why.** EldenNet turns somebody who is spoken to towards the player (EldenNet's O261). In the owner's test Varre's feet slid as he
+turned, and the owner's words were "Look for real steps" (2026-12-28, given to the session that runs the tests in the game). In play ten
+kinds of body were seen to turn on the spot with steps, by four animations of the same numbers. Whether the body of an ordinary human has
+them, which nearly all of EldenNet's people have, stands in the file of that body's animations. Whether the game itself turns somebody
+that way stands in the scripts of its maps. DP60 covers only the talk scripts, and an animation's number only where such a step gives it.
+
+**Options.**
+- **(a) Yes (recommended).** A job names at most 30 kinds of body and at most 60 numbers of animations. For each body: yes or no, its file
+  could be read, and which of the named numbers it has. And for the steps of the maps' scripts that have one of EldenNet's people play an
+  animation: the map, the event, the person, the animation and its target, at most 500 rows. Numbers only. Nothing of an animation itself
+  is read, no list of what a body has beyond the numbers named, no text; on the owner's PC with the game closed, and the share file for
+  research and never committed.
+- **(b) Only the bodies.** Then where the game does it is looked for in play.
+- **(c) No.** The test in the game tries the four numbers on each body, one after the other.
+
+**What it gives up.** Numbers of bodies, people and animations leave the PC.
+
+**Follows from.** DP53, DP57 and DP60, whose bounds say that anything else needs asking; EldenNet's O261.

@@ -1483,6 +1483,11 @@ where the lines lie by a number, which the reader took for nothing. 0.2.81 (S144
 counts one thing more of the numbers that a kind of step is given, beside how many are rows or texts: how many are the number of a part
 of the same script. It is a count alone, and no such number is told. It runs in en-0127.
 
+**Later (2026-12-28, en-0127).** It was the parts: with the key pressed 126 scripts say a line, where 8 did, and 95 come back to the key
+silent, where 263 did; 73 of the 95 say one with other flags alone. 50 stop as "too long", LIKELY because a part that is begun again while
+it is out was put on top of itself. 0.2.82 (S145) holds a reader that is mended there, and the count tells of such a halt what there was
+too much of, as DP58's "why the reading of a script stops". It runs in en-0128.
+
 **Follows from.** DP52 and DP54, whose bounds say that anything else needs asking again; EldenNet's 0013 §20.9 and WHY§1571.
 
 ## DP59

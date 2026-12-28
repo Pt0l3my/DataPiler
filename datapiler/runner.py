@@ -2816,6 +2816,11 @@ class Runner:
                      "behind %s of %s answers a line is said", i, n(sum(sum(t[6:9]) for t in said)), n(sum(t[5] for t in said)),
                      n(sum(t[5] for t in got.of(12) if key and t[1:4] == (key, 0, 9))),
                      n(sum(sum(t[6:9]) for t in behind)), n(sum(sum(t[5:9]) for t in behind)))
+        # S145: those that the reader gives up on, by what there is too much of.
+        long = {t[4]: t[5] for t in got.of(12) if key and t[1:4] == (key, 0, 8)}
+        ctx.log.info("op %s count_talks: %s of them are given up as too long: %s for their steps, %s for their lines, %s for the parts and "
+                     "machines out at once, %s for the work, %s for the answers offered", i, n(sum(long.values())),
+                     *(n(long.get(k, 0)) for k in range(1, 6)))
         # S142: of the scripts that come back to the key without a line, what brings one: flags alone, or an answer changed too.
         sought = {t[1:3]: t[5:] for t in got.of(counts.SOUGHT) if t[1] in (0, 2)}
         silent, *by = (sought.get(k, (0,) * 6) for k in ((0, 0), (2, 0), (2, 1), (2, 2), (2, 3)))

@@ -54,7 +54,7 @@ GIVEN = {
               "tallies": [tally(1, n=(358, 2, 5, 28_109, 1, 1)), tally(2, (1, 1), (300, 4_000, 4, 4)), tally(7, n=(3, 1, 1)),
                           tally(8, (2,), (1,)), tally(9, (0,), (4,)), tally(9, (1,), (2,)), tally(9, (2,), (0,)),
                           tally(11, (6, 100), (9, 9, 9, 1)), tally(11, (56, 1), (300, 250, 280, 2)),
-                          tally(12, (2, 0, 9, 23), (120, 120)), tally(12, (2, 1, 9, 23), (7, 7)),
+                          tally(12, (2, 0, 9, 23), (120, 120)), tally(12, (2, 0, 8, 3), (11, 2)), tally(12, (2, 0, 8, 1), (1, 0)), tally(12, (2, 1, 9, 23), (7, 7)),
                           tally(13, (), (200, 100, 40, 13)), tally(13, (2,), (58, 30, 200, 70)), tally(13, (2, 1), (5, 5, 5, 5)),
                           tally(13, (100,), (60, 100, 140, 21)), tally(14, n=(12, 0)),
                           tally(15, (56, 0), (311,)), tally(15, (27, 0), (340, 1)), tally(16, (0, 1, 19, -3), (0, 0, 4)),
@@ -219,6 +219,8 @@ class CountsTest(tt.ReaderBase):
                       "them another one than alone",
                       "with the talk's key pressed 300 scripts say a line and 58 say none; 120 stop at a choice, and behind 261 of 321 "
                       "answers a line is said",
+                      "12 of them are given up as too long: 1 for their steps, 0 for their lines, 11 for the parts and machines out at once, 0 "
+                      "for the work, 0 for the answers offered",
                       "263 scripts come back to the talk's key without a line; 201 of them say one with other flags alone, 13 with an "
                       "answer changed too; 4 were given up before all was tried",
                       "1,900 numbers that 2 kinds of steps are given are those of a part of the same script",

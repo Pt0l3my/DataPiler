@@ -3,6 +3,13 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
+## 0.2.82 - 2026-12-28
+
+- The reader no longer gives up on a talk script that begins one of its numbered parts again while that part is still going: LIKELY why 50 of
+  365 scripts stopped as "too long" with the talk's key pressed. `count_talks` tells of such a halt what there was too much of (S145), and
+  the log says it in one line. It asks for nothing new (DP58): why the reading of a script stops, counted.
+- Holds the reader devkit.33 (interface 26).
+
 ## 0.2.81 - 2026-12-28
 
 - The reader knows how a talk script begins its numbered parts, where LIKELY most of what somebody says lies: until now it passed them by.

@@ -3,12 +3,17 @@
 All notable changes to DataPiler. Versions follow `VERSION` in `datapiler/__init__.py`; a release is tagged
 `v<version>`.
 
-## Not released yet
+## 0.2.78 - 2026-12-28
 
 - A job no longer goes on when Smithbox lists no rows because its project isn't open or not loaded yet (S141). It stops at once and says
   what to do: open the project in Smithbox, wait until its params show their rows, start the job again. Before, the job took the param
   for empty and stopped later with words about something else, or told that none of its fields were there.
 - A read that was kept without a single row is made again, not used again.
+- `count_talks` follows the talk scripts further. The reader had two of their codes wrong: it took a part of a talk for done in the moment
+  in which that part began, so none of the 365 scripts came to a line. It asks for nothing new (DP58): counts alone, no text and no line's
+  number.
+- `list_talks` says more exactly what hangs on the answer of another part of the script. Before, it said "either way" there.
+- Holds the reader devkit.29 (interface 22).
 
 ## 0.2.77 - 2026-12-26
 

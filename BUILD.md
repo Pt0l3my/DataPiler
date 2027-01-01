@@ -63,8 +63,9 @@ checks the zip as the Update... button does. The reader itself is never committe
 
 ## The release workflow
 
-It doesn't put the reader in yet, so it stops at its first step until DP46 is decided. Installed over a copy that has the
-reader, a release without it would take the reader away.
+It doesn't put the reader in yet, so it stops at its first step. Installed over a copy that has the reader, a release without
+it would take the reader away. It will build the reader from EldenNet's public source, at a commit that this repository names
+(DP46); that is made when a public release is next wanted.
 
 
 `.github/workflows/release.yml` runs when the owner pushes a version tag (`v0.1.0` for 0.1.0), or when the owner

@@ -67,9 +67,9 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-28.** DP66 (a): which bodies have the game's turning steps, and where its scripts have somebody play one.
   DP67 (a): which animations of a body turn it on the spot, whatever their numbers.
 - **2027-01-01.** DP68 (the owner's word): questions are decided by the session, written down first and told after, not asked.
-  DP69 (a), under DP68: the replay harness makes no call over the network.
-- **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
-  source at a named commit.
+  DP69 (a), under DP68: the replay harness makes no call over the network. DP46 (a), under DP68: a release made on GitHub
+  builds the reader from EldenNet's public source at a named commit; built when a public release is next wanted.
+- **Open.** None.
 
 ## DP51
 
@@ -241,6 +241,8 @@ doc in github release and inside zip."
 
 *Later (2026-12-23):* an update made for the owner holds EldenNet's reader too (DP45). For a release made on GitHub that is
 still open (DP46).
+
+*Later (2027-01-01):* DP46 is decided: the workflow is to build the reader from EldenNet's public source.
 
 ## DP10
 
@@ -1091,7 +1093,7 @@ in Settings.
 
 ## DP46
 
-**How a release made on GitHub gets EldenNet's reader** · *2026-12-23 · Open*
+**How a release made on GitHub gets EldenNet's reader** · *2026-12-23, decided 2027-01-01 under DP68*
 
 **Question.** The release workflow builds DataPiler's zip on GitHub, where the reader's package isn't. A release without it,
 installed over a copy that has it, would take the reader away. The packages made so far are test builds for the owner alone, and
@@ -1108,6 +1110,11 @@ is the first time that the library is handed out ready to use.
 **Until then** the workflow stops at its first step, and updates are made with `tools/release.sh`.
 
 **Recommendation.** (a), when the next public release is wanted. The last one was 0.2.41.
+
+**Decided 2027-01-01: (a), under DP68.** The commit's number stands in the repository, in a file of its own, and is changed by a commit
+like any other. The workflow fetches that commit alone, builds the library's package with EldenNet's own command, and checks it as
+`tools/release.sh` does; it holds no key and no file of the game, for the source has none. It makes a draft, and the owner publishes it
+or doesn't. Nothing of this is built before a public release is wanted, and until then the workflow stops at its first step, as now.
 
 ## DP47
 

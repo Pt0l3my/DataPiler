@@ -28,8 +28,9 @@ jobs:
     outputs:
       go: ${{ steps.check.outputs.go }}
     steps:
-      # DP45: an update holds EldenNet's reader, and one without it would take away the reader that a copy has. How a
-      # release made here gets it is DP46, still open; tools/release.sh makes one with it on a PC.
+      # DP45: an update holds EldenNet's reader, and one without it would take away the reader that a copy has. A
+      # release made here is to build it from EldenNet's public source at a named commit (DP46), which isn't made yet;
+      # tools/release.sh makes one with it on a PC.
       - name: EldenNet's reader goes into every release
         run: |
           echo "::error::this workflow cannot put EldenNet's reader into the zip yet (DP46): make it with tools/release.sh"

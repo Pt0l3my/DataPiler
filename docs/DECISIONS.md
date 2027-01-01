@@ -67,6 +67,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-28.** DP66 (a): which bodies have the game's turning steps, and where its scripts have somebody play one.
   DP67 (a): which animations of a body turn it on the spot, whatever their numbers.
 - **2027-01-01.** DP68 (the owner's word): questions are decided by the session, written down first and told after, not asked.
+  DP69 (a), under DP68: the replay harness makes no call over the network.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -753,6 +754,8 @@ workbench and the replay harness are a tool of their own.
 
 **Owner's words.** "A workbench on the PC + A replay harness: we could merge and build these into datapiler" and "Yes,
 all of it (Recommended)".
+
+*Later (2027-01-01):* DP69 settles the harness's network: there is none, and the rule isn't amended.
 
 *Later (2026-11-15):* EldenNet's O75 lets the devkit work with the game closed too, within safe limits (read-only,
 no bulk export, nothing of the game carried, never the game's memory) and with a disclosure of safe use. So
@@ -1807,3 +1810,28 @@ owner what was decided.
 
 **What doesn't change.** The bounds of every entry above stand as they are, and so do the rules on privacy and on the game's data (DP3,
 DP8, DP18, and CLAUDE.md): they say what is never done, not what is asked. A later word of the owner's goes before this one.
+
+## DP69
+
+**The replay harness makes no call over the network** · *2027-01-01 · Decided under DP68*
+
+**Question.** EldenNet can play a recording through its engine outside the game, and DataPiler is to start that and show what comes
+of it (DP35; EldenNet's roadmap, S7.11.g). DP35 and DP39 left open how such a run reaches the model services that the owner has set up.
+
+**Options.**
+- **(a) Not through DataPiler (recommended).** DataPiler starts EldenNet's own commands that need no network: a recording replayed,
+  compared with what it gave before, or answered by a scripted or a recorded model. A run with a live model stays a jobpack for LLM
+  Jobrunner, which EldenNet's tool writes and reads back, as now.
+- **(b) EldenNet's tool makes the calls,** with the settings and secrets it has, when DataPiler starts it. One step fewer, and a
+  program started from DataPiler would spend the owner's money or their PC's time.
+- **(c) DataPiler makes the calls itself.** It would need addresses and keys, which it has never held.
+
+**What it gives up.** A replay with a live model takes the steps that it takes today.
+
+**Bounds.** DataPiler's only network is Smithbox's server on the same PC. No address of a model service and no key is asked for, read,
+stored or shown, in a job, a setting or a log. A command of EldenNet's that could make a live call isn't started.
+
+**Decided 2027-01-01: (a), under DP68.** What it builds waits for recordings in DataPiler, which wait for the game's next update
+(EldenNet's S7.11.f).
+
+**Follows from.** DP35, DP39; EldenNet's O74, WHY§1556.

@@ -85,9 +85,8 @@ DataPiler never read a position through Smithbox's link.
   checks each with EldenNet's own `rec-stats`, whose report the lint already knows.
 - **The replay harness (S7.11.g).** DataPiler starts EldenNet's own commands (`replay`, `golden`, `eval`) and shows
   their reports. The first two call no model, and `eval` takes a scripted or a recorded one, so DataPiler needs no
-  network for any of them. A run against a live model goes through LLM Jobrunner, as such runs do now. The decision entry
-  will recommend that. The other choice is that EldenNet's tool makes the calls with the settings and secrets it already
-  has. Either way DataPiler never sees a key or an address.
+  network for any of them. A run against a live model goes through LLM Jobrunner, as such runs do now (DP69), and
+  DataPiler never sees a key or an address.
 - **The comparison (S7.11.i, DP36's second half).** Ids and counts that EldenNet read in play against the index and the
   server link, numbers only.
 

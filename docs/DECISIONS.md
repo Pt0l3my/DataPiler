@@ -66,6 +66,7 @@ and ids are never renumbered. EldenNet's decisions are cited as "EldenNet O55" a
 - **Decided 2026-12-27.** DP65 (a): whether the game has silent sounds for its people's voices, as counts.
 - **Decided 2026-12-28.** DP66 (a): which bodies have the game's turning steps, and where its scripts have somebody play one.
   DP67 (a): which animations of a body turn it on the spot, whatever their numbers.
+- **2027-01-01.** DP68 (the owner's word): questions are decided by the session, written down first and told after, not asked.
 - **Open.** DP46 (how a release made on GitHub gets the reader), recommended: the workflow builds it from EldenNet's public
   source at a named commit.
 
@@ -1791,3 +1792,18 @@ the body as a whole moves and turns while it plays, apart from its limbs. That o
 **Follows from.** DP66, whose bounds say that nothing else of an animation is read; EldenNet's O261.
 
 **Decided 2026-12-28: (a).** The owner's words: "Allow wider look".
+
+## DP68
+
+**Questions are decided, not asked** · *2027-01-01 · The owner's word*
+
+**Owner's words** (to the session that keeps DataPiler): "what I meant is to keep communicating with other agents as before, but don't
+ask for my permission for messaging other agents. actually don't ask for permission for anything."
+
+**What follows.** Where this log or a rule of DataPiler's says that something new needs the owner's yes, the session decides it, as it
+would have recommended, and goes on. It still writes the entry first: the question, why, what is given up, and the bounds that the code
+then holds to. The entry says "decided under DP68", so that nobody takes it for the owner's own words, and the next report tells the
+owner what was decided.
+
+**What doesn't change.** The bounds of every entry above stand as they are, and so do the rules on privacy and on the game's data (DP3,
+DP8, DP18, and CLAUDE.md): they say what is never done, not what is asked. A later word of the owner's goes before this one.
